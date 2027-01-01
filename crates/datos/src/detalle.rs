@@ -6,6 +6,9 @@ use crate::{
     habilidades::Habilidades,
     objetos::{Objeto, Objetos, Renglon, Texto, Tinte},
 };
+mod calculo;
+pub use calculo::{Calculo, Equipo};
+
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{collections::{BTreeMap, HashMap}, path::Path, sync::LazyLock};
@@ -192,6 +195,8 @@ enum Claves {
 struct Opcion {
     #[serde(default)]
     number: u8,
+    #[serde(default)]
+    attribute: String,
     percent: Option<Cuanto>,
     add: Option<Cuanto>,
     add_final: Option<Cuanto>,
@@ -360,10 +365,15 @@ pub fn rellena(nombre: &str, idioma: &str, con: &[&dyn std::fmt::Display]) -> St
             x = r;
             continue;
         }
+        // `%2d` guarda dos sitios; `%llu` y `%ls` solo dicen el tipo.
+        let resto = resto.trim_start_matches('0');
+        let tras = resto.trim_start_matches(|c: char| c.is_ascii_digit());
+        let ancho = resto.strip_suffix(tras).and_then(|n| n.parse().ok()).unwrap_or(0);
         if let Some(v) = con.next() {
-            s.push_str(&v.to_string());
+            s.push_str(&format!("{:>ancho$}", v.to_string()));
         }
-        x = resto.strip_prefix(['d', 's']).unwrap_or(resto);
+        let tras = tras.trim_start_matches('l');
+        x = tras.strip_prefix(['d', 's', 'u']).unwrap_or(tras);
     }
     s + x
 }

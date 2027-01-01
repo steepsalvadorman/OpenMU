@@ -35,6 +35,7 @@ mod medir;
 mod misiones;
 mod mundo;
 mod pantallas;
+mod personaje;
 mod preparar;
 mod puestos;
 mod sonido;
@@ -198,7 +199,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin), pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin, personaje::PersonajePlugin), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

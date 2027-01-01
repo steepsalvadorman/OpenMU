@@ -11,7 +11,7 @@ use crate::{
     ventanas::fuente,
 };
 use bevy::{ecs::system::SystemParam, prelude::*, text::LineHeight, ui::UiSystems, window::PrimaryWindow};
-use mu_datos::{Detalles, detalle::{Consulta, Ejemplar, Linea, Portador, Tono}};
+use mu_datos::{Detalles, detalle::{Calculo, Consulta, Ejemplar, Linea, Portador, Tono}};
 use mu_red::Objeto;
 
 /// Las medidas del original, en sus 640 puntos de ancho: la letra, el alto de una linea, lo que avanza y un espacio.
@@ -56,7 +56,7 @@ pub fn cuadro() -> impl Bundle {
             border: UiRect::all(px(1)),
             ..default()
         },
-        BackgroundColor(crate::pantallas::tapar(Color::BLACK.with_alpha(0.8))),
+        BackgroundColor(Color::BLACK.with_alpha(0.8)),
         BorderColor::all(Color::BLACK),
         Visibility::Hidden,
         GlobalZIndex(10),
@@ -101,7 +101,7 @@ fn colores(t: Tono) -> (Color, Option<Color>) {
 
 /// Todo lo que hace falta para describir un objeto.
 #[derive(SystemParam)]
-struct Contador<'w, 's> {
+pub struct Contador<'w, 's> {
     tablas: Res<'w, Tablas>,
     catalogos: Res<'w, Catalogos>,
     saberes: Res<'w, Saberes>,
@@ -137,22 +137,36 @@ pub fn maxima(o: &Objeto, objetos: &mu_datos::Objetos) -> f32 {
 }
 
 impl Contador<'_, '_> {
-    fn lineas(&self, o: &Objeto, puesto: bool) -> Vec<Linea> {
+    fn con_consulta<T>(&self, puesto: bool, f: impl FnOnce(Consulta) -> T) -> T {
         let (clase, grado) = self.heroe.single().map_or((crate::vestuario::Clase::Mago, 0), |j| crate::vestuario::clase(j.aspecto.clase));
-        let f = &self.ficha;
+        let ficha = &self.ficha;
         let de = Portador {
             clase: clase as usize,
             grado: grado + 1,
-            nivel: f.nivel.into(),
+            nivel: ficha.nivel.into(),
             maestro: 0,
-            atributos: f.atributos,
-            vida: f.vida.1,
-            mana: f.mana.1,
+            atributos: ficha.atributos,
+            vida: ficha.vida.1,
+            mana: ficha.mana.1,
             puesto: self.bolsa.mochila.range(..PUESTOS).filter(|(_, o)| o.durabilidad > 0).filter_map(|(_, o)| Some((o.grupo, o.numero, o.antiguo?.0))).collect(),
         };
         let monstruo = |n| self.catalogos.monstruos.de(n).map(|m| m.nombre(codigo()).to_owned());
         let c = Consulta { objetos: &self.catalogos.objetos, habilidades: &self.saberes.0, monstruo: &monstruo, idioma: codigo(), de: &de, puesto };
-        self.tablas.0.lineas(&ejemplar(o), c)
+        f(c)
+    }
+
+    fn lineas(&self, o: &Objeto, puesto: bool) -> Vec<Linea> {
+        self.con_consulta(puesto, |c| self.tablas.0.lineas(&ejemplar(o), c))
+    }
+
+    pub fn ficha(&self) -> &Ficha {
+        &self.ficha
+    }
+
+    /// Los numeros de la ventana del personaje.
+    pub fn calculo(&self, habilidad: Option<u16>) -> Calculo {
+        let equipo = self.bolsa.mochila.range(..PUESTOS).map(|(h, o)| (*h, ejemplar(o))).collect();
+        self.con_consulta(true, |c| self.tablas.0.calcular(&equipo, habilidad, c))
     }
 
     /// Lo que se cuenta de un hueco, con su precio si esta en una tienda personal.

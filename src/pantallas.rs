@@ -1,12 +1,12 @@
 //! Dibuja las pantallas originales que interpreta `mu-rml`: convierte sus cajas en nodos del motor.
 
 use crate::{figuras::Figuras, guion::{Orden, decir}, ventanas::Tapa};
-use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{EditableText, Justify, LineHeight, LineBreak}};
+use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{EditableText, TextLayoutInfo, Justify, LineHeight, LineBreak}};
 use mu_rml::{Caja, Contenido, Estilo, Pantalla, Recorte, Valor, evaluar};
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
 /// El tamano de letra normal, en unidades de la pantalla de 640x480.
-const LETRA: f32 = 9.0;
+const LETRA: f32 = 8.125;
 
 /// Lo que vale un `rem` en las ventanas de la entrada, pensadas en pixeles de una pantalla de 1024x768.
 pub const PIXEL: f32 = 0.72;
@@ -103,7 +103,7 @@ impl Plugin for PantallasPlugin {
             .init_resource::<RuedaTomada>()
             .add_observer(tirar)
             .add_systems(PreUpdate, rodar.after(bevy::picking::PickingSystems::Hover))
-            .add_systems(PostUpdate, seguir_listas.after(bevy::ui::UiSystems::Layout))
+            .add_systems(PostUpdate, (seguir_listas, encoger).after(bevy::ui::UiSystems::Layout))
             .add_message::<Suceso>()
             .add_observer(pulsar)
             .add_observer(apretar)
@@ -208,6 +208,14 @@ fn palabras(v: &str) -> Vec<&str> {
     .collect()
 }
 
+/// Lo que le falta a `calc(100% - 17px)` para el ancho entero.
+fn falta(v: &str) -> Option<f32> {
+    let c = v.trim().strip_prefix("calc(")?.strip_suffix(')')?;
+    (c.contains("px") && c.contains('%') && medida(v) == Some(Val::Percent(100.0))).then_some(())?;
+    let n = evaluar(&c.replace("calc", "").replace("100%", "0").replace("px", ""), &|_| Valor::Nulo)?.numero() as f32;
+    (n < 0.0).then_some(-n)
+}
+
 /// Pone a cero los pixeles de una cuenta.
 fn sin_pixeles(t: &str) -> String {
     let mut s = String::new();
@@ -293,12 +301,6 @@ fn vacia(c: &Caja) -> bool {
     })
 }
 
-/// El original mezcla los colores como se guardan y el motor en lineal: un velo negro tiene que tapar mas para oscurecer lo mismo.
-pub fn tapar(c: Color) -> Color {
-    let s = c.to_srgba();
-    if s.red + s.green + s.blue > 0.05 { c } else { c.with_alpha(1.0 - (1.0 - s.alpha).powf(2.2)) }
-}
-
 fn flex_propio(e: &Estilo) -> bool {
     e.get("display").is_some_and(|d| d.contains("flex"))
 }
@@ -324,7 +326,7 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
     // `flex: crece encoge medida`.
     let flexible = |i: usize| e.get("flex").and_then(|f| f.split_whitespace().nth(i));
     let crece = flexible(0).and_then(|f| f.parse().ok());
-    Node {
+    let mut n = Node {
         display: match e.get("display").map(String::as_str) {
             Some("none") => Display::None,
             Some("flex" | "inline-flex") => Display::Flex,
@@ -372,7 +374,17 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
         row_gap: e.get("row-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
         column_gap: e.get("column-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
         ..default()
+    };
+    // El motor no resta pixeles de un porcentaje: se deja el hueco al otro lado.
+    if let Some(f) = e.get("width").and_then(|w| falta(w)) {
+        n.width = Val::Auto;
+        match (absoluta, n.left) {
+            (true, Val::Px(l)) => n.right = Val::Px(f - l),
+            (true, _) => (n.left, n.right) = (Val::Px(0.0), Val::Px(f)),
+            _ => n.margin.right = Val::Px(f),
+        }
     }
+    n
 }
 
 /// Las imagenes `.tga` se guardan como `.png`, y a veces al reves.
@@ -441,8 +453,11 @@ impl Pintor<'_> {
     fn aspecto(&mut self, e: &Estilo) -> Aspecto {
         let transparencia = e.get("opacity").and_then(|o| o.trim().parse::<f32>().ok()).unwrap_or(1.0);
         let velar = |c: Color| c.with_alpha(c.alpha() * transparencia);
-        let fondo = e.get("background-color").or_else(|| e.get("background")).and_then(|c| color(c)).map_or(Color::NONE, |c| tapar(velar(c)));
-        let tinte = e.get("image-color").and_then(|c| color(c)).map_or(Color::WHITE, |c| c).with_alpha(transparencia);
+        let fondo = e.get("background-color").or_else(|| e.get("background")).and_then(|c| color(c)).map_or(Color::NONE, velar);
+        // `filter: brightness(0.6)` apaga los botones que no se pueden usar.
+        let brillo = e.get("filter").and_then(|f| f.split_once("brightness(")?.1.split(')').next()?.trim().parse::<f32>().ok()).unwrap_or(1.0);
+        let t = e.get("image-color").and_then(|c| color(c)).unwrap_or(Color::WHITE).to_srgba();
+        let tinte = Color::srgba(t.red * brillo, t.green * brillo, t.blue * brillo, transparencia);
         let imagen = e.get("decorator").and_then(|d| {
             // La primera que se entienda; las demas formas de decorar aun no se dibujan.
             let d = d.split_once("image(")?.1;
@@ -490,6 +505,10 @@ impl Pintor<'_> {
             Contenido::Caja(c) => en_linea(c),
         });
         let mut n = nodo(e, solo_texto);
+        // Un texto solo se centra con sus margenes: ver `texto`.
+        if solo_texto && c.hijos.len() == 1 && ["text-align", "white-space"].iter().zip(["center", "nowrap"]).all(|(k, v)| e.get(*k).is_some_and(|x| x == v)) && matches!(c.hijos.first(), Some(Contenido::Texto(_))) {
+            n.justify_content = JustifyContent::default();
+        }
         // En RCSS lo absoluto se mide desde el antepasado colocado, y aqui desde su padre: un padre sin colocar ni tamano que solo
         // agrupa cosas absolutas se extiende hasta ocupar el sitio del suyo.
         let suelta = !e.contains_key("position") && ["width", "height", "decorator", "background-color"].iter().all(|k| !e.contains_key(*k));
@@ -518,6 +537,15 @@ impl Pintor<'_> {
             self.listas += 1;
             (self.nombre, self.listas)
         });
+        // `scroll` ensena siempre su barra, que ocupa un lado; `auto`, solo si hace falta.
+        let siempre = e.get("overflow-y").or_else(|| e.get("overflow")).is_some_and(|o| o.ends_with("scroll")) && self.nombre != "chat_log";
+        if lista.is_some() && siempre {
+            n.box_sizing = BoxSizing::BorderBox;
+            n.padding.right = match n.padding.right {
+                Val::Px(r) => Val::Px(r + BARRA),
+                _ => Val::Px(BARRA),
+            };
+        }
         let mut nuevo = p.spawn((n, BackgroundColor(normal.fondo), BorderColor::all(borde.unwrap_or(Color::NONE))));
         if let Some((image, rect, color)) = &normal.imagen {
             let d = e.get("decorator").map_or("", String::as_str);
@@ -600,23 +628,35 @@ impl Pintor<'_> {
             nuevo.insert((Lista(l), ScrollPosition(Vec2::new(0.0, self.bajadas.get(&l).copied().unwrap_or(0.0)))));
         }
         // El chat se ve sin su barra, como en el original hasta que se pide su marco.
-        let pulgar = lista.filter(|l| l.0 != "chat_log").and_then(|_| self.figuras.textura(&archivo(&self.carpeta.join("../../../newui_scroll_on.tga"))?, self.imagenes));
+        let mut pieza = |n: &str| lista.filter(|l| l.0 != "chat_log").and_then(|_| self.figuras.textura(&archivo(&self.carpeta.join(format!("../../../newui_scroll{n}.tga")))?, self.imagenes));
+        let carril = [(pieza("bar_up"), 3.0), (pieza("bar_m"), 15.0), (pieza("bar_down"), 3.0)];
+        let pulgar = pieza("_on");
         nuevo.with_children(|p| {
             if let Some(h) = pulgar {
-                p.spawn((Pulgar, ImageNode::new(h).with_rect(Rect::new(0.0, 0.0, 15.0, PULGAR)), IgnoreScroll(BVec2::TRUE), Visibility::Hidden, ZIndex(1), Tapa,
+                let ver = if siempre { Visibility::Inherited } else { Visibility::Hidden };
+                for (i, (h, alto)) in carril.into_iter().enumerate() {
+                    let n = match i {
+                        0 => Node { top: px(0), height: px(3), ..default() },
+                        1 => Node { top: px(3), bottom: px(3), ..default() },
+                        _ => Node { bottom: px(0), height: px(3), ..default() },
+                    };
+                    p.spawn((Carril(siempre), ImageNode { image: h.unwrap_or_default(), rect: Some(Rect::new(0.0, 0.0, 7.0, alto)), image_mode: NodeImageMode::Stretch, ..default() }, IgnoreScroll(BVec2::TRUE), ver, ZIndex(1), Pickable::IGNORE,
+                        Node { position_type: PositionType::Absolute, right: px(0), width: px(BARRA), ..n }));
+                }
+                p.spawn((Pulgar, Carril(siempre), ImageNode::new(h).with_rect(Rect::new(0.0, 0.0, 15.0, PULGAR)), IgnoreScroll(BVec2::TRUE), ver, ZIndex(2), Tapa,
                     Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(15), height: px(PULGAR), ..default() }));
             }
             for h in &c.hijos {
                 match h {
                     Contenido::Caja(c) => self.caja(p, c),
-                    Contenido::Texto(t) => texto(p, t, e, solo_texto),
+                    Contenido::Texto(t) => texto(p, t, e, solo_texto, c.clases.iter().any(|x| x == "text-fit"), c.hijos.len() == 1),
                 }
             }
         });
     }
 }
 
-fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
+fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool, ajusta: bool, solo: bool) {
     // El espacio fijo cuenta: hay filas que solo lo tienen a el para darles altura.
     let t = if recorta { t.trim_matches(' ') } else { t };
     if t.is_empty() {
@@ -639,10 +679,23 @@ fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
     let linea = match e.get("line-height").and_then(|l| medida(l)) {
         Some(Val::Px(n)) if e.get("line-height").is_some_and(|l| l.contains("px") || l.contains("dp")) => LineHeight::Px(n),
         Some(Val::Px(n)) if n > 0.0 && n < 4.0 => LineHeight::RelativeToFont(n),
-        _ => LineHeight::RelativeToFont(1.15),
+        _ => LineHeight::RelativeToFont(1.2),
     };
     let corte = if e.get("white-space").is_some_and(|w| w == "nowrap") { LineBreak::NoWrap } else { LineBreak::WordBoundary };
-    p.spawn((
+    // Un texto centrado que no cabe empieza por la izquierda, como en el original. Una linea mide lo justo, sin redondear hacia arriba.
+    let mut n = Node { top: Val::Px(0.5), ..default() };
+    if solo && justify == Justify::Center && corte == LineBreak::NoWrap {
+        n.margin = UiRect::horizontal(Val::Auto);
+        n.flex_shrink = 0.0;
+    }
+    if corte == LineBreak::NoWrap || !t.contains(' ') {
+        n.height = Val::Px(match linea {
+            LineHeight::Px(a) => a,
+            LineHeight::RelativeToFont(a) => a * tamano,
+        });
+    }
+    let mut nuevo = p.spawn((
+        n,
         Text::new(t),
         crate::ventanas::fuente(tamano, e.get("font-weight").is_some_and(|g| matches!(g.as_str(), "bold" | "bolder" | "600" | "700" | "800" | "900"))),
         linea,
@@ -650,6 +703,9 @@ fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
         TextColor(e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE)),
         Pickable::IGNORE,
     ));
+    if ajusta {
+        nuevo.insert((Ajusta, TextLayout { justify, linebreak: LineBreak::NoWrap, ..default() }));
+    }
 }
 
 fn montar(
@@ -685,6 +741,13 @@ struct Lista((&'static str, u8));
 #[derive(Component)]
 struct Pulgar;
 const PULGAR: f32 = 30.0;
+const BARRA: f32 = 15.0;
+/// Lo que mide cada punta del carril.
+const TAPA: f32 = 3.0;
+
+/// Una pieza de la barra, y si se ve aunque todo quepa.
+#[derive(Component)]
+struct Carril(bool);
 
 /// Lo que se puede bajar en una lista, en puntos.
 fn recorrido(n: &ComputedNode) -> f32 {
@@ -709,22 +772,42 @@ fn tirar(tiron: On<PointerDrag>, pulgares: Query<&ChildOf, With<Pulgar>>, mut li
 }
 
 /// Coloca cada mando y recuerda hasta donde se bajo, porque una ventana se vuelve a montar cuando cambian sus datos.
-fn seguir_listas(listas: Query<(&Lista, Ref<ComputedNode>, Ref<ScrollPosition>, &Children)>, mut pulgares: Query<(&mut Node, &mut Visibility), With<Pulgar>>, mut pantallas: ResMut<Pantallas>) {
+fn seguir_listas(listas: Query<(&Lista, Ref<ComputedNode>, Ref<ScrollPosition>, &Children)>, mut piezas: Query<(&mut Node, &mut Visibility, &Carril, Has<Pulgar>)>, mut pantallas: ResMut<Pantallas>) {
     for (l, n, p, hijos) in &listas {
         if !(n.is_changed() || p.is_changed()) {
             continue;
         }
         pantallas.bypass_change_detection().bajadas.insert(l.0, p.y);
-        let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR);
+        let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR - 2.0 * TAPA);
         for h in hijos {
-            if let Ok((mut nodo, mut v)) = pulgares.get_mut(*h) {
-                v.set_if_neq(if hay > 0.5 { Visibility::Inherited } else { Visibility::Hidden });
-                let arriba = px(if hay > 0.5 { via * p.y / hay } else { 0.0 });
-                if nodo.top != arriba {
+            if let Ok((mut nodo, mut v, carril, es_pulgar)) = piezas.get_mut(*h) {
+                v.set_if_neq(if hay > 0.5 || carril.0 { Visibility::Inherited } else { Visibility::Hidden });
+                let arriba = px(TAPA + if hay > 0.5 { via * p.y / hay } else { 0.0 });
+                if es_pulgar && nodo.top != arriba {
                     nodo.top = arriba;
                 }
             }
         }
+    }
+}
+
+/// Un texto que se encoge si no cabe en su caja, como los `text-fit` del original.
+#[derive(Component)]
+struct Ajusta;
+
+fn encoger(mut commands: Commands, mut textos: Query<(Entity, &TextLayoutInfo, &mut TextFont, &ChildOf), With<Ajusta>>, cajas: Query<&ComputedNode>) {
+    for (e, t, mut f, padre) in &mut textos {
+        let Ok(caja) = cajas.get(padre.parent()) else { continue };
+        let (cabe, mide) = (caja.content_box().width(), t.size.x);
+        if cabe <= 0.0 || mide <= 0.0 {
+            continue;
+        }
+        if mide > cabe + 1.0 && let FontSize::Px(n) = f.font_size {
+            // El original solo usa letras de un numero entero de pixeles.
+            let pixel = caja.inverse_scale_factor;
+            f.font_size = FontSize::Px((n * cabe / mide / pixel).floor().max(1.0) * pixel);
+        }
+        commands.entity(e).remove::<Ajusta>();
     }
 }
 

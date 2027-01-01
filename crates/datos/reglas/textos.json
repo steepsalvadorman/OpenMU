@@ -1,4 +1,20 @@
 {
+ "AGI": {
+  "es": "AGI",
+  "en": "AGI"
+ },
+ "AOEDamageDarkSideD": {
+  "es": "Daño AOE (lado oscuro): %d%%",
+  "en": "AOE Damage (Dark Side): %d%%"
+ },
+ "APartyWithThem": {
+  "es": "una fiesta con ellos.",
+  "en": "a party with them."
+ },
+ "AboutD": {
+  "es": "Acerca de %d",
+  "en": "About %d"
+ },
  "AbsorbDAdditionalDamage": {
   "es": "Absorber %d%% adaño adicional",
   "en": "Absorb %d%% additional damage"
@@ -6,6 +22,14 @@
  "AbsorbFinalDamageD": {
   "es": "Absorber el daño final %d%%",
   "en": "Absorb final damage %d%%"
+ },
+ "Account": {
+  "es": "Cuenta",
+  "en": "Account"
+ },
+ "AddFriend": {
+  "es": "Agregar amigo",
+  "en": "Add Friend"
  },
  "AddedDAttack": {
   "es": "Ataque %d agregado",
@@ -27,9 +51,77 @@
   "es": "Daño adicional +%d",
   "en": "Additional Damage +%d"
  },
+ "AfterSelectingAColorWith": {
+  "es": "Después de seleccionar un color con",
+  "en": "After selecting a color with"
+ },
+ "AllItemTrading": {
+  "es": "Todo el comercio de artículos",
+  "en": "All item trading"
+ },
+ "Alliance": {
+  "es": "Alianza",
+  "en": "Alliance"
+ },
+ "AllianceOppositeAllianceShould": {
+  "es": "alianza, la alianza opuesta debe",
+  "en": "alliance, opposite alliance should"
+ },
+ "AlreadyInThePersonalStore": {
+  "es": "Ya en la tienda personal",
+  "en": "Already in the personal store"
+ },
+ "AndTheItemsBeforeTrading": {
+  "es": "y los artículos antes de negociar.",
+  "en": "and the items before trading."
+ },
+ "AndYouCanCreate": {
+  "es": "y puedes crear",
+  "en": "and you can create"
+ },
+ "AndYouCanJoinTheGuild": {
+  "es": "y puedes unirte al gremio.",
+  "en": "and you can join the guild."
+ },
+ "Application": {
+  "es": "Solicitud",
+  "en": "Application"
+ },
+ "AssistM": {
+  "es": "Asistir. METRO.",
+  "en": "Assist. M."
+ },
+ "AttackRateD": {
+  "es": "Tasa de ataque: %d",
+  "en": "Attack rate: %d"
+ },
+ "AttackRateDD": {
+  "es": "Tasa de ataque: %d (+%d)",
+  "en": "Attack rate: %d (+%d)"
+ },
+ "AttackSpeedD": {
+  "es": "Velocidad de ataque: %d",
+  "en": "Attack speed: %d"
+ },
  "AttackSucessRateIncreaseD": {
   "es": "Aumento de la tasa de éxito del ataque +%d",
   "en": "Attack sucess rate increase +%d"
+ },
+ "Back": {
+  "es": "Atrás",
+  "en": "Back"
+ },
+ "BattleM": {
+  "es": "batalla m.",
+  "en": "Battle M."
+ },
+ "BattleZone": {
+  "es": "Zona de batalla",
+  "en": "Battle Zone"
+ },
+ "BeTheMainAllianceForCreating": {
+  "es": "ser la principal alianza para la creación",
+  "en": "be the main alliance for creating"
  },
  "BeastUppercutManaD": {
   "es": "Uppercut de Bestia (Mana: %d)",
@@ -43,6 +135,10 @@
   "es": "Maestro de la espada",
   "en": "Blade Master"
  },
+ "BloodCastle": {
+  "es": "Castillo de sangre",
+  "en": "Blood Castle"
+ },
  "BloodySummoner": {
   "es": "Invocador sangriento",
   "en": "Bloody Summoner"
@@ -50,6 +146,10 @@
  "BonusSocketOption": {
   "es": "Opción de enchufe de bonificación",
   "en": "Bonus socket option"
+ },
+ "ButtonInCommandWindow": {
+  "es": "botón en la ventana de comando.",
+  "en": "button in command window."
  },
  "CanBeEquippedByS": {
   "es": "Puede ser equipado con %s",
@@ -59,21 +159,145 @@
   "es": "Puede crear un mapa perdido.",
   "en": "Can create lost map."
  },
+ "CanOnlyBeDoneUsingZen": {
+  "es": "Sólo se puede hacer usando zen.",
+  "en": "can only be done using zen."
+ },
  "CanSummonTheFenrirWhenEquipped": {
   "es": "Puede convocar al Fenrir cuando está equipado.",
   "en": "Can summon the Fenrir when equipped."
+ },
+ "CanTBeReturned": {
+  "es": "No se puede devolver.",
+  "en": "Can't be returned."
+ },
+ "CancelSoldItem": {
+  "es": "Cancelar artículo vendido",
+  "en": "Cancel sold item"
+ },
+ "CannotUse": {
+  "es": "No se puede usar",
+  "en": "Cannot Use"
+ },
+ "CannotUseSymbols": {
+  "es": "No se pueden utilizar símbolos.",
+  "en": "Cannot use symbols."
+ },
+ "CastleTemple": {
+  "es": "Castillo/Templo",
+  "en": "Castle/Temple"
+ },
+ "ChangeClass": {
+  "es": "Cambiar clase",
+  "en": "Change Class"
+ },
+ "Chaos": {
+  "es": "Caos",
+  "en": "Chaos"
+ },
+ "ChaosCardCombination": {
+  "es": "Combinación de cartas del caos",
+  "en": "Chaos card combination"
  },
  "ChaosCastle": {
   "es": "Castillo del Caos",
   "en": "Chaos Castle"
  },
+ "ChaosCombinationHasFailed": {
+  "es": "La combinación del caos ha fallado",
+  "en": "Chaos combination has failed"
+ },
+ "ChaosCombinationHasSucceeded": {
+  "es": "La combinación del caos ha tenido éxito",
+  "en": "Chaos combination has succeeded"
+ },
+ "CharacterC": {
+  "es": "Personaje (C)",
+  "en": "Character (C)"
+ },
+ "Chat": {
+  "es": "Charlar",
+  "en": "Chat"
+ },
+ "ChractersOverLevel6CanJoinAGuild": {
+  "es": "Los personajes superiores al nivel 6 pueden unirse a un gremio.",
+  "en": "Chracters over level 6 can join a guild."
+ },
+ "Close": {
+  "es": "cerca",
+  "en": "close"
+ },
+ "Close388": {
+  "es": "Cerca",
+  "en": "Close"
+ },
+ "CloseIV": {
+  "es": "Cerrar (I,V)",
+  "en": "Close (I,V)"
+ },
+ "ClosePartyWindowP": {
+  "es": "Cerrar ventana de fiesta (P)",
+  "en": "Close Party Window (P)"
+ },
+ "CloseS": {
+  "es": "Cerrar (%s)",
+  "en": "Close (%s)"
+ },
+ "Closed": {
+  "es": "Cerrado",
+  "en": "Closed"
+ },
  "CollectFiveAndTheSignsWillAutomatically": {
   "es": "Recoge cinco y los carteles aparecerán automáticamente.",
   "en": "Collect five and the signs will automatically"
  },
+ "Combining": {
+  "es": "Combinatorio",
+  "en": "Combining"
+ },
+ "Command": {
+  "es": "Dominio",
+  "en": "Command"
+ },
+ "ConnectingToTheServer": {
+  "es": "Conexión al servidor",
+  "en": "Connecting to the server"
+ },
+ "ConnectionClosedDueTo3FailedAttempts": {
+  "es": "Conexión cerrada debido a 3 intentos fallidos.",
+  "en": "Connection closed due to 3 failed attempts."
+ },
+ "ConnectionError": {
+  "es": "Error de conexión",
+  "en": "Connection error"
+ },
  "Cost": {
   "es": "Costo",
   "en": "Cost"
+ },
+ "Create": {
+  "es": "Crear",
+  "en": "Create"
+ },
+ "CreateGuild": {
+  "es": "Crear gremio",
+  "en": "Create guild"
+ },
+ "CreatingAPartyHasFailed": {
+  "es": "La creación de un partido ha fracasado.",
+  "en": "Creating a party has failed."
+ },
+ "CriticalDamageRateD": {
+  "es": "Tasa de daño crítico: %d%%",
+  "en": "Critical damage rate: %d%%"
+ },
+ "CurseSpellDD1694": {
+  "es": "Hechizo de maldición: %d ~ %d",
+  "en": " Curse Spell: %d ~ %d"
+ },
+ "CurseSpellDDD": {
+  "es": "Hechizo de maldición: %d ~ %d(+%d)",
+  "en": " Curse Spell: %d ~ %d(+%d)"
  },
  "CycloneCuttingSkillManaD": {
   "es": "Habilidad de corte de ciclón (Mana:%d)",
@@ -82,6 +306,10 @@
  "DD": {
   "es": "%d / %d",
   "en": "%d / %d"
+ },
+ "DD1907": {
+  "es": "[+]:%d%%|[-]:%d%%",
+  "en": "[+]:%d%%|[-]:%d%%"
  },
  "DIsLackingToCreateLostMap": {
   "es": "Falta %d para crear un mapa perdido.",
@@ -103,6 +331,10 @@
   "es": "Mago Oscuro",
   "en": "Dark Wizard"
  },
+ "DateRcvd": {
+  "es": "Fecha de registro.",
+  "en": " Date Rcvd."
+ },
  "Day": {
   "es": "Día",
   "en": "Day"
@@ -110,6 +342,30 @@
  "DefendSkillManaD": {
   "es": "Habilidad de defensa (Mana:%d)",
   "en": "Defend skill (Mana:%d)"
+ },
+ "DefenseD": {
+  "es": "Defensa: %d",
+  "en": "Defense: %d"
+ },
+ "DefenseDD": {
+  "es": "Defensa: %d (+%d)",
+  "en": "Defense: %d (+%d)"
+ },
+ "DefenseRateD": {
+  "es": "Tasa de defensa: %d",
+  "en": "Defense rate: %d"
+ },
+ "DefenseRateDD": {
+  "es": "Defensa (tasa):%d (%d)",
+  "en": "Defense (rate):%d (%d)"
+ },
+ "DefenseRateDD2110": {
+  "es": "Tasa de defensa: %d (+%d)",
+  "en": "Defense rate: %d (+%d)"
+ },
+ "DefenseRateDDD": {
+  "es": "Defensa (tasa):%d (%d +%d)",
+  "en": "Defense (rate):%d (%d +%d)"
  },
  "DefenseSuccessRateIncreaseD": {
   "es": "Aumento de la tasa de éxito de la defensa +%d",
@@ -119,9 +375,57 @@
   "es": "Habilidad defensiva +%d",
   "en": "Defensive skill +%d"
  },
+ "Delete": {
+  "es": "Borrar",
+  "en": "Delete"
+ },
+ "DeleteFriend": {
+  "es": "Eliminar amigo",
+  "en": "Delete Friend"
+ },
+ "Deposit": {
+  "es": "Depósito",
+  "en": "Deposit"
+ },
  "DimensionMaster": {
   "es": "Maestro de dimensiones",
   "en": "Dimension Master"
+ },
+ "Disband": {
+  "es": "Disolver",
+  "en": "Disband"
+ },
+ "Dissolve": {
+  "es": "Disolver",
+  "en": "Dissolve"
+ },
+ "DivineDamageRoarSlasherD": {
+  "es": "Daño Divino (Rugido, Slasher): %d%%",
+  "en": "Divine Damage (Roar, Slasher): %d%%"
+ },
+ "DmgDD": {
+  "es": "Daño: %d~%d",
+  "en": "Dmg: %d~%d"
+ },
+ "DmgRateDDD": {
+  "es": "Daño (tasa): %d~%d (%d)",
+  "en": "Dmg(rate): %d~%d (%d)"
+ },
+ "DoYouReallyWishToDeleteThisFriend": {
+  "es": "¿Realmente deseas eliminar a este amigo?",
+  "en": "Do you really wish to delete this friend?"
+ },
+ "DoYouWantToBuyAnItem": {
+  "es": "¿Quieres comprar un artículo?",
+  "en": "Do you want to buy an item?"
+ },
+ "DoYouWantToCombineYourItems": {
+  "es": "¿Quieres combinar tus artículos?",
+  "en": "Do you want to combine your items?"
+ },
+ "DoYouWishToBeTheGuildMaster": {
+  "es": "¿Quieres ser el maestro del gremio?",
+  "en": "Do you wish to be the guild master?"
  },
  "DoubleDamageRateD": {
   "es": "Tasa de daño doble %d%%",
@@ -130,6 +434,14 @@
  "DualMaster": {
   "es": "Doble Maestro",
   "en": "Dual Master"
+ },
+ "ENG": {
+  "es": "ENE",
+  "en": "ENG"
+ },
+ "EXPI64dI64d": {
+  "es": "EXP:%llu / %llu",
+  "en": "EXP:%llu / %llu"
  },
  "Earth": {
   "es": "Tierra",
@@ -143,6 +455,10 @@
   "es": "Habilidad de sacudir la tierra (mana:%d)",
   "en": "Earth shake skill (mana:%d)"
  },
+ "EitherTheReceiverDoesNotExistOrThereIsNoMailBox": {
+  "es": "O el receptor no existe o no hay buzón.",
+  "en": "Either the receiver does not exist or there is no mail box."
+ },
  "ElementS": {
   "es": "Elemento: %s",
   "en": "Element: %s"
@@ -150,6 +466,34 @@
  "Elf": {
   "es": "Duende",
   "en": "Elf"
+ },
+ "EnterAllianceOrGuildAlliance": {
+  "es": "Ingrese /alliance o alianza de gremio",
+  "en": "Enter /alliance or Guild alliance"
+ },
+ "EnterSellingPrice": {
+  "es": "Ingrese el precio de venta.",
+  "en": "Enter selling price."
+ },
+ "EnterTheAmountOfZenYouWouldLikeToDeposit": {
+  "es": "Ingresa la cantidad de Zen que deseas depositar.",
+  "en": "Enter the amount of Zen you would like to deposit."
+ },
+ "EnterTheAmountOfZenYouWouldLikeToTrade": {
+  "es": "Ingresa la cantidad de Zen que deseas intercambiar.",
+  "en": "Enter the amount of Zen you would like to trade."
+ },
+ "EnterTheAmountOfZenYouWouldLikeToWithdraw": {
+  "es": "Ingresa la cantidad de Zen que deseas retirar.",
+  "en": "Enter the amount of Zen you would like to withdraw."
+ },
+ "EnterTheIDOfTheFriendYouDLikeToAdd": {
+  "es": "Ingresa el ID del amigo que deseas agregar",
+  "en": "Enter the ID of the friend you'd like to add"
+ },
+ "ErrorCode": {
+  "es": "Código de error:",
+  "en": "Error Code :"
  },
  "Excellent": {
   "es": "Excelente",
@@ -159,9 +503,25 @@
   "es": "Edición exclusiva solo para MU Heroes",
   "en": "Exclusive edition only given to MU Heroes"
  },
+ "ExitGame": {
+  "es": "Salir del juego",
+  "en": "Exit Game"
+ },
  "ExplosionSkillManaD": {
   "es": "Habilidad de explosión (Maná: %d)",
   "en": "Explosion Skill (Mana: %d)"
+ },
+ "Extraction": {
+  "es": "Extracción",
+  "en": "Extraction"
+ },
+ "FaceTheGuildMaster": {
+  "es": "Enfréntate al maestro del gremio",
+  "en": "Face the guild master"
+ },
+ "FailedToPurchasePleaseTryAgain": {
+  "es": "No se pudo realizar la compra. Por favor inténtalo de nuevo.",
+  "en": "Failed to purchase. Please try again."
  },
  "FallingSlashSkillManaD": {
   "es": "Habilidad de corte que cae (Mana:%d)",
@@ -183,6 +543,26 @@
   "es": "Habilidad de onda de fuerza (mana:%d)",
   "en": "Force wave skill (mana:%d)"
  },
+ "FriendF": {
+  "es": "Amigo (F)",
+  "en": "Friend (F)"
+ },
+ "FriendSName": {
+  "es": "Nombre de un amigo",
+  "en": " Friend's Name"
+ },
+ "FriendsList": {
+  "es": "Lista de amigos",
+  "en": "Friends List"
+ },
+ "GensInfoB": {
+  "es": "Información de generación (B)",
+  "en": "Gens Info (B)"
+ },
+ "GiveUpQuest": {
+  "es": "Renunciar a la misión",
+  "en": "Give Up Quest"
+ },
  "GoldenFenrir": {
   "es": "Fenrir dorado",
   "en": "Golden Fenrir"
@@ -191,13 +571,73 @@
   "es": "Gran Maestro",
   "en": "Grand Master"
  },
+ "Guild": {
+  "es": "Gremio",
+  "en": "Guild"
+ },
+ "GuildAllianceRequestThe": {
+  "es": "alianza gremial. Solicite el",
+  "en": "guild alliance. Request the"
+ },
+ "GuildAnnouncement": {
+  "es": "Anuncio del gremio",
+  "en": "Guild announcement"
+ },
+ "GuildCreationDate": {
+  "es": "Fecha de creación del gremio",
+  "en": "Guild creation date"
+ },
+ "GuildG": {
+  "es": "Gremio (G)",
+  "en": "Guild (G)"
+ },
+ "GuildMasterHasRefusedYourRequestToJoinTheGuild": {
+  "es": "El maestro del gremio ha rechazado tu solicitud de unirte al gremio.",
+  "en": "Guild master has refused your request to join the guild."
+ },
+ "GuildMemberD": {
+  "es": "Miembro del gremio: %d",
+  "en": "Guild member: %d"
+ },
+ "GuildMemberHasBeenWithdrawn": {
+  "es": "El miembro del gremio ha sido retirado.",
+  "en": "guild member has been withdrawn."
+ },
+ "GuildScoreD": {
+  "es": "Puntuación del gremio: %d",
+  "en": "Guild score: %d"
+ },
+ "HPDD": {
+  "es": "CV: %d / %d",
+  "en": "HP: %d / %d"
+ },
+ "HasRequestedToListYouAsAFriend": {
+  "es": "ha solicitado incluirlo como amigo.",
+  "en": "has requested to list you as a friend."
+ },
+ "HelpF1": {
+  "es": "Ayuda (F1)",
+  "en": "Help (F1)"
+ },
+ "HideAll": {
+  "es": "Ocultar todo",
+  "en": "Hide All"
+ },
  "HighElf": {
   "es": "Alto Elfo",
   "en": "High Elf"
  },
+ "HostilityGuild": {
+  "es": "Gremio de hostilidad",
+  "en": "Hostility guild"
+ },
  "Hour": {
   "es": "Hora",
   "en": "Hour"
+ },
+ "IDDoesNotExist": {
+  "es": "La identificación no existe.",
+  "en": "ID does not exist."
  },
  "Ice": {
   "es": "Hielo",
@@ -207,9 +647,29 @@
   "es": "Habilidad de atributo de hielo aumenta el daño +%d",
   "en": "Ice attribute skill increase damage +%d"
  },
+ "IfTheOppositeIsGuildAlliance": {
+  "es": "si lo contrario es alianza gremial.",
+  "en": "if the opposite is guild alliance."
+ },
+ "IfTheOppositeIsNotAGuild": {
+  "es": "Si lo contrario no es un gremio",
+  "en": "If the opposite is not a guild"
+ },
+ "IfYouGiveUpYouWill": {
+  "es": "Si te rindes, no podrás continuar con esta ni ninguna misión relacionada. ¿Realmente quieres rendirte?",
+  "en": "If you give up, you will not be able to continue with this or any related quests. Do you really want to give up?"
+ },
  "IgnoreEnemiesDefensiveSkillD": {
   "es": "Ignorar la habilidad defensiva de los enemigos %d%%",
   "en": "Ignore enemies defensive skill %d%%"
+ },
+ "IllusionTemple": {
+  "es": "Templo de la ilusión",
+  "en": "Illusion Temple"
+ },
+ "ImproperItemsForCombination": {
+  "es": "Artículos inadecuados para combinar",
+  "en": "Improper items for combination"
  },
  "IncreaseAGIncreaseRateD": {
   "es": "Aumentar la tasa de aumento de AG +%d",
@@ -319,6 +779,22 @@
   "es": "Aumentar daño mágico +%d%%",
   "en": "Increase Wizardry Dmg +%d%%"
  },
+ "InvalidCharacterName": {
+  "es": "Nombre de personaje no válido",
+  "en": "Invalid character name"
+ },
+ "Inventory": {
+  "es": "Inventario",
+  "en": "Inventory"
+ },
+ "InventoryIV": {
+  "es": "Inventario (I,V)",
+  "en": "Inventory (I,V)"
+ },
+ "InventoryIsFull": {
+  "es": "El inventario está lleno.",
+  "en": "Inventory is full."
+ },
  "ItCanBeUsedWithItemRemoved": {
   "es": "Se puede utilizar sin el artículo.",
   "en": "It can be used with item removed."
@@ -330,6 +806,10 @@
  "ItemOptionInfo": {
   "es": "Información de opción de artículo",
   "en": "Item option info"
+ },
+ "ItemWillDisappearWhenFailed": {
+  "es": "El elemento desaparecerá cuando falle.",
+  "en": "Item will disappear when failed."
  },
  "Kalima": {
   "es": "Kalima",
@@ -343,9 +823,17 @@
   "es": "Habilidad específica del caballero",
   "en": "Knight specific skill"
  },
+ "Leave": {
+  "es": "Dejar",
+  "en": "Leave"
+ },
  "LessThan1Minutes": {
   "es": "Menos de 1 minutos",
   "en": "Less than 1 minutes"
+ },
+ "LetterBox": {
+  "es": "Buzón",
+  "en": "Letter Box"
  },
  "Level": {
   "es": "Nivel",
@@ -355,6 +843,10 @@
   "es": "Nivel: %d",
   "en": "Level: %d"
  },
+ "LevelUResetsU": {
+  "es": "Nivel: %u | Restablecimientos: %u",
+  "en": "Level: %u | Resets: %u"
+ },
  "Lightning": {
   "es": "Iluminación",
   "en": "Lightning"
@@ -362,6 +854,18 @@
  "LightningAttributeSkillIncreaseDamageD": {
   "es": "Habilidad de atributo de rayo aumenta el daño +%d",
   "en": "Lightning attribute skill increase damage +%d"
+ },
+ "LoggingIn": {
+  "es": "Logging in",
+  "en": "Logging in"
+ },
+ "LoginRememberPassword": {
+  "es": "Remember Password",
+  "en": "Remember Password"
+ },
+ "LoginRememberUsername": {
+  "es": "Remember Username",
+  "en": "Remember Username"
  },
  "LongSpearSkillManaD": {
   "es": "Habilidad de lanza larga (mana:%d)",
@@ -383,9 +887,29 @@
   "es": "La piedra mágica aparecerá cuando la arrojes en la pantalla.",
   "en": "Magic stone will appear when you throw it in the screen"
  },
+ "ManaDD": {
+  "es": "Maná: %d / %d",
+  "en": "Mana: %d / %d"
+ },
+ "Map": {
+  "es": "Mapa",
+  "en": "Map"
+ },
+ "MapTab": {
+  "es": "Mapa (pestaña)",
+  "en": "Map (Tab)"
+ },
+ "Master": {
+  "es": "Maestro",
+  "en": "Master"
+ },
  "MasterLevel": {
   "es": "Nivel Maestro",
   "en": "Master Level"
+ },
+ "MasterSkillTreeA": {
+  "es": "Árbol de habilidades maestras (A)",
+  "en": "Master skill tree (A)"
  },
  "MaxAGDIncreased": {
   "es": "Máx. AG +%d aumentado",
@@ -399,6 +923,22 @@
   "es": "Máx. Aumento de SD +%d",
   "en": "Max. SD increase +%d"
  },
+ "MeleeDamageD": {
+  "es": "Daño cuerpo a cuerpo: %d%%",
+  "en": "Melee Damage: %d%%"
+ },
+ "Members": {
+  "es": "Miembros",
+  "en": "Members"
+ },
+ "MenuU": {
+  "es": "Menú (U)",
+  "en": "Menu (U)"
+ },
+ "Merchant": {
+  "es": "Comerciante",
+  "en": "Merchant"
+ },
  "MinLevel": {
   "es": "Mín. Nivel",
   "en": "Min. Level"
@@ -407,17 +947,113 @@
   "es": "Minuto",
   "en": "Minute"
  },
+ "MoveM": {
+  "es": "Mover (M)",
+  "en": "Move (M)"
+ },
  "MuseElf": {
   "es": "Musa elfa",
   "en": "Muse Elf"
+ },
+ "MustBeOverLevel10ToCombineTheInvitationToDevilSquare": {
+  "es": "Debe tener más del nivel 10 para combinar la invitación a Devil Square.",
+  "en": "Must be over level 10 to combine the invitation to Devil Square."
+ },
+ "MustBeOverLevel15ToCombineACloakOfInvisibility": {
+  "es": "Debe tener más de nivel 15 para combinar una Capa de Invisibilidad.",
+  "en": "Must be over level 15 to combine a Cloak of Invisibility."
+ },
+ "MyFriend": {
+  "es": "Mi amigo",
+  "en": "My Friend"
+ },
+ "Name": {
+  "es": "Nombre",
+  "en": "Name"
+ },
+ "NewVersionOfGameIsRequired": {
+  "es": "Se requiere una nueva versión del juego.",
+  "en": "New version of game is required"
+ },
+ "Next": {
+  "es": "Próximo",
+  "en": "Next"
  },
  "NoItemApplication": {
   "es": "Ninguna aplicación de artículo",
   "en": "No item application"
  },
+ "None": {
+  "es": "Ninguno",
+  "en": "None"
+ },
+ "NotEnoughZenToCombineItems": {
+  "es": "No hay suficiente Zen para combinar elementos.",
+  "en": "Not enough Zen to combine items"
+ },
+ "NoticePleaseCheckOut": {
+  "es": "¡Aviso! Por favor echa un vistazo",
+  "en": "Notice! Please check out"
+ },
+ "OK": {
+  "es": "DE ACUERDO",
+  "en": "OK"
+ },
+ "OfDesiredGuildForGuildAlliance": {
+  "es": "del gremio deseado para la alianza del gremio",
+  "en": "of desired guild for guild alliance"
+ },
+ "OfficialMUHelperSetting": {
+  "es": "Configuración oficial de ayuda de MU",
+  "en": "Official MU Helper Setting"
+ },
+ "Offline1039": {
+  "es": "Desconectado",
+  "en": "Offline"
+ },
+ "OnlyAGuildMasterCanDisbandAGuild": {
+  "es": "Sólo un maestro de gremio puede disolver un gremio.",
+  "en": "Only a guild master can disband a guild."
+ },
  "OnlyAboveLevelDCanUse": {
   "es": "Sólo se puede utilizar el nivel superior %d.",
   "en": "Only above level %d can use."
+ },
+ "Open1107": {
+  "es": "Abierto",
+  "en": "Open"
+ },
+ "OpenPersonalStoreS": {
+  "es": "Abrir tienda(s) personal(es)",
+  "en": "Open personal store(S)"
+ },
+ "Option385": {
+  "es": "Opción",
+  "en": "Option"
+ },
+ "Party": {
+  "es": "Fiesta",
+  "en": "Party"
+ },
+ "PartyIsFull": {
+  "es": "La fiesta está llena.",
+  "en": "Party is full."
+ },
+ "Password": {
+  "es": "Contraseña",
+  "en": "Password"
+ },
+ "PasswordIsIncorrect": {
+  "es": "La contraseña es incorrecta",
+  "en": "Password is incorrect"
+ },
+ "PersonalStore": {
+  "es": "tienda personal",
+  "en": "Personal store"
+ },
+ "Pet": {
+  "es": "Mascota",
+  "en": "Pet"
  },
  "PhoenixShotManaD": {
   "es": "Disparo de fénix (Maná:%d)",
@@ -427,6 +1063,22 @@
   "es": "Habilidad Tormenta de plasma (Mana:%d)",
   "en": "Plasma storm skill (Mana:%d)"
  },
+ "PleaseDrawYourGuildEmblem": {
+  "es": "Por favor dibuja el emblema de tu gremio.",
+  "en": "Please draw your guild emblem"
+ },
+ "PleaseEnterYourWEBZENCOMPassword": {
+  "es": "Por favor ingrese su contraseña de WEBZEN.COM.",
+  "en": "Please enter your WEBZEN.COM password."
+ },
+ "PleaseVerify": {
+  "es": "Por favor verifique.",
+  "en": "Please verify."
+ },
+ "PointD": {
+  "es": "Punto: %d",
+  "en": "Point: %d"
+ },
  "PoisonAttributeSkillIncreaseDamageD": {
   "es": "La habilidad del atributo de veneno aumenta el daño +%d",
   "en": "Poison attribute skill increase damage +%d"
@@ -435,13 +1087,25 @@
   "es": "Habilidad de contaminación (Mana: %d)",
   "en": "Pollution skill (Mana: %d)"
  },
+ "Position": {
+  "es": "Posición",
+  "en": "Position"
+ },
  "PowerSlashSkillManaD": {
   "es": "Habilidad de corte de poder (Mana:%d)",
   "en": "Power Slash Skill (Mana:%d)"
  },
+ "Previous": {
+  "es": "Anterior",
+  "en": "Previous"
+ },
  "PurchasingPriceSS": {
   "es": "Precio de compra: %s(%s)",
   "en": "Purchasing price: %s(%s)"
+ },
+ "Quest": {
+  "es": "Búsqueda",
+  "en": "Quest"
  },
  "RageFighter": {
   "es": "Luchador de ira",
@@ -451,17 +1115,61 @@
   "es": "Habilidad de incursión (Mana:%d)",
   "en": "Raid Skill (Mana:%d)"
  },
+ "Read": {
+  "es": "Leer",
+  "en": "Read"
+ },
+ "Receiver": {
+  "es": "Receptor:",
+  "en": "Receiver:"
+ },
+ "Refine": {
+  "es": "Refinar",
+  "en": "Refine"
+ },
+ "RefuseChat": {
+  "es": "Rechazar chat",
+  "en": "Refuse Chat"
+ },
+ "RegistrationToOppositeAlliance": {
+  "es": "registro en alianza opuesta,",
+  "en": "registration to opposite alliance,"
+ },
  "ReinforcementOptionError": {
   "es": "Error de opción de refuerzo",
   "en": "Reinforcement option error"
+ },
+ "Release": {
+  "es": "Liberar",
+  "en": "Release"
  },
  "RememberTheLocationOfOneSDeath": {
   "es": "Recuerde el lugar de la muerte.",
   "en": "Remember the location of one's death."
  },
+ "RepairAll": {
+  "es": "Reparar todo",
+  "en": "Repair all"
+ },
+ "RepairAllA": {
+  "es": "Reparar todo (A)",
+  "en": "Repair all (A)"
+ },
+ "RepairL": {
+  "es": "Reparación (L)",
+  "en": "Repair (L)"
+ },
+ "Reply": {
+  "es": "Responder",
+  "en": "Reply"
+ },
  "RequiemManaD": {
   "es": "Réquiem (Maná: %d)",
   "en": "Requiem (Mana: %d)"
+ },
+ "Requirements": {
+  "es": "Requisitos",
+  "en": "Requirements"
  },
  "ResetPointD": {
   "es": "Punto de reinicio: %d",
@@ -470,6 +1178,18 @@
  "ResetsTheStatus": {
   "es": "Restablece el estado.",
   "en": "Resets the status."
+ },
+ "Restore": {
+  "es": "Restaurar",
+  "en": "Restore"
+ },
+ "ResurrectSpirit": {
+  "es": "Espíritu resucitado",
+  "en": "Resurrect spirit"
+ },
+ "Reward": {
+  "es": "Premio",
+  "en": "Reward"
  },
  "RightClickForPriceSetting": {
   "es": "Haga clic derecho para configurar el precio",
@@ -487,21 +1207,61 @@
   "es": "Aumento de la tasa de recuperación de SD +%d%%",
   "en": "SD recovery rate increase +%d%%"
  },
+ "STA": {
+  "es": "VIT",
+  "en": "STA"
+ },
+ "STR": {
+  "es": "FUE",
+  "en": "STR"
+ },
  "Second": {
   "es": "Segundo",
   "en": "Second"
+ },
+ "SelectServer": {
+  "es": "Seleccionar servidor",
+  "en": "Select Server"
+ },
+ "SelectTheLetterYouDLikeToDelete": {
+  "es": "Seleccione la letra que desea eliminar",
+  "en": "Select the letter you'd like to delete"
  },
  "SellingPriceS": {
   "es": "Precio de venta: %s",
   "en": "Selling Price: %s"
  },
+ "SellingPriceWhenOpeningTheStore": {
+  "es": "Precio de venta al abrir la tienda.",
+  "en": "Selling price when opening the store"
+ },
+ "Send": {
+  "es": "Enviar",
+  "en": "Send"
+ },
  "SendScreenshotsWithTheReport": {
   "es": "Enviar capturas de pantalla con el informe.",
   "en": "Send screenshots with the report."
  },
+ "Sender": {
+  "es": "Remitente",
+  "en": " Sender"
+ },
+ "Server": {
+  "es": "Servidor",
+  "en": "Server"
+ },
  "Set": {
   "es": "Colocar",
   "en": "Set"
+ },
+ "SetOption": {
+  "es": "Establecer opción",
+  "en": "Set option"
+ },
+ "SkillDamageD": {
+  "es": "Daño de habilidad: %d%%",
+  "en": "Skill Damage: %d%%"
  },
  "SkillsWillImproveThroughUpgrading": {
   "es": "Las habilidades mejorarán mediante la actualización.",
@@ -519,13 +1279,161 @@
   "es": "Zócalo %d: %s",
   "en": "Socket %d: %s"
  },
+ "SocketOption": {
+  "es": "Opción de enchufe",
+  "en": "Socket option"
+ },
+ "SomeoneRequestsYouToJoinTheirAParty": {
+  "es": "Alguien te pide que te unas a su grupo.",
+  "en": "Someone requests you to join their a party"
+ },
  "SoulMaster": {
   "es": "Maestro del alma",
   "en": "Soul Master"
  },
+ "SpiritOfCherryBlossoms": {
+  "es": "Espíritu de flores de cerezo",
+  "en": "Spirit of Cherry Blossoms"
+ },
+ "StartOfficialMUHelper": {
+  "es": "Iniciar ayudante oficial de MU",
+  "en": "Start Official MU Helper"
+ },
+ "StartQuest": {
+  "es": "Iniciar misión",
+  "en": "Start Quest"
+ },
+ "StatPointsAdded": {
+  "es": "Crear",
+  "en": "Added"
+ },
+ "StatPointsRemoved": {
+  "es": "Disminuir",
+  "en": "Removed"
+ },
+ "StillOpening": {
+  "es": "Todavía abriendo",
+  "en": "Still opening"
+ },
+ "Storage": {
+  "es": "Almacenamiento",
+  "en": "Storage"
+ },
+ "StoreIsNotOpenAtTheMoment": {
+  "es": "La tienda no está abierta en este momento.",
+  "en": "Store is not open at the moment."
+ },
  "Summoner": {
   "es": "Invocador",
   "en": "Summoner"
+ },
+ "SwitchCharacter": {
+  "es": "Cambiar personaje",
+  "en": "Switch Character"
+ },
+ "SystemEsc": {
+  "es": "Sistema (Esc)",
+  "en": "System (Esc)"
+ },
+ "TheFriendSStatusWillBe": {
+  "es": "El estado del amigo se mostrará como [Sin conexión] hasta que ambas partes estén registradas como amigos.",
+  "en": "The friend's status will be displayed as [Offline] until both parties are registered as friends"
+ },
+ "TheGuildHasBeenDissolved": {
+  "es": "El gremio ha sido disuelto.",
+  "en": "The guild has been dissolved"
+ },
+ "TheGuildIsFull": {
+  "es": "El gremio está lleno.",
+  "en": "The guild is full."
+ },
+ "TheGuildMasterIsTooBusyToApproveYourRequestToJoinTheGuild": {
+  "es": "El maestro del gremio está demasiado ocupado para aprobar tu solicitud para unirte al gremio.",
+  "en": "The guild master is too busy to approve your request to join the guild"
+ },
+ "TheGuildMasterIsWithADifferentGens": {
+  "es": "El maestro del gremio tiene una gen diferente.",
+  "en": "The guild master is with a different gens."
+ },
+ "TheGuildMasterYouWantToJoin": {
+  "es": "el maestro del gremio al que quieres unirte",
+  "en": "the guild master you want to join"
+ },
+ "TheLetterCanTBeSentBecauseTheReceiverSMailBoxIsFull": {
+  "es": "La carta no se puede enviar porque el buzón del destinatario está lleno.",
+  "en": "The letter can't be sent because the receiver's mail box is full."
+ },
+ "TheLetterCouldNotBeSentPleaseTryAgain": {
+  "es": "La carta no se pudo enviar. Por favor inténtalo de nuevo.",
+  "en": "The letter could not be sent. Please try again."
+ },
+ "TheLevelOfThePlayer": {
+  "es": "el nivel del jugador",
+  "en": "the level of the player"
+ },
+ "TheMousePleaseDraw": {
+  "es": "el ratón, por favor dibuja.",
+  "en": "the mouse, please draw."
+ },
+ "ThePasswordYouHaveEnteredIsIncorrect": {
+  "es": "La contraseña que has introducido es incorrecta.",
+  "en": "The password you have entered is incorrect."
+ },
+ "ThePlayerYouWouldLike": {
+  "es": "el jugador que te gustaria",
+  "en": "the player you would like"
+ },
+ "TheServerIsFull": {
+  "es": "El servidor esta lleno",
+  "en": "The server is full"
+ },
+ "TheUserHasLeftTheGame": {
+  "es": "El usuario ha abandonado el juego.",
+  "en": "The user has left the game."
+ },
+ "TheUserIsAlreadyInAnotherParty": {
+  "es": "El usuario ya está en otro partido.",
+  "en": "The user is already in another party."
+ },
+ "TheUserIsNotAGuildMaster": {
+  "es": "El usuario no es un maestro de gremio.",
+  "en": "The user is not a guild master."
+ },
+ "ThereAreNoActiveQuests": {
+  "es": "No hay misiones activas.",
+  "en": "There are no active quests."
+ },
+ "ThereSNoStoreNameOrItemPrice": {
+  "es": "No hay nombre de tienda ni precio del artículo.",
+  "en": "There's no store name or item price."
+ },
+ "TheseItemsCannotBeTraded": {
+  "es": "Estos artículos no se pueden comercializar.",
+  "en": "These items cannot be traded."
+ },
+ "ThisAccountIsBlocked": {
+  "es": "Esta cuenta está bloqueada",
+  "en": "This account is blocked"
+ },
+ "Title1030": {
+  "es": "Título",
+  "en": " Title"
+ },
+ "ToCreateAPartyWith": {
+  "es": "para crear una fiesta con",
+  "en": "to create a party with"
+ },
+ "ToMakeTheAlliance": {
+  "es": "Para hacer la alianza,",
+  "en": "To make the alliance,"
+ },
+ "Trade": {
+  "es": "Comercio",
+  "en": "Trade"
+ },
+ "TradeRequestIsCanceled": {
+  "es": "La solicitud comercial se cancela",
+  "en": "Trade request is canceled"
  },
  "TransformIntoAMirrorOfDimensions": {
   "es": "transformarse en un Espejo de Dimensiones.",
@@ -535,6 +1443,18 @@
   "es": "Habilidad Triple Disparo (Mana:%d)",
   "en": "Triple Shot skill (Mana:%d)"
  },
+ "TypeGuildInFrontOf": {
+  "es": "Escribe /gremio delante de",
+  "en": "Type /guild in front of"
+ },
+ "TypeMoreThan4Letters": {
+  "es": "Escribe más de 4 letras",
+  "en": "Type more than 4 letters"
+ },
+ "TypePartyWithTheMouseCursorOn": {
+  "es": "Escribe /party con el cursor del ratón",
+  "en": "Type /party with the mouse cursor on"
+ },
  "Unique": {
   "es": "Único",
   "en": "Unique"
@@ -542,6 +1462,18 @@
  "UppercutSkillManaD": {
   "es": "Habilidad de gancho (Mana:%d)",
   "en": "Uppercut skill (Mana:%d)"
+ },
+ "VerifyingYourAccount": {
+  "es": "Verificando tu cuenta",
+  "en": "Verifying your account"
+ },
+ "Warning": {
+  "es": "¡Advertencia!",
+  "en": "Warning!"
+ },
+ "WarpCommandWindow": {
+  "es": "Ventana de comando de deformación",
+  "en": "Warp Command Window"
  },
  "Water": {
   "es": "Agua",
@@ -551,6 +1483,10 @@
   "es": "Habilidad de atributo de agua aumenta el daño +%d",
   "en": "Water attribute skill increase damage +%d"
  },
+ "WelcomeTo": {
+  "es": "Bienvenido a %s",
+  "en": "Welcome to %s"
+ },
  "Wind": {
   "es": "Viento",
   "en": "Wind"
@@ -559,13 +1495,121 @@
   "es": "Habilidad de atributo de viento aumenta el daño +%d",
   "en": "Wind attribute skill increase damage +%d"
  },
+ "WindowList": {
+  "es": "Lista de ventanas",
+  "en": "Window List"
+ },
+ "WindowTitle": {
+  "es": "Título de la ventana",
+  "en": "Window Title"
+ },
+ "Withdraw": {
+  "es": "Retirar",
+  "en": "Withdraw"
+ },
+ "WizardryDmgDD216": {
+  "es": "Daño mágico: %d ~ %d",
+  "en": "Wizardry Dmg: %d~%d"
+ },
+ "WizardryDmgDDD": {
+  "es": "Daño mágico: %d~%d (+%d)",
+  "en": "Wizardry Dmg: %d~%d (+%d)"
+ },
+ "WouldLikeToTradeWithYou": {
+  "es": "Me gustaría comerciar con usted.",
+  "en": "would like to trade with you."
+ },
+ "WouldYouLikeToRelease": {
+  "es": "¿Quieres liberar?",
+  "en": "Would you like to release?"
+ },
+ "Write": {
+  "es": "Escribir",
+  "en": "Write"
+ },
  "YouAreShortOfZen": {
   "es": "Te falta Zen.",
   "en": "You are short of Zen."
  },
+ "YouCanShareMoreExpWith": {
+  "es": "Puedes compartir más Exp con",
+  "en": "You can share more Exp with"
+ },
+ "YouCannotFormAPartyWithAMemberOfTheOpposingGens": {
+  "es": "No se puede formar un partido con un miembro de la gens contraria.",
+  "en": "You cannot form a party with a member of the opposing gens."
+ },
+ "YouCannotFormAPartyWithinABattleZone": {
+  "es": "No puedes formar un grupo dentro de una Zona de Batalla.",
+  "en": "You cannot form a party within a Battle Zone."
+ },
+ "YouCannotJoinMoreThanOneGuild": {
+  "es": "No puedes unirte a más de un gremio.",
+  "en": "You cannot join more than one guild."
+ },
+ "YouCannotSendALetterToYourself": {
+  "es": "No puedes enviarte una carta a ti mismo.",
+  "en": "You cannot send a letter to yourself."
+ },
+ "YouHaveFailedFromTheGuild": {
+  "es": "Has fracasado en el gremio.",
+  "en": "You have failed from the guild"
+ },
+ "YouHaveJustJoinedTheGuild": {
+  "es": "Acabas de unirte al gremio.",
+  "en": "You have just joined the guild."
+ },
+ "YouHaveJustLeftTheParty": {
+  "es": "Acabas de salir de la fiesta.",
+  "en": "You have just left the party."
+ },
+ "YouHaveLeftTheGuild": {
+  "es": "Has dejado el gremio.",
+  "en": "You have left the guild."
+ },
+ "YouHaveReachedYourZenLimit": {
+  "es": "Has alcanzado tu límite Zen.",
+  "en": "You have reached your Zen limit."
+ },
+ "YouHaveReceivedAnOfferToJoinAGuild": {
+  "es": "Has recibido una oferta para unirte a un gremio.",
+  "en": "You have received an offer to join a guild."
+ },
  "YouNeedDMoreToCreateAMirrorOfDimensions": {
   "es": "Necesitas más %d para crear un Espejo de dimensiones.",
   "en": "You need %d more to create a Mirror of Dimensions."
+ },
+ "YouVeSuccessfullyCompletedTheQuest": {
+  "es": "Has completado con éxito la misión.",
+  "en": "You've successfully completed the quest."
+ },
+ "YourAccountIsAlreadyConnected": {
+  "es": "Tu cuenta ya está conectada",
+  "en": "Your account is already connected"
+ },
+ "YourAccountIsInvalid": {
+  "es": "Tu cuenta no es válida",
+  "en": "Your account is invalid"
+ },
+ "YourPartyMembersBasedOnLevel": {
+  "es": "miembros de tu grupo según el nivel.",
+  "en": "your party members based on level."
+ },
+ "YourRequestHasBeenDenied": {
+  "es": "Su solicitud ha sido denegada.",
+  "en": "Your request has been denied."
+ },
+ "YourTradeHasBeenCanceled": {
+  "es": "Su operación ha sido cancelada.",
+  "en": "Your trade has been canceled."
+ },
+ "YourTradeHasBeenCanceledBecauseYourInventoryIsFull": {
+  "es": "Su operación ha sido cancelada porque su inventario está lleno.",
+  "en": "Your trade has been canceled because your inventory is full."
+ },
+ "_2dServer": {
+  "es": "Servidor %2d",
+  "en": " %2d Server"
  },
  "_4ShotSkillManaD": {
   "es": "Habilidad de 4 disparos (Mana: %d)",

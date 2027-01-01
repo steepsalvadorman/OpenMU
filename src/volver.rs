@@ -1,7 +1,7 @@
 //! Volver a entrar solo cuando se corta la conexion: la misma cuenta y el mismo personaje.
 
 use crate::{
-    idioma::{di, frase},
+    idioma::{frase, txt},
     mundo::{Aviso, ElegirPersonaje, Fase, PedirEntrada, Personajes, Red, Conectando, dejar_de_conectar},
     pantallas::{Abierta, Suceso},
 };
@@ -104,7 +104,7 @@ fn pintar(mut commands: Commands, v: Res<Volver>, aviso: Res<Aviso>, mut ventana
     let total: f32 = ESPERAS.get(v.intento).copied().unwrap_or(1.0);
     let (paso, cuenta, lleno) = match v.pedido {
         None => (aviso.0.clone(), frase!("Otro intento en {:.0} s", "Trying again in {:.0} s", v.espera.max(0.0).ceil()), 1.0 - v.espera.max(0.0) / total),
-        Some(_) => (di("Entrando...", "Entering...").into(), String::new(), 1.0),
+        Some(_) => (txt("LoggingIn").into(), String::new(), 1.0),
     };
     let datos = Valor::mapa([
         ("root_x", Valor::Numero(205.0)),

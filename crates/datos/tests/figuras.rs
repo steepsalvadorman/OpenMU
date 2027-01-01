@@ -190,7 +190,7 @@ fn los_efectos_de_los_objetos_encuentran_sus_huesos_e_imagenes() {
         }
         let f = Figura::leer(&d.join(archivo)).unwrap();
         for x in destellos {
-            assert!(d.join(&x.imagen).is_file(), "{efecto}: {}", x.imagen);
+            assert!(mu_datos::hallar(&d.join(&x.imagen)).is_some(), "{efecto}: {}", x.imagen);
             for h in x.donde {
                 let hay = match &h {
                     Donde::Origen => true,

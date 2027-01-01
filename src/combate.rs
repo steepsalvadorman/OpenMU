@@ -32,7 +32,12 @@ pub struct Ficha {
     pub atributos: [u32; 5],
     pub zen: u32,
     pub velocidad: u16,
+    pub velocidad_magica: u16,
     pub resets: u16,
+    /// Si es heroe o asesino, de 0 a 6.
+    pub estado: u8,
+    /// Los puntos de frutas: dados y quitados, cada uno con su tope.
+    pub frutas: [u16; 4],
 }
 
 /// A quien se ataca.
@@ -265,11 +270,14 @@ fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: Re
                 atributos: [i.strength(), i.agility(), i.vitality(), i.energy(), i.leadership()].map(u32::from),
                 zen: i.money(),
                 velocidad: i.attack_speed(),
+                velocidad_magica: i.magic_speed(),
+                estado: i.hero_state(),
+                frutas: [i.used_fruit_points(), i.max_fruit_points(), i.used_negative_fruit_points(), i.max_negative_fruit_points()],
                 resets: i.resets(),
             };
         } else if let Some(s) = juego::CurrentStatsExtended::leer(m) {
             (f.vida.0, f.escudo.0, f.mana.0, f.energia.0) = (s.health(), s.shield(), s.mana(), s.ability());
-            f.velocidad = s.attack_speed();
+            (f.velocidad, f.velocidad_magica) = (s.attack_speed(), s.magic_speed());
         } else if let Some(s) = juego::MaximumStatsExtended::leer(m) {
             (f.vida.1, f.escudo.1, f.mana.1, f.energia.1) = (s.health(), s.shield(), s.mana(), s.ability());
         } else if let Some(s) = juego::BaseStatsExtended::leer(m) {
@@ -285,6 +293,7 @@ fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: Re
             (f.nivel, f.puntos) = (s.level(), s.level_up_points());
             (f.vida, f.mana) = ((s.maximum_health(), s.maximum_health()), (s.maximum_mana(), s.maximum_mana()));
             (f.escudo.1, f.energia.1) = (s.maximum_shield(), s.maximum_ability());
+            f.frutas = [s.fruit_points(), s.maximum_fruit_points(), s.negative_fruit_points(), s.maximum_negative_fruit_points()];
         } else if let Some(e) = juego::ExperienceGainedExtended::leer(m) {
             f.experiencia = f.experiencia.saturating_add(e.added_experience().into());
         } else if let Some(d) = juego::InventoryMoneyUpdate::leer(m) {

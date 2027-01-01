@@ -39,13 +39,15 @@ pub fn conectar(servidor: &str, puerto: u16, numero: Option<u16>) -> Result<Bien
     let (direccion, puerto) = c.esperar(|p| conexion::ConnectionInfo::leer(p).map(|i| (i.ip_address(), i.port())))?;
     let conexion = Conexion::abrir(&direccion, puerto, true)?;
     let yo = conexion.esperar(|p| juego::GameServerEntered::leer(p).filter(|m| m.success()).map(|m| m.player_id()))?;
-    Ok(Bienvenida { conexion, yo })
+    Ok(Bienvenida { conexion, yo, servidor: numero })
 }
 
 pub struct Bienvenida {
     pub conexion: Conexion,
     /// El numero con el que el servidor nombrara a este jugador.
     pub yo: u16,
+    /// El numero del servidor de juego en la lista.
+    pub servidor: u16,
 }
 
 /// El mensaje para entrar con una cuenta. `None` si no caben: 10 bytes de usuario y 20 de clave.

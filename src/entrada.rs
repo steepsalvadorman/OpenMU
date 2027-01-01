@@ -1,6 +1,6 @@
 //! Las pantallas antes del mundo: la cuenta y la eleccion de personaje, con sus pantallas originales.
 
-use crate::idioma::{di, frase};
+use crate::idioma::{di, frase, txt};
 use crate::{
     actores::{Actor, Catalogos, Jugador, centro},
     combate::bajo_el_raton,
@@ -71,10 +71,10 @@ fn entera() -> Node {
 fn crear_entrada(mut commands: Commands, servidor: Res<Servidor>) {
     let datos = Valor::mapa([
         ("server_name", Valor::from(frase!("Servidor: {}", "Server: {}", servidor.direccion))),
-        ("account_label", di("Cuenta", "Account").into()),
-        ("password_label", di("Clave", "Password").into()),
-        ("remember_me_label", di("Recordar cuenta", "Remember account").into()),
-        ("save_password_label", di("Guardar clave", "Save password").into()),
+        ("account_label", txt("Account").into()),
+        ("password_label", txt("Password").into()),
+        ("remember_me_label", txt("LoginRememberUsername").into()),
+        ("save_password_label", txt("LoginRememberPassword").into()),
         ("ok_label", di("Entrar", "Enter").into()),
         ("cancel_label", di("Salir", "Leave").into()),
     ]);
@@ -146,10 +146,10 @@ fn enviar_entrada(
 /// Lo que dice la barra de abajo: sin nadie elegido no se puede entrar.
 fn datos_barra(alguno: bool, caben: bool) -> Valor {
     Valor::mapa([
-        ("create_label", Valor::from(di("Crear", "Create"))),
+        ("create_label", Valor::from(txt("Create"))),
         ("menu_label", di("Salir", "Leave").into()),
         ("connect_label", di("Entrar", "Enter").into()),
-        ("delete_label", di("Borrar", "Delete").into()),
+        ("delete_label", txt("Delete").into()),
         ("create_disabled", (!caben).into()),
         ("connect_disabled", (!alguno).into()),
         ("delete_disabled", true.into()),

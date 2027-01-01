@@ -2,17 +2,19 @@
 
 use crate::{ejes::*, mapas::{Llegada, Terreno}, actores::Heroe};
 use bevy::{
-    asset::embedded_asset,
+    asset::{embedded_asset, io::embedded::EmbeddedAssetRegistry},
     camera::Hdr,
     core_pipeline::{
         fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin},
         tonemapping::{DebandDither, Tonemapping},
     },
     input::mouse::MouseWheel,
+    ecs::{schedule::ScheduleConfigs, system::BoxedSystem},
     prelude::*,
     render::{RenderApp, extract_component::ExtractComponent, render_resource::ShaderType},
     shader::ShaderRef,
 };
+use std::path::Path;
 
 /// Distancia de la camara, en unidades del MU: de 1000 a 1700, como los niveles de zoom del original.
 #[derive(Resource)]
@@ -33,6 +35,11 @@ impl FullscreenMaterial for SinCorregir {
     fn fragment_shader() -> ShaderRef {
         "embedded://mu_rust/pantalla.wesl".into()
     }
+
+    /// La interfaz tambien se mezcla con los colores guardados: la correccion va detras de ella.
+    fn schedule_configs(system: ScheduleConfigs<BoxedSystem>) -> ScheduleConfigs<BoxedSystem> {
+        system.after(bevy::ui_render::ui_pass).before(bevy::core_pipeline::upscaling::upscaling)
+    }
 }
 
 pub struct CamaraPlugin;
@@ -40,10 +47,15 @@ pub struct CamaraPlugin;
 impl Plugin for CamaraPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "pantalla.wesl");
+        // Los dibujos de la interfaz del motor, cambiados por los que dejan los colores como se guardan.
+        let propios = app.world().resource::<EmbeddedAssetRegistry>();
+        propios.insert_asset("src/motor/ui.wesl".into(), Path::new("bevy_ui_render/ui.wesl"), include_bytes!("motor/ui.wesl").as_slice());
+        propios.insert_asset("src/motor/ui_texture_slice.wesl".into(), Path::new("bevy_ui_render/ui_texture_slice.wesl"), include_bytes!("motor/ui_texture_slice.wesl").as_slice());
         app.add_plugins(FullscreenMaterialPlugin::<SinCorregir>::default());
         app.insert_resource(Zoom(1300.0))
             .insert_resource(ClearColor(Color::BLACK))
-            .add_systems(Startup, crear)
+            // El motor pide el suyo al arrancar: se vuelve a leer, ya cambiado.
+            .add_systems(Startup, (crear, |motor: Res<AssetServer>| motor.reload("embedded://bevy_ui_render/ui.wesl")))
             .add_systems(Update, ambientar.run_if(resource_exists::<Terreno>))
             .add_systems(PostUpdate, seguir.before(TransformSystems::Propagate));
     }

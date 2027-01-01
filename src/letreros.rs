@@ -8,7 +8,7 @@ use crate::{
     charla::Charla,
     detalle::maxima,
     figuras::Figuras,
-    idioma::{codigo, di, frase},
+    idioma::{codigo, con, di, txt},
     mapas::{Llegada, Terreno},
     mundo::Fase,
     pantallas::Abierta,
@@ -129,8 +129,8 @@ fn lugar(heroe: Query<&Actor, With<Heroe>>, terreno: Res<Terreno>, mut letreros:
         Valor::mapa([
             ("position_text", Valor::from(format!("{} ({x} , {y})", terreno.lugar.nombre))),
             ("mu_helper_active", false.into()),
-            ("config_hint", di("Configuración del ayudante oficial de MU", "Official MU Helper Setting").into()),
-            ("start_hint", di("Empezar", "Start").into()),
+            ("config_hint", txt("OfficialMUHelperSetting").into()),
+            ("start_hint", txt("StartOfficialMUHelper").into()),
         ]),
     );
 }
@@ -231,7 +231,7 @@ fn anunciar(
         return;
     }
     let nombre = &terreno.lugar.nombre;
-    charla.decir(frase!("Bienvenido a {nombre}", "Welcome to {nombre}"), "system");
+    charla.decir(con("WelcomeTo", &[&nombre]), "system");
     for e in &viejos {
         commands.entity(e).try_despawn();
     }

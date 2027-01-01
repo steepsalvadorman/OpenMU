@@ -1,6 +1,6 @@
 //! Los objetos: la mochila, lo que se lleva puesto, el suelo, las tiendas y el baul.
 
-use crate::idioma::{codigo, di, frase};
+use crate::idioma::{codigo, con, di, frase, txt};
 use crate::{
     actores::{Actor, Andar, Catalogos, Heroe, Jugador, RatonEnVentana, casilla_del_raton},
     combate::Ficha,
@@ -374,15 +374,15 @@ fn recibir(
         } else if let Some(r) = juego::ItemCraftingResult::leer(m) {
             bolsa.recoge = matches!(r.result(), 0 | 1);
             charla.decir(match r.result() {
-                1 => di("La mezcla salió bien", "The combination succeeded"),
-                0 => di("La mezcla falló", "The combination failed"),
-                2 | 11 => di("No tienes bastante zen para la mezcla", "You do not have enough zen for this combination"),
-                3 => di("Hay demasiados objetos para esa mezcla", "Too many items for that combination"),
-                4 => di("Te falta nivel para esa mezcla", "Your level is too low for that combination"),
-                6 | 7 | 10 => di("Esos objetos no forman ninguna mezcla", "Those items do not make any combination"),
-                8 => di("El nivel del objeto no sirve para esa mezcla", "The item level does not fit that combination"),
-                9 => di("Tu clase aún no puede hacer esa mezcla", "Your class cannot do that combination yet"),
-                _ => di("No se pudo mezclar", "The combination could not be done"),
+                1 => txt("ChaosCombinationHasSucceeded"),
+                0 => txt("ChaosCombinationHasFailed"),
+                2 | 11 => txt("NotEnoughZenToCombineItems"),
+                3 => txt("ImproperItemsForCombination"),
+                4 => txt("MustBeOverLevel10ToCombineTheInvitationToDevilSquare"),
+                6 | 7 | 10 => txt("ImproperItemsForCombination"),
+                8 => txt("ImproperItemsForCombination"),
+                9 => txt("MustBeOverLevel15ToCombineACloakOfInvisibility"),
+                _ => txt("ChaosCombinationHasFailed"),
             }, if r.result() == 1 { "system" } else { "error" });
         } else if let Some(l) = juego::StoreItemList::leer(m) {
             let objetos = Objeto::lista(l.items(), l.item_count()).into_iter().collect();
@@ -400,7 +400,7 @@ fn recibir(
             }
         } else if let Some(p) = juego::TradeRequest::leer(m) {
             dialogos.preguntar(
-                vec![p.name(), di("quiere comerciar contigo", "wants to trade with you").into()],
+                vec![p.name(), txt("WouldLikeToTradeWithYou").into()],
                 Accion::Enviar(envio::trade_request_response(true)),
                 Accion::Enviar(envio::trade_request_response(false)),
             );
@@ -409,7 +409,7 @@ fn recibir(
                 let t = Trato { quien: r.name(), nivel: r.trade_partner_level(), ..default() };
                 *bolsa = Bolsa { visible: true, abierto: Some(Almacen::Trato), trato: Some(t), ..bolsa.recoger() };
             } else {
-                charla.decir(di("El otro jugador no quiere comerciar ahora", "The other player does not want to trade now"), "error");
+                charla.decir(txt("YourTradeHasBeenCanceled"), "error");
             }
         } else if let Some(a) = juego::TradeItemAdded::leer(m) {
             if let Some((o, _)) = Objeto::leer(a.item_data()) {
@@ -444,10 +444,10 @@ fn recibir(
             }
             charla.decir(match f.result() {
                 1 => di("Comercio terminado", "Trade completed"),
-                2 => di("Comercio cancelado: no hay sitio en la mochila", "Trade cancelled: not enough room in the inventory"),
-                3 => di("El comercio se canceló por tardar demasiado", "The trade took too long and was cancelled"),
-                4 => di("Alguno de esos objetos no se puede comerciar", "One of those items cannot be traded"),
-                _ => di("Comercio cancelado", "Trade cancelled"),
+                2 => txt("YourTradeHasBeenCanceledBecauseYourInventoryIsFull"),
+                3 => txt("TradeRequestIsCanceled"),
+                4 => txt("TheseItemsCannotBeTraded"),
+                _ => txt("YourTradeHasBeenCanceled"),
             }, if f.result() == 1 { "system" } else { "error" });
         } else if let Some(d) = juego::ItemsDropped::leer(m) {
             for (id, _, casilla, o) in Objeto::suelo(d.items(), d.item_count()) {
@@ -535,7 +535,7 @@ const SITIOS: [(&str, u8); 12] = [
     ("slot_ring_left", 11),
 ];
 /// Las ventanas acopladas asoman tres puntos por arriba, como en el original.
-const ARRIBA: f32 = -3.0;
+use crate::personaje::ARRIBA;
 /// Lado de una casilla de la rejilla.
 const CASILLA_UI: f32 = 20.0;
 
@@ -578,15 +578,15 @@ pub fn rejilla(b: &Bolsa, a: Almacen, filas: u8, c: &Catalogos) -> Valor {
 /// Cada ventana de mezcla del servidor: las clases de receta que admite y su titulo.
 fn clase_de_mezcla(ventana: u8) -> Option<(&'static [&'static str], &'static str)> {
     Some(match ventana {
-        3 => (&["goblinNormal", "goblinChaosItem", "goblinAdd380"], di("Máquina del caos", "Chaos Machine")),
-        7 => (&["trainer"], di("Revivir a la mascota", "Revive pet")),
-        17 => (&["elpis"], di("Refinar", "Refine")),
-        18 => (&["osbourne"], di("Refinar", "Refine")),
-        19 => (&["jerridon"], di("Restaurar", "Restore")),
-        21 => (&["chaosCard"], di("Carta del caos", "Chaos Card")),
-        22 => (&["cherryBlossom"], di("Flor de cerezo", "Cherry Blossom")),
-        23 => (&["extractSeed", "seedSphere"], di("Semillas", "Seeds")),
-        24 => (&["attachSocket", "detachSocket"], di("Engarces", "Sockets")),
+        3 => (&["goblinNormal", "goblinChaosItem", "goblinAdd380"], txt("Chaos")),
+        7 => (&["trainer"], txt("ResurrectSpirit")),
+        17 => (&["elpis"], txt("Refine")),
+        18 => (&["osbourne"], txt("Refine")),
+        19 => (&["jerridon"], txt("Restore")),
+        21 => (&["chaosCard"], txt("ChaosCardCombination")),
+        22 => (&["cherryBlossom"], txt("SpiritOfCherryBlossoms")),
+        23 => (&["extractSeed", "seedSphere"], txt("Extraction")),
+        24 => (&["attachSocket", "detachSocket"], txt("Application")),
         _ => return None,
     })
 }
@@ -607,10 +607,10 @@ fn mezcla_rml(b: &Bolsa, c: &Catalogos, textos: &Mezclas) -> Valor {
         (Some(_), _) => None,
         (None, true) => Some(di("Pon aquí los objetos para mezclar", "Put here the items to combine")),
         (None, false) if b.recoge => Some(di("Recoge lo que quedó de la mezcla", "Take what is left of the combination")),
-        (None, false) => Some(di("Esos objetos no forman ninguna mezcla", "Those items do not make any combination")),
+        (None, false) => Some(txt("ImproperItemsForCombination")),
     };
     let linea = |t: &str, clase: &str| Valor::mapa([("text", Valor::from(t)), ("kind", clase.into()), ("fit", Valor::Numero(1.0))]);
-    let avisos = receta.and_then(|(_, t)| t).filter(|t| t.peligrosa).map_or(vec![], |_| vec![di("Si la mezcla falla, los objetos", "If the combination fails,"), di("pueden perderse.", "the items may be lost.")]);
+    let avisos = receta.and_then(|(_, t)| t).filter(|t| t.peligrosa).map_or(vec![], |_| vec![txt("ItemWillDisappearWhenFailed"), di("pueden perderse.", "the items may be lost.")]);
     let avisos = avisos.iter().enumerate().map(|(i, t)| {
         Valor::mapa([("text", Valor::from(*t)), ("kind", "warning".into()), ("fit", Valor::Numero(1.0)), ("row", Valor::Numero(i as f64)), ("align_left", false.into())])
     });
@@ -637,7 +637,7 @@ fn mezcla_rml(b: &Bolsa, c: &Catalogos, textos: &Mezclas) -> Valor {
         ("show_socket_prompt", false.into()),
         ("mix_visible", true.into()),
         ("mix_locked", receta.is_none().into()),
-        ("mix_tooltip", di("Mezclar", "Combine").into()),
+        ("mix_tooltip", txt("Combining").into()),
     ])
 }
 
@@ -648,12 +648,12 @@ fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("big_text_px", Valor::Numero(9.0)),
-        ("title", di("Comercio", "Trade").into()),
+        ("title", txt("Trade").into()),
         ("partner_cells", rejilla(b, Almacen::Ajeno, 4, c)),
         ("grid_cells", rejilla(b, Almacen::Trato, 4, c)),
         ("your_guild_visible", false.into()),
         ("your_id_text", t.quien.as_str().into()),
-        ("your_level_text", frase!("Nivel {}", "Level {}", t.nivel).into()),
+        ("your_level_text", con("AboutD", &[&t.nivel]).into()),
         ("your_level_bucket", Valor::Numero(tramo.into())),
         ("your_gold_text", dinero(t.zen.1).0.into()),
         ("your_gold_tier", dinero(t.zen.1).1.into()),
@@ -663,11 +663,11 @@ fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
         ("my_gold_tier", dinero(t.zen.0).1.into()),
         ("my_confirm_checked", t.conformes.0.into()),
         ("my_confirm_waiting", (t.espera > 0.0).into()),
-        ("warning_label", di("Atención", "Warning").into()),
+        ("warning_label", txt("Warning").into()),
         ("warning_opacity", Valor::Numero(1.0)),
-        ("notice_line1", di("Revisa el nivel del jugador", "Check the player's level").into()),
-        ("notice_line2", di("y los objetos antes", "and the items before").into()),
-        ("notice_line3", di("de aceptar.", "you accept.").into()),
+        ("notice_line1", txt("NoticePleaseCheckOut").into()),
+        ("notice_line2", txt("TheLevelOfThePlayer").into()),
+        ("notice_line3", txt("AndTheItemsBeforeTrading").into()),
     ])
 }
 
@@ -689,26 +689,26 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
         let letra = ("text_px".to_owned(), Valor::Numero(crate::ventanas::NATIVA));
         quiero.push(("my_inventory", 0.0, Valor::mapa([
             letra.clone(),
-            ("title".into(), di("Inventario", "Inventory").into()),
+            ("title".into(), txt("Inventory").into()),
             ("gold_text".into(), zen.clone().into()),
             ("gold_tier".into(), tono.into()),
             ("slot_states".into(), vec![Valor::from(""); 12].into()),
-            ("exit_tooltip".into(), di("Cerrar (I)", "Close (I)").into()),
-            ("repair_tooltip".into(), di("Reparar", "Repair").into()),
-            ("myshop_tooltip".into(), di("Tienda personal", "Personal store").into()),
+            ("exit_tooltip".into(), txt("CloseIV").into()),
+            ("repair_tooltip".into(), txt("RepairL").into()),
+            ("myshop_tooltip".into(), txt("OpenPersonalStoreS").into()),
             ("repair_visible".into(), true.into()),
             ("myshop_visible".into(), true.into()),
             ("myshop_mode_open".into(), true.into()),
-            ("set_option_label".into(), format!("[{}]", di("Establecer opción", "Set option")).into()),
-            ("socket_option_label".into(), format!("[{}]", di("Opción de enchufe", "Socket option")).into()),
+            ("set_option_label".into(), format!("[{}]", txt("SetOption")).into()),
+            ("socket_option_label".into(), format!("[{}]", txt("SocketOption")).into()),
             ("grid_cells".into(), rejilla(&b, Almacen::Mochila, FILAS, &catalogos)),
         ])));
         match b.abierto {
             Some(Almacen::Baul) => quiero.push(("storage", 190.0, Valor::mapa([
                 letra,
-                ("title".into(), di("Baúl", "Vault").into()),
-                ("insert_tooltip".into(), di("Guardar zen", "Store zen").into()),
-                ("take_tooltip".into(), di("Sacar zen", "Take out zen").into()),
+                ("title".into(), txt("Storage").into()),
+                ("insert_tooltip".into(), txt("Deposit").into()),
+                ("take_tooltip".into(), txt("Withdraw").into()),
                 ("zen_text".into(), dinero(b.zen_baul).0.into()),
                 ("zen_tier".into(), dinero(b.zen_baul).1.into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Baul, 15, &catalogos)),
@@ -719,11 +719,11 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             Some(Almacen::Trato | Almacen::Ajeno) => quiero.push(("trade", 190.0, trato_rml(&b, &catalogos, yo.single().map_or("", |j| &j.nombre)))),
             Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
                 letra,
-                ("title".into(), di("Tienda", "Shop").into()),
-                ("repair_tooltip".into(), di("Reparar", "Repair").into()),
-                ("repair_all_tooltip".into(), di("Reparar lo que llevas puesto", "Repair what you wear").into()),
+                ("title".into(), txt("Merchant").into()),
+                ("repair_tooltip".into(), txt("RepairL").into()),
+                ("repair_all_tooltip".into(), txt("RepairAllA").into()),
                 ("repair_visible".into(), true.into()),
-                ("repair_all_label".into(), di("Reparar todo", "Repair all").into()),
+                ("repair_all_label".into(), txt("RepairAll").into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 15, &catalogos)),
             ]))),
             None => {}
@@ -846,7 +846,7 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
             "mix_inventory_mix_click" => {
                 if let Some(r) = b.receta {
                     dialogos.preguntar(
-                        vec![di("¿Mezclar estos objetos?", "Combine these items?").into(), frase!("Éxito: {} %. Zen: {}", "Success: {} %. Zen: {}", r.exito, dinero(r.precio).0)],
+                        vec![txt("DoYouWantToCombineYourItems").into(), frase!("Éxito: {} %. Zen: {}", "Success: {} %. Zen: {}", r.exito, dinero(r.precio).0)],
                         Accion::Enviar(envio::chaos_machine_mix_request_extended(r.numero, 0xFF, r.veces)),
                         Accion::Nada,
                     );
@@ -862,12 +862,12 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
             "npc_shop_repair_click" => b.repara = if b.repara.is_none() { Some(false) } else { None },
             // 255 es todo lo que se lleva puesto.
             "npc_shop_repair_all_click" => red.enviar(envio::repair_item_request(0xFF, false)),
-            "storage_insert_click" => dialogos.pedir_cantidad(di("¿Cuánto zen quieres guardar?", "How much zen do you want to store?"), |n| envio::vault_move_money_request(0, n)),
-            "storage_take_click" => dialogos.pedir_cantidad(di("¿Cuánto zen quieres sacar?", "How much zen do you want to take out?"), |n| envio::vault_move_money_request(1, n)),
+            "storage_insert_click" => dialogos.pedir_cantidad(txt("EnterTheAmountOfZenYouWouldLikeToDeposit"), |n| envio::vault_move_money_request(0, n)),
+            "storage_take_click" => dialogos.pedir_cantidad(txt("EnterTheAmountOfZenYouWouldLikeToWithdraw"), |n| envio::vault_move_money_request(1, n)),
             "trade_zen_click" => {
                 // El servidor solo contesta que si: la cantidad se guarda al pedirla.
                 let pedido = b.trato.as_ref().map(|t| t.pedido.clone()).unwrap_or_default();
-                dialogos.pedir(di("¿Cuánto zen quieres ofrecer?", "How much zen do you want to offer?"), move |t| {
+                dialogos.pedir(txt("EnterTheAmountOfZenYouWouldLikeToTrade"), move |t| {
                     let n = crate::dialogos::cifras(t)?;
                     pedido.store(n, Ordering::Relaxed);
                     Some(envio::set_trade_money(n))
@@ -952,7 +952,7 @@ fn mover(b: &mut Bolsa, red: &Red, de: (Almacen, u8), a: (Almacen, u8)) {
 /// Pregunta cuanto pedir por algo de la tienda propia.
 fn poner_precio(b: &Bolsa, dialogos: &mut Dialogos, hueco: u8) {
     let pedido = b.precio_pedido.clone();
-    dialogos.pedir(di("¿Por cuánto zen lo vendes?", "How much zen do you sell it for?"), move |t| {
+    dialogos.pedir(txt("EnterSellingPrice"), move |t| {
         let n = crate::dialogos::cifras(t).filter(|n| *n > 0)?;
         pedido.store(n, Ordering::Relaxed);
         Some(envio::player_shop_set_item_price_extended(n, 0, 0, hueco))
@@ -984,7 +984,7 @@ fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c
         (Almacen::Escaparate, Some(h), None) => {
             if let (Some((id, quien)), Some(o)) = (&b.vendedor, b.escaparate.get(&h)) {
                 let precio = b.costes.get(&h).map_or(String::new(), |p| p.texto(&c));
-                let lineas = vec![di("¿Comprar este objeto?", "Buy this item?").into(), nombre(o, &c), precio];
+                let lineas = vec![txt("DoYouWantToBuyAnItem").into(), nombre(o, &c), precio];
                 dialogos.preguntar(lineas, Accion::Enviar(envio::player_shop_item_buy_request(*id, quien, h)), Accion::Nada);
             }
         }

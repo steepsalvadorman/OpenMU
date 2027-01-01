@@ -10,7 +10,7 @@ import xml.etree.ElementTree as E
 AQUI = pathlib.Path(__file__).resolve().parent
 TEXTOS = AQUI.parent.parent / "MuMain/src/Localization"
 SALIDA = AQUI.parent / "crates/datos/reglas/textos.json"
-# Cada nombre que busca el programa con frase() o di().
+# Los nombres que busca crates/datos. Los que pide el juego con txt() y con() se sacan solos de src/.
 NOMBRES = """Excellent Set ItemOptionInfo Socket NoItemApplication SocketDS BonusSocketOption ElementS LevelD
 Fire Water Ice Wind Lightning Earth Unique
 AttackSucessRateIncreaseD AdditionalDamageD DefenseSuccessRateIncreaseD DefensiveSkillD MaxHPIncreaseD MaxSDIncreaseD
@@ -37,7 +37,8 @@ ItSASignInfusedWithTracesOfDimensions CollectFiveAndTheSignsWillAutomatically Tr
 YouNeedDMoreToCreateAMirrorOfDimensions ChaosCastle Level MinLevel Cost MasterLevel RightClickToEnter Kalima
 MagicStoneWillAppearWhenYouThrowItInTheScreen OnlyAboveLevelDCanUse CanCreateLostMap DIsLackingToCreateLostMap
 Day Hour Minute Second LessThan1Minutes SellingPriceS PurchasingPriceSS YouAreShortOfZen RightClickForPriceSetting
-ReinforcementOptionError SendScreenshotsWithTheReport""".split()
+ReinforcementOptionError SendScreenshotsWithTheReport
+SystemEsc HelpF1 GuildG MoveM MapTab GensInfoB""".split()
 
 
 def apodo(n):
@@ -48,6 +49,12 @@ def apodo(n):
     return "_" + p if p[:1].isdigit() else p
 
 
+def del_juego():
+    """Cada nombre entre comillas dentro de un txt(...) o un con(...)."""
+    for f in (AQUI.parent / "src").glob("*.rs"):
+        yield from re.findall(r'\b(?:txt|con)\(\s*"(\w+)"', f.read_text())
+
+
 def leer(idioma):
     a = E.parse(TEXTOS / f"Game.{idioma}.resx")
     return {apodo(x.get("name")): x.findtext("value") for x in a.iter("data")}
@@ -55,6 +62,7 @@ def leer(idioma):
 
 if __name__ == "__main__":
     en, es = leer("en"), leer("es")
+    NOMBRES = sorted({*NOMBRES, *del_juego()})
     faltan = [n for n in NOMBRES if n not in en]
     if faltan:
         raise SystemExit(f"no estan: {faltan}")

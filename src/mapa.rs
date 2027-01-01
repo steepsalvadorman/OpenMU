@@ -1,6 +1,6 @@
 //! El mapa grande (Tab): la imagen del lugar girada 45 grados con el heroe en el centro, como la coloca el original.
 
-use crate::idioma::{codigo, di};
+use crate::idioma::{codigo, di, txt};
 use crate::{
     actores::{Actor, Heroe},
     charla::Panel,
@@ -15,7 +15,7 @@ use mu_rml::Valor;
 /// El lado del mapa y la pantalla de referencia del original.
 const LADO: f32 = 800.0;
 const PANTALLA: Vec2 = Vec2::new(640.0, 480.0);
-/// El original corre todas las marcas a la derecha despues de girarlas.
+/// El original corre todas las marcas a la derecha despues de girarlas. Esto y su tamano son pixeles de la ventana.
 const CORRE: f32 = 25.0;
 
 #[derive(Resource, Default)]
@@ -61,12 +61,12 @@ fn desde(heroe: Vec2, (x, y): (f32, f32)) -> Vec2 {
     Vec2::new(p.x - heroe.x, heroe.y - p.y)
 }
 
-fn datos(p: &Plano, (x, y): (i32, i32)) -> Valor {
+fn datos(p: &Plano, (x, y): (i32, i32), escala: f32) -> Valor {
     let heroe = Vec2::new(y as f32, x as f32) / 256.0 * LADO;
     let esquina = en_pantalla(girar(desde(heroe, (0.0, 0.0)), 45.0));
     let marcas = p.marcas.iter().map(|m| {
-        let lado = if m.puerta { 30.0 } else { 15.0 };
-        let centro = girar(desde(heroe, (m.casilla.0 as f32, m.casilla.1 as f32)), 45.0) + Vec2::X * CORRE;
+        let lado = if m.puerta { 30.0 } else { 15.0 } / escala;
+        let centro = girar(desde(heroe, (m.casilla.0 as f32, m.casilla.1 as f32)), 45.0) + Vec2::X * CORRE / escala;
         let esquina = en_pantalla(centro + girar(Vec2::new(-lado, lado) / 2.0, m.giro));
         Valor::mapa([("portal", Valor::from(m.puerta)), ("size", Valor::Numero(lado.into())), ("transform", matriz(esquina, m.giro).into())])
     });
@@ -77,7 +77,7 @@ fn datos(p: &Plano, (x, y): (i32, i32)) -> Valor {
         ("map_transform", matriz(esquina, 45.0).into()),
         ("markers", marcas.collect::<Vec<_>>().into()),
         ("side_lines", lados().into()),
-        ("close_hint", di("Cerrar", "Close").into()),
+        ("close_hint", txt("Close388").into()),
         ("hint_visible", false.into()),
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
     ])
@@ -128,20 +128,20 @@ fn abrir(
     }
 }
 
-fn pintar(mut commands: Commands, p: Res<Plano>, heroe: Single<&Actor, With<Heroe>>, mut antes: Local<Option<(i32, i32)>>, mut ventana: Query<(Entity, &mut Abierta), With<Ventana>>) {
+fn pintar(mut commands: Commands, p: Res<Plano>, escala: Res<UiScale>, heroe: Single<&Actor, With<Heroe>>, mut antes: Local<Option<(i32, i32)>>, mut ventana: Query<(Entity, &mut Abierta), With<Ventana>>) {
     let ahora = p.abierto.then(|| heroe.casilla());
-    if ahora == *antes && !p.is_changed() {
+    if ahora == *antes && !p.is_changed() && !escala.is_changed() {
         return;
     }
     *antes = ahora;
     match (ahora, ventana.single_mut()) {
-        (Some(c), Ok((_, mut a))) => a.datos = datos(&p, c),
+        (Some(c), Ok((_, mut a))) => a.datos = datos(&p, c, escala.0),
         (Some(c), Err(_)) => {
             commands.spawn((
                 Ventana,
                 crate::ventanas::ConEscape,
                 DespawnOnExit(Fase::Mundo),
-                Abierta { nombre: "mini_map", datos: datos(&p, c) },
+                Abierta { nombre: "mini_map", datos: datos(&p, c, escala.0) },
                 Node { position_type: PositionType::Absolute, left: percent(50), margin: UiRect::left(px(-320)), top: px(0), width: px(640), height: px(480), ..default() },
                 Pickable::IGNORE,
             ));

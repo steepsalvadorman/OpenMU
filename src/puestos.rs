@@ -6,7 +6,7 @@ use crate::{
     charla::Charla,
     actores::Catalogos,
     guion::{Orden, decir},
-    idioma::{codigo, di, frase},
+    idioma::{codigo, frase, txt},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Suceso},
     ventanas::{Cuadro, ORO, Tapa, letra},
@@ -65,7 +65,7 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
             }
         } else if let Some(s) = juego::PlayerShopOpenSuccessful::leer(m) {
             if !s.success() {
-                charla.decir(di("No se pudo abrir la tienda", "The store could not be opened"), "error");
+                charla.decir(txt("StoreIsNotOpenAtTheMoment"), "error");
             }
         } else if let Some(s) = juego::PlayerShopClosed::leer(m) {
             let id = s.player_id() & 0x7FFF;
@@ -104,12 +104,12 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
                 }
             } else {
                 charla.decir(match r.result() {
-                    2 | 6 => di("Ese objeto ya no está a la venta", "That item is no longer for sale"),
-                    3 => di("La tienda está cerrada", "The store is closed"),
-                    4 => di("El vendedor está ocupado", "The seller is busy"),
-                    7 => di("No tienes bastante para comprarlo", "You cannot afford it"),
-                    8 => di("No hay sitio en la mochila", "Not enough room in the inventory"),
-                    _ => di("No se pudo comprar", "It could not be bought"),
+                    2 | 6 => txt("FailedToPurchasePleaseTryAgain"),
+                    3 => txt("StoreIsNotOpenAtTheMoment"),
+                    4 => txt("FailedToPurchasePleaseTryAgain"),
+                    7 => txt("YouAreShortOfZen"),
+                    8 => txt("InventoryIsFull"),
+                    _ => txt("FailedToPurchasePleaseTryAgain"),
                 }, "error");
             }
         } else if let Some(s) = juego::PlayerShopItemSoldToPlayer::leer(m) {
@@ -146,7 +146,7 @@ fn atender(
         *t -= tiempo.delta_secs();
         if *t <= 0.0 {
             abriendo.0 = None;
-            charla.decir(di("No se abrió. Revisa los precios: botón derecho en cada objeto", "It did not open. Check the prices: right click each item"), "error");
+            charla.decir(txt("ThereSNoStoreNameOrItemPrice"), "error");
         }
     }
     let escrito = campos.iter().find(|(e, _)| padres.iter_ancestors(*e).any(|p| ventanas.get(p).is_ok_and(|a| a.nombre == "my_shop")));
@@ -158,9 +158,9 @@ fn atender(
         match s.nombre.as_str() {
             "my_shop_open_click" if !b.atiende => {
                 if b.rotulo.trim().is_empty() {
-                    charla.decir(di("Escribe el nombre de la tienda", "Type the store name"), "error");
+                    charla.decir(txt("ThereSNoStoreNameOrItemPrice"), "error");
                 } else if b.ver(Almacen::Puesto).is_empty() {
-                    charla.decir(di("Pon en la tienda lo que quieras vender", "Put what you want to sell in the store"), "error");
+                    charla.decir(txt("ThereSNoStoreNameOrItemPrice"), "error");
                 } else {
                     // Los precios de otro dia los recuerda el servidor, asi que decide el.
                     abriendo.0 = Some(2.0);
@@ -226,23 +226,23 @@ fn visitar(clic: On<PointerClick>, rotulos: Query<&Rotulo>, red: Option<Res<Red>
 pub fn propia(b: &Bolsa, c: &Catalogos) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
-        ("title", di("Tienda personal", "Personal Store").into()),
+        ("title", txt("PersonalStore").into()),
         ("shop_title", b.rotulo.as_str().into()),
-        ("exit_tooltip", di("Cerrar la ventana", "Close the window").into()),
-        ("open_tooltip", di("Abrir la tienda", "Open the store").into()),
-        ("close_tooltip", di("Dejar de vender", "Stop selling").into()),
+        ("exit_tooltip", txt("Close388").into()),
+        ("open_tooltip", txt("Open1107").into()),
+        ("close_tooltip", txt("Closed").into()),
         ("open_locked", b.atiende.into()),
         ("close_locked", (!b.atiende).into()),
         ("show_still_opening", b.atiende.into()),
-        ("still_opening_text", di("Tu tienda está abierta", "Your store is open").into()),
-        ("warning_text", di("Atención", "Warning").into()),
-        ("selling_price_text", di("Revisa bien los precios", "Check the prices carefully").into()),
-        ("please_verify_text", di("antes de abrir la tienda.", "before opening the store.").into()),
-        ("already_in_store_text", di("Botón derecho en un objeto:", "Right click an item:").into()),
-        ("cancel_sold_text", di("cambiar su precio.", "change its price.").into()),
-        ("cant_be_returned_text", di("Una venta no se puede deshacer.", "A sale cannot be undone.").into()),
-        ("all_item_trading_text", di("Aquí se vende solo", "Here you can only").into()),
-        ("can_only_be_done_using_zen_text", di("a cambio de zen.", "sell for zen.").into()),
+        ("still_opening_text", txt("StillOpening").into()),
+        ("warning_text", txt("Warning").into()),
+        ("selling_price_text", txt("SellingPriceWhenOpeningTheStore").into()),
+        ("please_verify_text", txt("PleaseVerify").into()),
+        ("already_in_store_text", txt("AlreadyInThePersonalStore").into()),
+        ("cancel_sold_text", txt("CancelSoldItem").into()),
+        ("cant_be_returned_text", txt("CanTBeReturned").into()),
+        ("all_item_trading_text", txt("AllItemTrading").into()),
+        ("can_only_be_done_using_zen_text", txt("CanOnlyBeDoneUsingZen").into()),
         ("grid_cells", rejilla(b, Almacen::Puesto, 4, c)),
     ])
 }
@@ -252,12 +252,12 @@ pub fn ajena(b: &Bolsa, c: &Catalogos) -> Valor {
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("title", b.vendedor.as_ref().map_or("", |v| &v.1).into()),
         ("shop_owner_text", b.rotulo_ajeno.as_str().into()),
-        ("warning_label", di("Atención", "Warning").into()),
-        ("selling_price_line", di("Pasa el ratón sobre un objeto", "Move the mouse over an item").into()),
-        ("verify_line", di("para ver su precio.", "to see its price.").into()),
-        ("already_in_store_line", di("Púlsalo para comprarlo.", "Click it to buy it.").into()),
+        ("warning_label", txt("Warning").into()),
+        ("selling_price_line", txt("SellingPriceWhenOpeningTheStore").into()),
+        ("verify_line", txt("PleaseVerify").into()),
+        ("already_in_store_line", txt("AlreadyInThePersonalStore").into()),
         ("cancel_purchased_line", "".into()),
-        ("cant_be_returned_line", di("Una compra no se puede deshacer.", "A purchase cannot be undone.").into()),
+        ("cant_be_returned_line", txt("CanTBeReturned").into()),
         ("all_item_trading_line", "".into()),
         ("zen_only_line", "".into()),
         ("grid_cells", rejilla(b, Almacen::Escaparate, 4, c)),

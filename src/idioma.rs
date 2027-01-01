@@ -37,6 +37,16 @@ pub fn di(es: &'static str, en: &'static str) -> &'static str {
     if ingles() { en } else { es }
 }
 
+/// Una frase del cliente original, tal cual, por su nombre en `textos.json`.
+pub fn txt(nombre: &str) -> &'static str {
+    mu_datos::detalle::frase(nombre, codigo())
+}
+
+/// Una frase del original con sus huecos rellenos.
+pub fn con(nombre: &str, huecos: &[&dyn std::fmt::Display]) -> String {
+    mu_datos::detalle::rellena(nombre, codigo(), huecos)
+}
+
 /// Un `format!` con sus dos idiomas.
 macro_rules! frase {
     ($es:literal, $en:literal $($resto:tt)*) => {

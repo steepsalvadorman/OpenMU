@@ -1,6 +1,6 @@
 //! Las preguntas y los menus del centro de la pantalla, con las ventanas originales. Se atienden de uno en uno.
 
-use crate::idioma::di;
+use crate::idioma::{di, txt};
 use crate::{
     charla::{Entrada, Panel},
     ajustes::Ajustes,
@@ -63,11 +63,11 @@ impl Dialogos {
 
     pub fn menu_del_juego(&mut self) {
         self.0.push_back(Dialogo::Menu(vec![
-            (di("Salir del juego", "Exit game"), Accion::Salir),
-            (di("Elegir servidor", "Select server"), Accion::Enviar(envio::log_out(2))),
-            (di("Cambiar de personaje", "Switch character"), Accion::Enviar(envio::log_out(1))),
-            (di("Opciones", "Options"), Accion::Ajustes),
-            (di("Cancelar", "Cancel"), Accion::Nada),
+            (txt("ExitGame"), Accion::Salir),
+            (txt("SelectServer"), Accion::Enviar(envio::log_out(2))),
+            (txt("SwitchCharacter"), Accion::Enviar(envio::log_out(1))),
+            (txt("Option385"), Accion::Ajustes),
+            (txt("Close"), Accion::Nada),
         ]));
     }
 

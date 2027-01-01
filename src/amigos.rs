@@ -4,7 +4,7 @@ use crate::{
     charla::{Charla, Panel},
     dialogos::{Accion, Dialogos},
     guion::{Orden, decir},
-    idioma::{di, frase},
+    idioma::{con, di, frase, txt},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Suceso},
     ventanas::{ConEscape, Cuadro, Tapa},
@@ -69,8 +69,9 @@ impl Plugin for AmigosPlugin {
 
 fn lugar(servidor: u8) -> String {
     match servidor {
-        0xFE | 0xFF => di("desconectado", "offline").to_owned(),
-        n => frase!("Servidor {}", "Server {}", u16::from(n) + 1),
+        0xFE => txt("CannotUse").to_owned(),
+        0xFF => txt("Offline1039").to_owned(),
+        n => con("_2dServer", &[&(u16::from(n) + 1)]),
     }
 }
 
@@ -84,15 +85,15 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Amigos>, mut ch
         } else if let Some(f) = juego::FriendRequest::leer(m) {
             let quien = f.requester();
             dialogos.preguntar(
-                vec![quien.clone(), di("quiere ser tu amigo", "wants to be your friend").into()],
+                vec![quien.clone(), txt("HasRequestedToListYouAsAFriend").into()],
                 Accion::Enviar(envio::friend_add_response(true, &quien)),
                 Accion::Enviar(envio::friend_add_response(false, &quien)),
             );
         } else if let Some(f) = juego::FriendInvitationResult::leer(m) {
             if f.success() {
-                charla.decir(di("Petición de amistad enviada", "Friend request sent"), "system");
+                charla.decir(txt("TheFriendSStatusWillBe"), "system");
             } else {
-                charla.decir(di("No se pudo pedir la amistad", "The friend request could not be sent"), "error");
+                charla.decir(txt("IDDoesNotExist"), "error");
             }
         } else if let Some(f) = juego::FriendDeleted::leer(m) {
             a.lista.remove(&f.friend_name());
@@ -130,11 +131,11 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Amigos>, mut ch
                     b.enviando = false;
                 }
                 charla.decir(match r.result() {
-                    2 => di("El buzón de ese jugador está lleno", "That player's mailbox is full"),
-                    3 => di("No existe ningún jugador con ese nombre", "There is no player with that name"),
-                    4 => di("No puedes escribirte a ti mismo", "You cannot write to yourself"),
-                    7 => di("No tienes zen para enviar la carta", "You do not have the zen to send the letter"),
-                    _ => di("No se pudo enviar. Prueba otra vez", "It could not be sent. Try again"),
+                    2 => txt("TheLetterCanTBeSentBecauseTheReceiverSMailBoxIsFull"),
+                    3 => txt("EitherTheReceiverDoesNotExistOrThereIsNoMailBox"),
+                    4 => txt("YouCannotSendALetterToYourself"),
+                    7 => txt("YouAreShortOfZen"),
+                    _ => txt("TheLetterCouldNotBeSentPleaseTryAgain"),
                 }, "error");
             }
         }
@@ -182,7 +183,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, tiempo: Res<Time>, mut a: ResMut<
         let texto = valor.map(ToString::to_string).unwrap_or_default();
         let elegido = a.elegido.clone();
         let sin_amigo = di("Elige antes a un amigo de la lista", "Choose a friend from the list first");
-        let sin_carta = di("Elige antes una carta", "Choose a letter first");
+        let sin_carta = txt("SelectTheLetterYouDLikeToDelete");
         // Un segundo clic en la misma fila la abre.
         let doble = |a: &mut Amigos, fila: String| {
             let ahora = tiempo.elapsed_secs();
@@ -204,10 +205,10 @@ fn atender(mut sucesos: MessageReader<Suceso>, tiempo: Res<Time>, mut a: ResMut<
                     susurrar(&mut dialogos, texto);
                 }
             }
-            ("friend_shell", "add") => dialogos.pedir(di("Nombre de tu amigo:", "Your friend's name:"), |t| (!t.is_empty()).then(|| envio::friend_add_request(t))),
+            ("friend_shell", "add") => dialogos.pedir(txt("EnterTheIDOfTheFriendYouDLikeToAdd"), |t| (!t.is_empty()).then(|| envio::friend_add_request(t))),
             ("friend_shell", "delete_friend" | "chat" | "write_friend") => match (elegido, que.as_str()) {
                 (None, _) => charla.decir(sin_amigo, "error"),
-                (Some(q), "delete_friend") => dialogos.preguntar(vec![q.clone(), di("¿Quitarlo de tus amigos?", "Remove from your friends?").into()], Accion::Enviar(envio::friend_delete(&q)), Accion::Nada),
+                (Some(q), "delete_friend") => dialogos.preguntar(vec![q.clone(), txt("DoYouReallyWishToDeleteThisFriend").into()], Accion::Enviar(envio::friend_delete(&q)), Accion::Nada),
                 (Some(q), "chat") => susurrar(&mut dialogos, q),
                 (Some(q), _) => a.escribe = Some(Borrador { campos: [q, String::new(), String::new()], ..default() }),
             },
@@ -320,27 +321,31 @@ fn pintar(mut commands: Commands, a: Res<Amigos>, viejas: Query<(Entity, &Abiert
             ("positioned", true.into()),
             ("root_x", 0.0.into()),
             ("root_y", 0.0.into()),
-            ("title", di("Amigos", "Friends").into()),
+            ("title", txt("MyFriend").into()),
             ("active_tab", u32::from(a.pestana).into()),
-            ("friends_label", di("Amigos", "Friends").into()),
-            ("mail_label", di("Cartas", "Mail").into()),
-            ("windows_label", "".into()),
-            ("reject_label", di("Oculto", "Hidden").into()),
+            ("friends_label", txt("FriendsList").into()),
+            ("mail_label", txt("LetterBox").into()),
+            ("windows_label", txt("WindowList").into()),
+            ("window_label", txt("WindowTitle").into()),
+            ("hide_all_label", txt("HideAll").into()),
+            ("close_label", txt("Close388").into()),
+            ("friend_sort", 1.0.into()),
+            ("reject_label", txt("RefuseChat").into()),
             ("reject_chat", a.oculto.into()),
-            ("name_label", di("Nombre", "Name").into()),
-            ("server_label", di("Lugar", "Place").into()),
+            ("name_label", txt("FriendSName").into()),
+            ("server_label", txt("Server").into()),
             ("friends", amigos.collect::<Vec<_>>().into()),
             ("selected_friend", a.elegido.as_deref().unwrap_or_default().into()),
-            ("add_label", di("Añadir", "Add").into()),
-            ("delete_friend_label", di("Quitar", "Remove").into()),
-            ("chat_label", di("Hablar", "Talk").into()),
-            ("write_label", di("Escribir", "Write").into()),
-            ("sender_label", di("De", "From").into()),
-            ("date_label", di("Fecha", "Date").into()),
-            ("title_label", di("Asunto", "Subject").into()),
-            ("read_label", di("Leer", "Read").into()),
-            ("reply_label", di("Responder", "Reply").into()),
-            ("delete_label", di("Borrar", "Delete").into()),
+            ("add_label", txt("AddFriend").into()),
+            ("delete_friend_label", txt("DeleteFriend").into()),
+            ("chat_label", txt("Chat").into()),
+            ("write_label", txt("Write").into()),
+            ("sender_label", txt("Sender").into()),
+            ("date_label", txt("DateRcvd").into()),
+            ("title_label", txt("Title1030").into()),
+            ("read_label", txt("Read").into()),
+            ("reply_label", txt("Reply").into()),
+            ("delete_label", txt("Delete").into()),
             ("letters", cartas.collect::<Vec<_>>().into()),
             ("selected_letter", a.carta.map_or(Valor::Nulo, |n| u32::from(n).into())),
             ("check_all", (!a.cartas.is_empty() && a.cartas.values().all(|c| c.marcada)).into()),
@@ -357,11 +362,11 @@ fn pintar(mut commands: Commands, a: Res<Amigos>, viejas: Query<(Entity, &Abiert
             ("title", c.asunto.as_str().into()),
             ("header", frase!("De {}, {}", "From {}, {}", c.de, c.fecha).into()),
             ("lines", lineas.collect::<Vec<_>>().into()),
-            ("reply_label", di("Responder", "Reply").into()),
-            ("delete_label", di("Borrar", "Delete").into()),
-            ("prev_label", di("Anterior", "Previous").into()),
-            ("next_label", di("Siguiente", "Next").into()),
-            ("close_label", di("Cerrar", "Close").into()),
+            ("reply_label", txt("Reply").into()),
+            ("delete_label", txt("Delete").into()),
+            ("prev_label", txt("Previous").into()),
+            ("next_label", txt("Next").into()),
+            ("close_label", txt("Close388").into()),
         ])));
     }
     if let Some(b) = &a.escribe {
@@ -372,14 +377,14 @@ fn pintar(mut commands: Commands, a: Res<Amigos>, viejas: Query<(Entity, &Abiert
             ("root_x", 0.0.into()),
             ("root_y", 0.0.into()),
             ("title", di("Escribir una carta", "Write a letter").into()),
-            ("receiver_label", di("Para", "To").into()),
-            ("subject_label", di("Asunto", "Subject").into()),
+            ("receiver_label", txt("Receiver").into()),
+            ("subject_label", txt("Title1030").into()),
             ("mailto", para.as_str().into()),
             ("subject", asunto.as_str().into()),
             ("body", texto.as_str().into()),
             ("sending", b.enviando.into()),
-            ("send_label", di("Enviar", "Send").into()),
-            ("close_label", di("Cerrar", "Close").into()),
+            ("send_label", txt("Send").into()),
+            ("close_label", txt("Close388").into()),
         ])));
     }
     // Una ventana que no cambia se queda como esta: asi no se pierde el cursor de lo que se escribe.
@@ -392,7 +397,7 @@ fn pintar(mut commands: Commands, a: Res<Amigos>, viejas: Query<(Entity, &Abiert
     for (nombre, datos) in quiero {
         // El hueco mide lo que la ventana, para que un clic en ella no llegue al mundo.
         let (z, [x, y, w, h]) = match nombre {
-            "friend_shell" => (5, [170.0, 90.0, 300.0, 212.0]),
+            "friend_shell" => (5, [340.0, 217.0, 300.0, 212.0]),
             "letter_read" => (6, [135.0, 70.0, 370.0, 250.0]),
             _ => (7, [135.0, 70.0, 370.0, 272.0]),
         };

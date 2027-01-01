@@ -31,6 +31,9 @@ pub struct Habilidad {
     pub ability_gauge: u32,
     #[serde(default)]
     pub distance: u32,
+    /// El elemento que suben las opciones de maestria de los conjuntos.
+    #[serde(default, rename = "masteryType")]
+    pub elemento: String,
     #[serde(skip, default = "sin_uso")]
     pub uso: Option<Uso>,
 }

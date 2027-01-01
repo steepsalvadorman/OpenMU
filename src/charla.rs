@@ -1,6 +1,6 @@
 //! El chat, los avisos del servidor, la ventana del personaje, las habilidades y los viajes.
 
-use crate::idioma::{di, frase};
+use crate::idioma::txt;
 use crate::{
     acciones::*,
     actores::{Actor, Catalogos, Heroe, Jugador, RatonEnVentana, Una, casilla_del_raton},
@@ -10,7 +10,7 @@ use crate::{
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
     ventanas::{Cuadro, ORO, Tapa, letra},
-    vestuario::{CUADROS, nombre_clase},
+    vestuario::CUADROS,
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
 use mu_datos::habilidades::{Habilidades, Uso};
@@ -71,6 +71,34 @@ pub struct Viaje {
 #[derive(Resource, Default)]
 pub struct Viajes(pub Vec<Viaje>);
 
+/// Los viajes de `Maps/Warps.json`, en su orden y con su nombre en cada idioma: lo demas lo dice el servidor.
+#[derive(Resource, Default)]
+struct Destinos(Vec<(u16, std::collections::BTreeMap<String, String>)>);
+
+impl Destinos {
+    fn cargar(datos: &std::path::Path) -> Self {
+        let l = std::fs::read_to_string(datos.join("Maps/Warps.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok());
+        let uno = |v: &serde_json::Value| Some((u16::try_from(v["index"].as_u64()?).ok()?, serde_json::from_value(v["name"].clone()).ok()?));
+        Self(l.and_then(|l| Some(l["warps"].as_array()?.iter().filter_map(uno).collect())).unwrap_or_default())
+    }
+
+    /// Los que ofrece el servidor: primero los del archivo, y detras los que solo conoce el.
+    fn ordenar(&self, mut l: Vec<Viaje>) -> Vec<Viaje> {
+        let mut r = vec![];
+        for (i, nombres) in &self.0 {
+            if let Some(k) = l.iter().position(|v| v.indice == *i) {
+                let mut v = l.remove(k);
+                if let Some(n) = nombres.get(crate::idioma::codigo()).or_else(|| nombres.get("en")) {
+                    v.nombre.clone_from(n);
+                }
+                r.push(v);
+            }
+        }
+        r.append(&mut l);
+        r
+    }
+}
+
 #[derive(Resource, Default, PartialEq, Clone, Copy)]
 pub enum Panel {
     #[default]
@@ -105,10 +133,12 @@ impl Plugin for CharlaPlugin {
             error!("{e}");
             Habilidades::default()
         });
+        let destinos = app.world().get_resource::<crate::Datos>().map(|d| Destinos::cargar(&d.0)).unwrap_or_default();
         app.insert_resource(Saberes(saberes))
             .init_resource::<Charla>()
             .init_resource::<MisHabilidades>()
             .init_resource::<Viajes>()
+            .insert_resource(destinos)
             .init_resource::<Panel>()
             .add_systems(OnEnter(Fase::Mundo), crear)
             .add_systems(OnExit(Fase::Mundo), |mut p: ResMut<Panel>, mut h: ResMut<MisHabilidades>| {
@@ -343,51 +373,20 @@ fn mostrar(
     }
 }
 
-/// Los datos que pide la pantalla original del personaje.
-fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
-    let clase = yo.map_or(0, |e| e.aspecto.clase);
-    let linea = |t: String| Valor::mapa([("text", Valor::from(t)), ("source", "".into()), ("hint", Valor::Numero(-1.0))]);
-    let nombres = [("str", di("Fuerza", "Strength")), ("agi", di("Agilidad", "Agility")), ("vit", di("Vitalidad", "Vitality")), ("ene", di("Energía", "Energy")), ("cmd", di("Mando", "Command"))];
-    let mut m: Vec<(String, Valor)> = vec![
-        ("name_text".into(), yo.map_or("", |e| &e.nombre).into()),
-        ("classname_text".into(), format!("({})", nombre_clase(clase)).into()),
-        ("classname_opacity".into(), 1.0.into()),
-        ("servername_opacity".into(), 0.0.into()),
-        ("text_px".into(), 9.0.into()),
-        ("level_text".into(), frase!("Nivel: {}   Resets: {}", "Level: {}   Resets: {}", f.nivel, f.resets).into()),
-        ("exp_text".into(), format!("Exp: {}/{}", f.experiencia, f.siguiente).into()),
-        ("levelup_point_text".into(), frase!("Puntos: {}", "Points: {}", f.puntos).into()),
-        ("can_level_up".into(), (f.puntos > 0).into()),
-        ("show_charisma".into(), (crate::vestuario::clase(clase).0 == crate::vestuario::Clase::Senor).into()),
-        ("master_level_enabled".into(), false.into()),
-        ("vit_lines".into(), vec![linea(frase!("Vida: {}/{}", "HP: {}/{}", f.vida.0, f.vida.1)), linea(format!("SD: {}/{}", f.escudo.0, f.escudo.1))].into()),
-        ("ene_lines".into(), vec![linea(frase!("Maná: {}/{}", "Mana: {}/{}", f.mana.0, f.mana.1)), linea(format!("AG: {}/{}", f.energia.0, f.energia.1))].into()),
-        ("agi_lines".into(), vec![linea(frase!("Velocidad de ataque: {}", "Attack speed: {}", f.velocidad))].into()),
-        ("str_lines".into(), vec![].into()),
-    ];
-    for ((k, n), v) in nombres.into_iter().zip(f.atributos) {
-        m.push((format!("{k}_label"), n.into()));
-        m.push((format!("{k}_value_text"), v.to_string().into()));
-    }
-    Valor::mapa(m)
-}
+/// Las filas del menu corto del original. Las que aun no existen aqui no hacen nada.
+const MENU: [(&str, Option<Panel>); 6] =
+    [("SystemEsc", None), ("HelpF1", Some(Panel::Menu)), ("GuildG", Some(Panel::Gremio)), ("MoveM", Some(Panel::Viajar)), ("MapTab", Some(Panel::Mapa)), ("GensInfoB", Some(Panel::Menu))];
 
-/// Las filas del menu corto: las que aun no existen en este cliente no salen.
-fn menu() -> [(&'static str, Option<Panel>); 7] {
-    [(di("Sistema (Esc)", "System (Esc)"), None), (di("Gremio (G)", "Guild (G)"), Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), (di("Viajar (M)", "Warp (M)"), Some(Panel::Viajar)), (di("Mapa (Tab)", "Map (Tab)"), Some(Panel::Mapa)), (di("Misiones (T)", "Quests (T)"), Some(Panel::Misiones)), (di("Amigos (F)", "Friends (F)"), Some(Panel::Amigos))]
-}
-
-/// Lo que pulsa el jugador en la pantalla del personaje.
+/// Lo que pulsa el jugador en el menu corto y en la lista de viajes.
 fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>, mut dialogos: ResMut<crate::dialogos::Dialogos>) {
-    for s in sucesos.read().filter(|s| matches!(s.pantalla, "character_info" | "move_command" | "window_menu")) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "move_command" | "window_menu")) {
         match s.nombre.as_str() {
             "movecommand_warp" => {
                 red.enviar(envio::warp_command_request(0, s.argumentos.first().map_or(0, |a| a.numero() as u16)));
                 *p = Panel::Ninguno;
             }
             "movecommand_close" => *p = Panel::Ninguno,
-            "chainfo_increase_stat" => red.enviar(envio::increase_character_stat_point(s.argumentos.first().map_or(0, |a| a.numero() as u8))),
-            "windowmenu_select" => match s.argumentos.first().map(|a| a.numero() as usize).and_then(|i| menu().get(i).copied()) {
+            "windowmenu_select" => match s.argumentos.first().map(|a| a.numero() as usize).and_then(|i| MENU.get(i).copied()) {
                 Some((_, Some(n))) => *p = n,
                 _ => {
                     *p = Panel::Ninguno;
@@ -404,7 +403,7 @@ fn pintar_panel(
     mut commands: Commands,
     p: Res<Panel>,
     f: Res<Ficha>,
-    viajes: Res<Viajes>,
+    (viajes, destinos): (Res<Viajes>, Res<Destinos>),
     grupo: Res<crate::comunidad::Grupo>,
     gremio: Res<crate::gremio::Gremio>,
     (encargos, textos): (Res<crate::misiones::Encargos>, Res<crate::misiones::Textos>),
@@ -416,34 +415,30 @@ fn pintar_panel(
         commands.entity(v).try_despawn();
     }
     match *p {
-        Panel::Ninguno | Panel::Mapa | Panel::Amigos => {}
-        Panel::Personaje => {
-            let datos = ficha_rml(&f, red.elegido());
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "character_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
-        }
+        Panel::Ninguno | Panel::Mapa | Panel::Amigos | Panel::Personaje => {}
         Panel::Party => {
             let datos = crate::comunidad::ventana(&grupo, &lugares, red.elegido().map_or("", |e| &e.nombre));
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "party_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "party_info", datos }, crate::personaje::al_borde(), Tapa));
         }
         Panel::Gremio => {
             let datos = crate::gremio::ventana(&gremio);
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "guild_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "guild_info", datos }, crate::personaje::al_borde(), Tapa));
         }
         Panel::Misiones => {
             let datos = crate::misiones::ventana(&encargos, &textos);
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "my_quest_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "my_quest_info", datos }, crate::personaje::al_borde(), Tapa));
         }
         Panel::Menu => {
-            let filas = menu().into_iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", t.into())]));
+            let filas = MENU.iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", mu_datos::detalle::frase(t, crate::idioma::codigo()).into())]));
             let datos = Valor::mapa([("text_px", Valor::Numero(crate::ventanas::NATIVA)), ("rows", filas.collect::<Vec<_>>().into())]);
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "window_menu", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() }, Pickable::IGNORE));
         }
         Panel::Viajar => {
-            let filas = viajes.0.iter().map(|w| {
+            let filas = destinos.ordenar(viajes.0.clone()).into_iter().map(|w| {
                 let (nivel, zen) = (f.nivel < w.nivel, f.zen < w.zen);
                 Valor::mapa([
                     ("index", Valor::from(u32::from(w.indice))),
-                    ("map_name", w.nombre.clone().into()),
+                    ("map_name", w.nombre.into()),
                     ("req_level", w.nivel.to_string().into()),
                     ("req_zen", w.zen.to_string().into()),
                     ("req_ml_resets", "".into()),
@@ -454,14 +449,15 @@ fn pintar_panel(
             });
             let datos = Valor::mapa([
                 ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
-                ("title_text", di("Viajar", "Warp").into()),
-                ("head_map", di("Mapa", "Map").into()),
-                ("head_level", di("Nivel", "Level").into()),
-                ("head_zen", "Zen".into()),
-                ("close_text", di("Cerrar", "Close").into()),
+                ("title_text", txt("WarpCommandWindow").into()),
+                ("head_map", txt("Map").into()),
+                ("head_level", txt("MinLevel").into()),
+                ("head_strife", txt("BattleZone").into()),
+                ("head_zen", txt("Cost").into()),
+                ("close_text", txt("Close388").into()),
                 ("rows", filas.collect::<Vec<_>>().into()),
             ]);
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "move_command", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: px(200), height: px(400), ..default() }));
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "move_command", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(crate::personaje::ARRIBA), width: px(230), height: px(431), ..default() }));
         }
     }
 }

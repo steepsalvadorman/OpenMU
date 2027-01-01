@@ -1,6 +1,6 @@
 //! Que modelos lleva cada personaje y como se mueve, con las reglas del cliente original.
 
-use crate::idioma::di;
+use crate::idioma::txt;
 use crate::acciones::*;
 use crate::figuras::{Colgado, Figurante, Gesto, lugar};
 use bevy::prelude::*;
@@ -41,27 +41,28 @@ pub fn clase(numero: u8) -> (Clase, u8) {
     }
 }
 
+/// El nombre de una clase, con las palabras del original.
 pub fn nombre_clase(numero: u8) -> &'static str {
     match numero {
-        0 => di("Mago Oscuro", "Dark Wizard"),
-        2 => di("Maestro de Almas", "Soul Master"),
-        3 => di("Gran Maestro", "Grand Master"),
-        4 => di("Caballero Oscuro", "Dark Knight"),
-        6 => di("Caballero de Espada", "Blade Knight"),
-        7 => di("Maestro de Espada", "Blade Master"),
-        8 => di("Elfa", "Fairy Elf"),
-        10 => di("Elfa Musa", "Muse Elf"),
-        11 => di("Alta Elfa", "High Elf"),
-        12 => di("Gladiador Mágico", "Magic Gladiator"),
-        13 => di("Maestro de Duelos", "Duel Master"),
-        16 => di("Señor Oscuro", "Dark Lord"),
-        17 => di("Señor Emperador", "Lord Emperor"),
-        20 => di("Invocadora", "Summoner"),
-        22 => di("Invocadora Sangrienta", "Bloody Summoner"),
-        23 => di("Maestra Dimensional", "Dimension Master"),
-        24 => di("Luchador", "Rage Fighter"),
-        25 => di("Maestro del Puño", "Fist Master"),
-        _ => di("Desconocido", "Unknown"),
+        0 => txt("DarkWizard"),
+        2 => txt("SoulMaster"),
+        3 => txt("GrandMaster"),
+        4 => txt("DarkKnight"),
+        6 => txt("BladeKnight"),
+        7 => txt("BladeMaster"),
+        8 => txt("Elf"),
+        10 => txt("MuseElf"),
+        11 => txt("HighElf"),
+        12 => txt("MagicGladiator"),
+        13 => txt("DualMaster"),
+        16 => txt("DarkLord"),
+        17 => txt("LordEmperor"),
+        20 => txt("Summoner"),
+        22 => txt("BloodySummoner"),
+        23 => txt("DimensionMaster"),
+        24 => txt("RageFighter"),
+        25 => txt("FistMaster"),
+        _ => txt("ErrorCode"),
     }
 }
 

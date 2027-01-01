@@ -1,6 +1,6 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
-use crate::idioma::{di, frase};
+use crate::idioma::{con, di, frase, txt};
 use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, atajos::{Atajos, disponible}, actores::Catalogos, charla::{MisHabilidades, Saberes, icono, lanzables}, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
 use mu_rml::Valor;
 use bevy::{
@@ -83,17 +83,17 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes, &Atajos,
         m.push((format!("item_slot_{i}_count"), if cuantas == 0 { String::new() } else { cuantas.to_string() }.into()));
     }
     for (k, t) in [
-        ("myinven", di("Inventario (I)", "Inventory (I)")),
-        ("chainfo", di("Personaje (C)", "Character (C)")),
-        ("window", di("Menú (U)", "Menu (U)")),
-        ("friend", di("Amigos (F)", "Friends (F)")),
+        ("myinven", txt("InventoryIV")),
+        ("chainfo", txt("CharacterC")),
+        ("window", txt("MenuU")),
+        ("friend", txt("FriendF")),
     ] {
         m.push((format!("{k}_tooltip"), t.into()));
     }
     for (k, t, (hay, tope)) in [("hp", di("Vida", "HP"), f.vida), ("mp", di("Maná", "Mana"), f.mana), ("sd", "SD", f.escudo), ("ag", "AG", f.energia)] {
         m.push((format!("{k}_tooltip"), format!("{t}: {hay} / {tope}").into()));
     }
-    m.push(("exp_tooltip".into(), frase!("Experiencia: {} / {}", "Experience: {} / {}", f.experiencia, f.siguiente).into()));
+    m.push(("exp_tooltip".into(), con("EXPI64dI64d", &[&f.experiencia, &f.siguiente]).into()));
     let elegida = mias.elegida.or_else(|| lanzables(mias, saberes).next());
     let imagen = |n: Option<u16>| n.map_or(String::new(), |n| icono(saberes.0.base(n), disponible(saberes.0.base(n), b, catalogos)));
     let sabida = |n: &u16| mias.lista.iter().any(|l| l.1 == *n);

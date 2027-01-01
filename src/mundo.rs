@@ -1,6 +1,6 @@
 //! La conversacion con el servidor: entrar, elegir personaje y mantener el mapa al dia.
 
-use crate::idioma::{di, frase};
+use crate::idioma::{di, frase, txt};
 use crate::{
     actores::{Actor, Andar, Criatura, Heroe, Jugador},
     mapas::{Llegada, Lugares, Terreno, Viajar},
@@ -26,6 +26,8 @@ pub enum Fase {
 pub struct Red {
     conexion: std::sync::Mutex<Conexion>,
     yo: u16,
+    /// El numero del servidor de juego en la lista.
+    pub servidor: u16,
     actores: HashMap<u16, Entity>,
     /// Lo que se sabe del personaje elegido.
     elegido: Option<Ficha>,
@@ -194,7 +196,7 @@ fn pedir(mut commands: Commands, mut pedidos: MessageReader<PedirEntrada>, servi
     if ya.is_some() {
         return;
     }
-    aviso.0 = di("Conectando...", "Connecting...").into();
+    aviso.0 = txt("ConnectingToTheServer").into();
     let s = servidor.clone();
     // Conectar espera a la red: va en su propio hilo y no ocupa los del motor.
     let (envia, recibe) = std::sync::mpsc::channel();
@@ -234,6 +236,7 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
     let red = Red {
         conexion: std::sync::Mutex::new(b.conexion),
         yo: b.yo,
+        servidor: b.servidor,
         actores: HashMap::new(),
         elegido: None,
         enviado: None,
@@ -243,21 +246,21 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
         despedida: std::sync::atomic::AtomicBool::new(false),
     };
     red.enviar(m);
-    aviso.0 = di("Entrando...", "Entering...").into();
+    aviso.0 = txt("VerifyingYourAccount").into();
     commands.insert_resource(red);
 }
 
 /// Lo que responde el servidor a la cuenta, en palabras.
 fn motivo(r: u8) -> &'static str {
     match r {
-        0 => di("La clave no es correcta", "The password is not correct"),
-        2 => di("Esa cuenta no existe", "That account does not exist"),
-        3 => di("Esa cuenta ya está conectada", "That account is already connected"),
-        4 => di("El servidor está lleno", "The server is full"),
-        5 | 14 => di("La cuenta está bloqueada", "The account is blocked"),
-        6 => di("El servidor pide otra versión del juego", "The server needs another game version"),
-        8 => di("Demasiados intentos", "Too many attempts"),
-        _ => di("El servidor no permite entrar", "The server does not allow you to enter"),
+        0 => txt("PasswordIsIncorrect"),
+        2 => txt("YourAccountIsInvalid"),
+        3 => txt("YourAccountIsAlreadyConnected"),
+        4 => txt("TheServerIsFull"),
+        5 | 14 => txt("ThisAccountIsBlocked"),
+        6 => txt("NewVersionOfGameIsRequired"),
+        8 => txt("ConnectionClosedDueTo3FailedAttempts"),
+        _ => txt("ConnectionError"),
     }
 }
 
@@ -424,7 +427,7 @@ fn atender(
             personajes.0.push(Ficha { nombre: c.character_name(), nivel: c.level(), aspecto });
             aviso.0.clear();
         } else if juego::CharacterCreationFailed::leer(&m).is_some() {
-            aviso.0 = di("No se pudo crear: el nombre ya existe o no es válido", "It could not be created: the name is taken or not valid").into();
+            aviso.0 = txt("InvalidCharacterName").into();
         } else if let Some(i) = juego::CharacterInformationExtended::leer(&m) {
             red.velocidad = (i.attack_speed(), i.magic_speed());
             let (x, y) = (i.x(), i.y());
