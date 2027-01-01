@@ -8,7 +8,7 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use std::{collections::{BTreeMap, HashMap}, path::Path};
+use std::{collections::{BTreeMap, HashMap}, path::Path, sync::LazyLock};
 
 /// Los objetos de un grupo en los archivos binarios.
 const POR_GRUPO: usize = 512;
@@ -20,28 +20,39 @@ const ENGARCES: u8 = 50;
 const MAESTRIA: u8 = 29;
 const MAXIMO: i64 = 65535;
 const CLASES: [&str; 7] = ["darkWizard", "darkKnight", "fairyElf", "magicGladiator", "darkLord", "summoner", "rageFighter"];
+const DINORANT: u16 = 3;
+/// Las clases que cuentan aparte en algunas tablas, por su sitio en `CLASES`.
+const GLADIADOR: usize = 3;
+const SENOR: usize = 4;
+const LUCHADOR: usize = 6;
 const ATRIBUTOS: [&str; 5] = ["strength", "dexterity", "vitality", "energy", "leadership"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tono {
+    // En el orden de los numeros del original.
     #[default]
     Blanco,
     Azul,
-    Gris,
     Rojo,
     Amarillo,
     Verde,
-    Morado,
-    Malva,
-    Violeta,
-    Naranja,
     FondoRojo,
+    Morado,
     FondoAzul,
     FondoAmarillo,
     FondoVerde,
+    Gris,
+    Malva,
+    Violeta,
+    Naranja,
 }
 
 impl Tono {
+    /// Su numero en el cliente original.
+    pub fn numero(self) -> u8 {
+        self as u8
+    }
+
     fn de(nombre: &str) -> Self {
         match nombre {
             "blue" => Self::Azul,
@@ -100,8 +111,9 @@ pub struct Portador {
     pub clase: usize,
     /// De 1 a 3.
     pub grado: u8,
-    /// Con los niveles de maestro.
     pub nivel: u32,
+    /// Los niveles de maestro, que se suman a los otros para llevar objetos.
+    pub maestro: u32,
     /// Fuerza, agilidad, vitalidad, energia y mando.
     pub atributos: [u32; 5],
     pub vida: u32,
@@ -275,7 +287,7 @@ fn fichas(ruta: &Path, tamano: usize, cuantas: usize, cada_una: bool) -> Result<
 /// Un texto que acaba en cero. Los conjuntos vienen en UTF-8 y los engarces en la codificacion antigua de Windows.
 fn cadena(b: &[u8]) -> String {
     let b = b.split(|c| *c == 0).next().unwrap_or_default();
-    std::str::from_utf8(b).map_or_else(|_| b.iter().copied().map(char::from).collect(), str::to_owned).trim().to_owned()
+    std::str::from_utf8(b).map_or_else(|_| b.iter().copied().map(char::from).collect(), str::to_owned)
 }
 
 fn entero(b: &[u8], en: usize) -> i64 {
@@ -326,94 +338,135 @@ fn faltan(v: i64, tiene: i64) -> i64 {
     (v - tiene).max(0)
 }
 
-/// Un texto en el idioma pedido.
-fn segun<'a>(idioma: &str, es: &'a str, en: &'a str) -> &'a str {
-    if idioma == "es" { es } else { en }
+/// Las frases del cliente original, por su nombre en el codigo (`migracion/textos.py`).
+static FRASES: LazyLock<HashMap<&'static str, HashMap<&'static str, String>>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../reglas/textos.json")).unwrap_or_default());
+
+/// Una frase del original, tal cual.
+pub fn frase(nombre: &str, idioma: &str) -> &'static str {
+    let Some(f) = FRASES.get(nombre) else { return "" };
+    f.get(idioma).or_else(|| f.get("en")).map_or("", String::as_str)
+}
+
+/// Una frase con sus huecos (`%d`, `%s`) rellenos en orden.
+pub fn rellena(nombre: &str, idioma: &str, con: &[&dyn std::fmt::Display]) -> String {
+    let mut con = con.iter();
+    let mut s = String::new();
+    let mut x = frase(nombre, idioma);
+    while let Some((antes, resto)) = x.split_once('%') {
+        s.push_str(antes);
+        if let Some(r) = resto.strip_prefix('%') {
+            s.push('%');
+            x = r;
+            continue;
+        }
+        if let Some(v) = con.next() {
+            s.push_str(&v.to_string());
+        }
+        x = resto.strip_prefix(['d', 's']).unwrap_or(resto);
+    }
+    s + x
 }
 
 /// El nombre de una clase en el grado pedido. Si se lo salta, el siguiente.
 fn nombre_de_clase(clase: usize, grado: u8, idioma: &str) -> Option<&'static str> {
-    const ES: [[&str; 3]; 7] = [
-        ["Mago Oscuro", "Maestro de Almas", "Gran Maestro"],
-        ["Caballero Oscuro", "Caballero de Espada", "Maestro de Espada"],
-        ["Elfa", "Elfa Musa", "Alta Elfa"],
-        ["Gladiador Mágico", "", "Maestro de Duelos"],
-        ["Señor Oscuro", "", "Señor Emperador"],
-        ["Invocadora", "Invocadora Sangrienta", "Maestra Dimensional"],
-        ["Luchador", "", "Maestro del Puño"],
+    const NOMBRES: [[&str; 3]; 7] = [
+        ["DarkWizard", "SoulMaster", "GrandMaster"],
+        ["DarkKnight", "BladeKnight", "BladeMaster"],
+        ["Elf", "MuseElf", "HighElf"],
+        ["MagicGladiator", "", "DualMaster"],
+        ["DarkLord", "", "LordEmperor"],
+        ["Summoner", "BloodySummoner", "DimensionMaster"],
+        ["RageFighter", "", "FistMaster"],
     ];
-    const EN: [[&str; 3]; 7] = [
-        ["Dark Wizard", "Soul Master", "Grand Master"],
-        ["Dark Knight", "Blade Knight", "Blade Master"],
-        ["Fairy Elf", "Muse Elf", "High Elf"],
-        ["Magic Gladiator", "", "Duel Master"],
-        ["Dark Lord", "", "Lord Emperor"],
-        ["Summoner", "Bloody Summoner", "Dimension Master"],
-        ["Rage Fighter", "", "Fist Master"],
-    ];
-    let t = if idioma == "es" { &ES } else { &EN };
-    t.get(clase)?.iter().skip(usize::from(grado.max(1)) - 1).copied().find(|n| !n.is_empty())
+    let n = NOMBRES.get(clase)?.iter().skip(usize::from(grado.max(1)) - 1).find(|n| !n.is_empty())?;
+    Some(frase(n, idioma))
 }
 
 fn elemento(n: u8, idioma: &str) -> &'static str {
-    const NOMBRES: [[&str; 2]; 7] =
-        [["Fuego", "Fire"], ["Agua", "Water"], ["Hielo", "Ice"], ["Viento", "Wind"], ["Rayo", "Lightning"], ["Tierra", "Earth"], ["Único", "Unique"]];
-    let [es, en] = NOMBRES.get(usize::from(n).wrapping_sub(1)).copied().unwrap_or_default();
-    segun(idioma, es, en)
+    const NOMBRES: [&str; 7] = ["Fire", "Water", "Ice", "Wind", "Lightning", "Earth", "Unique"];
+    NOMBRES.get(usize::from(n).wrapping_sub(1)).map_or("", |n| frase(n, idioma))
 }
 
 /// Lo que dice una opcion de conjunto antiguo. `None` si el juego no la usa.
 fn opcion_de_conjunto(n: u8, v: u8, idioma: &str) -> Option<String> {
-    let (es, en) = match n {
-        0 => ("Aumenta la fuerza +#", "Increase strength +#"),
-        1 => ("Aumenta la agilidad +#", "Increase agility +#"),
-        2 => ("Aumenta la energía +#", "Increase energy +#"),
-        3 => ("Aumenta la vitalidad +#", "Increase stamina +#"),
-        4 => ("Aumenta el mando +#", "Increase command +#"),
-        5 => ("Aumenta el daño mínimo +#", "Increase min. damage +#"),
-        6 => ("Aumenta el daño máximo +#", "Increase max. damage +#"),
-        7 => ("Aumenta el daño mágico +#%", "Increase wizardry dmg. +#%"),
-        8 => ("Aumenta el daño +#", "Increase damage +#"),
-        9 => ("Aumenta el acierto +#", "Increase damage success rate +#"),
-        10 => ("Aumenta la defensa +#", "Increase defensive skill +#"),
-        11 => ("Aumenta la vida máxima +#", "Increase max. life +#"),
-        12 => ("Aumenta el maná máximo +#", "Increase max. mana +#"),
-        13 => ("Aumenta el AG máximo +#", "Increase max. AG +#"),
-        14 => ("Aumenta la recuperación de AG +#", "Increase AG increase rate +#"),
-        15 => ("Aumenta la probabilidad de daño crítico #%", "Increase critical damage rate #%"),
-        16 => ("Aumenta el daño crítico +#", "Increase critical damage +#"),
-        17 => ("Aumenta la probabilidad de daño excelente #%", "Increase excellent damage rate #%"),
-        18 => ("Aumenta el daño excelente +#", "Increase excellent damage +#"),
-        19 => ("Aumenta el daño de las habilidades +#", "Increase skill attacking rate +#"),
-        20 => ("Probabilidad de daño doble #%", "Double damage rate #%"),
-        21 => ("Ignora la defensa del enemigo #%", "Ignore enemies defensive skill #%"),
-        22 => ("Aumenta la defensa con escudo #%", "Increase defensive skill when using shield weapons #%"),
-        23 => ("Aumenta el daño con armas de dos manos +#%", "Increase damage when using two handed weapons +#%"),
-        29 => ("Aumenta el daño de las habilidades de hielo +#", "Ice attribute skill increase damage +#"),
-        30 => ("Aumenta el daño de las habilidades de veneno +#", "Poison attribute skill increase damage +#"),
-        31 => ("Aumenta el daño de las habilidades de rayo +#", "Lightning attribute skill increase damage +#"),
-        32 => ("Aumenta el daño de las habilidades de fuego +#", "Fire attribute skill increase damage +#"),
-        33 => ("Aumenta el daño de las habilidades de tierra +#", "Earth attribute skill increase damage +#"),
-        34 => ("Aumenta el daño de las habilidades de viento +#", "Wind attribute skill increase damage +#"),
-        35 => ("Aumenta el daño de las habilidades de agua +#", "Water attribute skill increase damage +#"),
+    let f = match n {
+        0 => "IncreaseStrengthD",
+        1 => "IncreaseAgilityD",
+        2 => "IncreaseEnergyD",
+        3 => "IncreaseStaminaD",
+        4 => "IncreaseCommandD",
+        5 => "IncreaseMinDamageD",
+        6 => "IncreaseMaxDamageD",
+        7 => "IncreaseWizardryDmgD",
+        8 => "IncreaseDamageD957",
+        9 => "IncreaseDamageSuccessRateD",
+        10 => "IncreaseDefensiveSkillD",
+        11 => "IncreaseMaxLifeD",
+        12 => "IncreaseMaxManaD",
+        13 => "IncreaseMaxAGD",
+        14 => "IncreaseAGIncreaseRateD",
+        15 => "IncreaseCriticalDamageRateD",
+        16 => "IncreaseCriticalDamageD",
+        17 => "IncreaseExcellentDamageRateD",
+        18 => "IncreaseExcellentDamageD",
+        19 => "IncreaseSkillAttackingRateD",
+        20 => "DoubleDamageRateD",
+        21 => "IgnoreEnemiesDefensiveSkillD",
+        22 => "IncreaseDefensiveSkillWhenUsingShieldWeaponsD",
+        23 => "IncreaseDamageWhenUsingTwoHandedWeaponsD",
+        29 => "IceAttributeSkillIncreaseDamageD",
+        30 => "PoisonAttributeSkillIncreaseDamageD",
+        31 => "LightningAttributeSkillIncreaseDamageD",
+        32 => "FireAttributeSkillIncreaseDamageD",
+        33 => "EarthAttributeSkillIncreaseDamageD",
+        34 => "WindAttributeSkillIncreaseDamageD",
+        35 => "WaterAttributeSkillIncreaseDamageD",
         _ => return None,
     };
-    Some(segun(idioma, es, en).replace('#', &v.to_string()))
+    Some(rellena(f, idioma, &[&v]))
 }
 
 fn opcion_380(n: u8, v: u16, idioma: &str) -> Option<String> {
-    let (es, en) = match n {
-        1 => ("Aumenta el acierto +#", "Attack success rate increase +#"),
-        2 => ("Daño adicional +#", "Additional damage +#"),
-        3 => ("Aumenta la tasa de defensa +#", "Defense success rate increase +#"),
-        4 => ("Defensa +#", "Defensive skill +#"),
-        5 => ("Aumenta la vida máxima +#", "Max HP increase +#"),
-        6 => ("Aumenta el SD máximo +#", "Max SD increase +#"),
-        7 => ("Recuperación automática de SD", "SD auto recovery"),
-        8 => ("Aumenta la recuperación de SD +#%", "SD recovery rate increase +#%"),
+    let f = match n {
+        1 => "AttackSucessRateIncreaseD",
+        2 => "AdditionalDamageD",
+        3 => "DefenseSuccessRateIncreaseD",
+        4 => "DefensiveSkillD",
+        5 => "MaxHPIncreaseD",
+        6 => "MaxSDIncreaseD",
+        7 => "SDAutoRecovery",
+        8 => "SDRecoveryRateIncreaseD",
         _ => return None,
     };
-    Some(segun(idioma, es, en).replace('#', &v.to_string()))
+    Some(rellena(f, idioma, &[&v]))
+}
+
+/// La linea de la habilidad que da un objeto.
+fn linea_de_habilidad(n: u16) -> Option<&'static str> {
+    Some(match n {
+        18 => "DefendSkillManaD",
+        19 => "FallingSlashSkillManaD",
+        20 => "LungeSkillManaD",
+        21 => "UppercutSkillManaD",
+        22 => "CycloneCuttingSkillManaD",
+        23 => "SlashingSkillManaD",
+        24 => "TripleShotSkillManaD",
+        49 => "RaidSkillManaD",
+        54 | 234 | 235 => "_4ShotSkillManaD",
+        56 => "PowerSlashSkillManaD",
+        60 => "LongSpearSkillManaD",
+        62 => "EarthShakeSkillManaD",
+        66 => "ForceWaveSkillManaD",
+        76 => "PlasmaStormSkillManaD",
+        223 => "ExplosionSkillManaD",
+        224 => "RequiemManaD",
+        225 => "PollutionSkillManaD",
+        260 => "KillingBlowManaD",
+        261 => "BeastUppercutManaD",
+        270 => "PhoenixShotManaD",
+        _ => return None,
+    })
 }
 
 impl Detalles {
@@ -474,7 +527,7 @@ impl Detalles {
                     });
                 }
                 if let Some(c) = self.conjuntos.get_mut(i) {
-                    c.nombre.insert(idioma, cadena(b.get(..64).unwrap_or_default()).trim_end_matches(',').to_owned());
+                    c.nombre.insert(idioma, cadena(b.get(..64).unwrap_or_default()));
                 }
             }
             let todos = fichas(&l.join(format!("SocketItem_{fin}.bmd")), 104, usize::from(ENGARCES) * 3, true)?;
@@ -543,11 +596,10 @@ impl Detalles {
         let mut n = t.nombre(c.idioma).to_owned();
         if let Some((_, s)) = e.antiguo.and_then(|a| self.conjunto(e.grupo, e.numero, a.0)) {
             let s = s.nombre.get(c.idioma).or_else(|| s.nombre.get("en")).map_or("", String::as_str);
-            // En espanol el conjunto va detras: Casco de Guerrero.
-            n = if c.idioma == "es" { format!("{n} {s}") } else { format!("{s} {n}") };
+            n = format!("{s} {n}");
         }
         if excelente {
-            n = if c.idioma == "es" { format!("{n} Excelente") } else { format!("Excellent {n}") };
+            n = format!("{} {n}", frase("Excellent", c.idioma));
         }
         if e.nivel > 0 {
             n = format!("{n} +{}", e.nivel);
@@ -589,7 +641,10 @@ impl Detalles {
                     let (n, tono) = self.nombrar(e, t, &v, c);
                     l.pon(n, tono, true);
                 }
-                "itemCases" => self.semilla(&mut l, e, t, c),
+                "itemCases" => {
+                    casos(&mut l, e, c);
+                    self.semilla(&mut l, e, t, c);
+                }
                 "description" => {}
                 "options" => {
                     self.de_opciones(&mut l, e, t, c);
@@ -607,11 +662,13 @@ impl Detalles {
             }
             if parte == "options" {
                 fenrir(&mut l, e, c);
+            } else {
+                entradas(&mut l, e, c);
             }
         }
         self.de_conjunto(&mut l, e, c);
         self.de_engarces(&mut l, e, c);
-        l.fin()
+        l.0
     }
 
     fn formato<'a>(&'a self, t: &'a Objeto) -> Vec<&'a Renglon> {
@@ -646,7 +703,9 @@ impl Detalles {
         }
         let texto = r.text.as_ref().map(|x| self.rellenar(x, r, de, e, v, c)).unwrap_or_default();
         let tono = self.tono(&r.colors, r.color.as_deref().map_or(Tono::Blanco, Tono::de), t, v, c);
-        for parte in texto.split('\n') {
+        // Solo se parten las lineas propias del objeto.
+        let partes = if de.is_some() { partir(&texto, 200.0) } else { vec![texto] };
+        for parte in partes {
             l.pon(parte, tono, r.bold);
         }
     }
@@ -709,7 +768,7 @@ impl Detalles {
             "className" => Some(v.clase.clone()),
             // El servidor no dice la fecha en este mensaje.
             "expireDate" => Some(String::new()),
-            "addOptionDuration" => Some(duracion(self.mejoras.get(&(e.grupo, e.numero)).map_or(0, |m| m.1))),
+            "addOptionDuration" => Some(duracion(self.mejoras.get(&(e.grupo, e.numero)).map_or(0, |m| m.1), c.idioma)),
             _ => v.numeros.get(n).map(i64::to_string),
         }
     }
@@ -786,8 +845,8 @@ impl Detalles {
     }
 
     /// La opcion de armonia de un objeto y su valor.
-    fn armonia(&self, e: &Ejemplar, t: &Objeto) -> Option<(usize, &Mejora, i64)> {
-        let (n, nivel) = e.armonia.filter(|a| a.0 > 0 && t.maximum_sockets == 0)?;
+    fn armonia(&self, e: &Ejemplar) -> Option<(usize, &Mejora, i64)> {
+        let (n, nivel) = e.armonia.filter(|a| a.0 > 0)?;
         let (clase, hay) = match e.grupo {
             0..=4 => (0, 10),
             5 => (1, 8),
@@ -806,7 +865,7 @@ impl Detalles {
         let (mut suma_min, mut suma_max, mut suma_defensa) = (0, 0, 0);
         // Menos fuerza y menos agilidad.
         let mut menos = [0_i64; 2];
-        if let Some((clase, _, x)) = self.armonia(e, t).filter(|_| e.armonia.is_some_and(|a| e.nivel >= a.1)) {
+        if let Some((clase, _, x)) = self.armonia(e).filter(|_| e.armonia.is_some_and(|a| e.nivel >= a.1)) {
             match (clase, e.armonia.map_or(0, |a| a.0)) {
                 (0, 1) => suma_min = x,
                 (0, 2) => suma_max = x,
@@ -829,6 +888,17 @@ impl Detalles {
             maximo = self.sumar(e, t, "damage", t.damage_max, t.damage_min, true) + suma_max;
             minimo = (bajo + suma_min).min(maximo);
         }
+        // Un pergamino cuenta el dano de su habilidad.
+        let mut con_dano = bajo > 0;
+        if libro && bajo > 0 {
+            if let Some(h) = habilidad_del_pergamino(e.numero).and_then(|h| c.habilidades.de(h)) {
+                minimo = h.damage.into();
+                maximo = minimo + minimo / 2;
+            } else {
+                (minimo, maximo) = (bajo, self.sumar(e, t, "damage", t.damage_max, t.damage_min, true));
+            }
+            con_dano = minimo > 0;
+        }
         let mut poder = 0;
         if t.magic_power > 0 {
             let mas = self.formula(t, "magicPower", "perLevelAfterHalving").and_then(Value::as_i64).unwrap_or_default();
@@ -847,7 +917,7 @@ impl Detalles {
             ("durability", e.durabilidad.into()),
             ("maxDurability", maxima(e, t, excelente)),
             ("requiredLevel", pide),
-            ("missingLevel", faltan(pide, c.de.nivel.into())),
+            ("missingLevel", faltan(pide, (c.de.nivel + c.de.maestro).into())),
             ("heroLevel", c.de.nivel.into()),
             ("level", nivel),
             ("levelPlusOne", nivel + 1),
@@ -882,7 +952,7 @@ impl Detalles {
         let con_durabilidad = ((t.durability > 0 || t.magic_durability > 0) && e.grupo != 12 && e.grupo < 14)
             || (e.grupo == 12 && matches!(e.numero, 0..=6 | 36..=43 | 49 | 50));
         v.estados = [
-            ("hasDamage", bajo > 0),
+            ("hasDamage", con_dano),
             ("skillBook", libro),
             ("twoHanded", t.dos_manos),
             ("excellent", excelente),
@@ -897,7 +967,7 @@ impl Detalles {
             ("wizardryWeapon", e.grupo == 5 || t.es("magicSword")),
             ("hasDurability", con_durabilidad),
             ("timed", e.caduca),
-            ("hasOptions", !opciones.is_empty() || (e.habilidad && t.skill.is_some())),
+            ("hasOptions", !opciones.is_empty() || (e.habilidad && t.skill.is_some()) || !del_codigo(e).is_empty()),
             ("socketItem", t.maximum_sockets > 0),
             ("upperTierWings", matches!(t.wing_tier.as_str(), "second" | "third")),
             ("skillLuckOrOption", e.habilidad || e.suerte || e.opcion.is_some_and(|o| o.1 > 0)),
@@ -923,7 +993,11 @@ impl Detalles {
                     "option" => e.opcion.is_some_and(|(n, g)| g > 0 && n == o.number),
                     _ => toca(e.excelentes, o.number),
                 }).collect();
-                suyas.sort_by_key(|o| o.number);
+                match tipo {
+                    "wing" => suyas.sort_by_key(|o| o.number),
+                    "excellent" => suyas.sort_by_key(|o| std::cmp::Reverse(o.number)),
+                    _ => {}
+                }
                 l.extend(suyas.into_iter().map(|o| (tipo, o, o.valor(e, if tipo == "option" { e.opcion.map_or(0, |o| o.1) } else { 1 }, c))));
             }
         }
@@ -952,7 +1026,8 @@ impl Detalles {
             }
             l.espacio();
         }
-        if let Some(((clase, m, x), (n, nivel))) = self.armonia(e, t).zip(e.armonia) {
+        // Los objetos con engarces no la cuentan, aunque suma.
+        if let Some(((clase, m, x), (n, nivel))) = self.armonia(e).zip(e.armonia).filter(|_| t.maximum_sockets == 0) {
             l.espacio();
             let por_ciento = if (clase, n) == (2, 7) { "%" } else { "" };
             l.pon(format!("{} +{x}{por_ciento}", m.nombre_en(c.idioma)), if e.nivel >= nivel { Tono::Amarillo } else { Tono::Gris }, true);
@@ -962,47 +1037,52 @@ impl Detalles {
             let d = ["ancientBonusStrength", "ancientBonusAgility", "ancientBonusEnergy", "ancientBonusVitality"].get(usize::from(t.attack_type).wrapping_sub(1));
             if let Some(o) = d.and_then(|d| self.opciones.get(*d)).and_then(|d| d.options.first()) {
                 self.escribir(l, o, o.valor(e, grado, c), c.idioma);
+                // Los anillos y colgantes de un elemento.
+                if e.grupo == 13 && matches!(e.numero, 8 | 9 | 12 | 13 | 21..=27) {
+                    l.pon(frase("IncreaseAttributeDamage", c.idioma), Tono::Azul, false);
+                }
             }
         }
         let todas = self.opciones_de(e, t, c);
         for (_, o, x) in todas.iter().filter(|o| o.0 == "wing") {
             self.escribir(l, o, *x, c.idioma);
         }
-        if let Some(h) = t.skill.filter(|_| e.habilidad).and_then(|s| c.habilidades.de(s)) {
-            l.pon(format!("{} {} ({}: {})", segun(c.idioma, "Habilidad", "Skill:"), h.nombre(c.idioma), segun(c.idioma, "maná", "mana"), h.mana), Tono::Azul, false);
+        if let Some(s) = t.skill.filter(|_| e.habilidad) {
+            let mana = c.habilidades.de(s).map_or(0, |h| h.mana);
+            l.pon(linea_de_habilidad(s).map(|f| rellena(f, c.idioma, &[&mana])).unwrap_or_default(), Tono::Azul, false);
+            match s {
+                49 => l.pon(frase("KnightSpecificSkill", c.idioma), Tono::FondoRojo, false),
+                62 => l.pon(frase("DarkLordExclusiveSkill", c.idioma), Tono::FondoRojo, false),
+                _ => {}
+            }
         }
         for (_, o, x) in todas.iter().filter(|o| o.0 != "wing" && o.0 != "excellent") {
             self.escribir(l, o, *x, c.idioma);
         }
-        // Las tres opciones fijas del Dinorant vienen en el grado de la opcion.
-        if (e.grupo, e.numero) == (13, 3) {
-            let n = e.opcion.map_or(0, |o| o.1);
-            for (bit, es, en) in [
-                (1, "Absorbe un 5% más de daño", "Absorbs 5% additional damage"),
-                (2, "Aumenta el AG máximo +50", "Increase max. AG +50"),
-                (4, "Aumenta la velocidad de ataque +5", "Increase attacking speed +5"),
-            ] {
-                if n & bit != 0 {
-                    l.pon(segun(c.idioma, es, en), Tono::Azul, false);
-                }
-            }
+        let sueltas = del_codigo(e);
+        if e.numero == DINORANT {
+            sueltas.iter().for_each(|(f, v)| l.pon(rellena(f, c.idioma, &[v]), Tono::Azul, false));
         }
         for (_, o, x) in todas.iter().filter(|o| o.0 == "excellent") {
             self.escribir(l, o, *x, c.idioma);
         }
+        if e.numero != DINORANT {
+            sueltas.iter().for_each(|(f, v)| l.pon(rellena(f, c.idioma, &[v]), Tono::Azul, false));
+        }
     }
 
-    /// Las opciones del conjunto: encendidas las que ya cuentan.
+    /// Las opciones del conjunto, desde que se llevan dos piezas: encendidas las que ya cuentan.
     fn de_conjunto(&self, l: &mut Salida, e: &Ejemplar, c: Consulta) {
         let Some((n, s)) = e.antiguo.and_then(|a| self.conjunto(e.grupo, e.numero, a.0)).filter(|s| s.1.sirve) else { return };
         let puestas = c.de.puesto.iter().filter(|(g, k, a)| self.conjunto(*g, *k, *a).is_some_and(|x| x.0 == n)).count();
         let completo = puestas >= usize::from(s.piezas);
         l.espacio();
-        l.pon(segun(c.idioma, "Opciones del conjunto", "Set item option info"), Tono::Amarillo, false);
+        l.pon(format!("{} {}", frase("Set", c.idioma), frase("ItemOptionInfo", c.idioma)), Tono::Amarillo, false);
+        l.espacio();
         l.espacio();
         let clase = s.clases.get(c.de.clase).copied().unwrap_or_default();
         let mut una = |(o, v): (u8, u8), pide: usize, tono: Tono| {
-            if v == 0 || (o >= MAESTRIA && (clase == 0 || c.de.grado < clase)) {
+            if puestas < 2 || v == 0 || (o >= MAESTRIA && (clase == 0 || c.de.grado < clase)) {
                 return;
             }
             if let Some(x) = opcion_de_conjunto(o, v, c.idioma) {
@@ -1014,6 +1094,8 @@ impl Detalles {
         }
         s.extras.iter().for_each(|o| una(*o, 2, Tono::Verde));
         s.completas.iter().for_each(|o| una(*o, usize::MAX, Tono::Amarillo));
+        l.espacio();
+        l.espacio();
     }
 
     fn valor_de_engarce(&self, n: u8, grado: u8, c: Consulta) -> i64 {
@@ -1025,18 +1107,18 @@ impl Detalles {
             return;
         }
         l.espacio();
-        l.pon(segun(c.idioma, "Opciones de los engarces", "Socket item option info"), Tono::Morado, false);
+        l.pon(format!("{} {}", frase("Socket", c.idioma), frase("ItemOptionInfo", c.idioma)), Tono::Morado, false);
         l.espacio();
-        for (i, s) in (1..).zip(&e.engarces) {
+        for (i, s) in (1_u8..).zip(&e.engarces) {
             let (texto, tono) = match engarce(*s).and_then(|(n, g)| Some((self.engarces.get(usize::from(n)).filter(|m| !m.nombre_en("en").is_empty())?, n, g))) {
-                Some((m, n, g)) => (format!("{} ({} {})", elemento(m.elemento, c.idioma), m.nombre_en(c.idioma), m.mas(self.valor_de_engarce(n, g, c))), Tono::Azul),
-                None => (segun(c.idioma, "vacío", "No item application").to_owned(), Tono::Gris),
+                Some((m, n, g)) => (format!("{}({} {})", elemento(m.elemento, c.idioma), m.nombre_en(c.idioma), m.mas(self.valor_de_engarce(n, g, c))), Tono::Azul),
+                None => (frase("NoItemApplication", c.idioma).to_owned(), Tono::Gris),
             };
-            l.pon(format!("{} {i}: {texto}", segun(c.idioma, "Engarce", "Socket")), tono, false);
+            l.pon(rellena("SocketDS", c.idioma, &[&i, &texto]), tono, false);
         }
         if let Some((m, x)) = e.bono_engarces.and_then(|b| self.bonos.get(usize::from(b))).and_then(|m| Some((m, *m.valores.first().filter(|v| **v > 0)?))) {
             l.espacio();
-            l.pon(segun(c.idioma, "Bono de los engarces", "Bonus socket option"), Tono::Morado, false);
+            l.pon(frase("BonusSocketOption", c.idioma), Tono::Morado, false);
             l.espacio();
             l.pon(format!("{} {}", m.nombre_en(c.idioma), m.mas(m.calcular(x, c))), Tono::Azul, false);
         }
@@ -1045,11 +1127,11 @@ impl Detalles {
     /// Lo que dicen las semillas, las esferas y las semillas ya montadas en una esfera.
     fn semilla(&self, l: &mut Salida, e: &Ejemplar, t: &Objeto, c: Consulta) {
         const PRIMERA: [u8; 6] = [0, 10, 16, 21, 29, 34];
-        let de = |e: u8| segun(c.idioma, "Elemento: ", "Element: ").to_owned() + elemento(e, c.idioma);
+        let de = |e: u8| rellena("ElementS", c.idioma, &[&elemento(e, c.idioma)]);
         let (clase, grado) = match e.numero {
             60..=65 if t.es("socketSeed") => (e.numero - 60, None),
             70..=74 if t.es("socketSphere") => {
-                l.pon(format!("{} {}", segun(c.idioma, "Nivel", "Level"), e.numero - 69), Tono::Blanco, false);
+                l.pon(rellena("LevelD", c.idioma, &[&(e.numero - 69)]), Tono::Blanco, false);
                 return;
             }
             100..=129 if t.es("socketSeedSphere") => ((e.numero - 100) % 6, u8::try_from((e.numero - 100) / 6).ok()),
@@ -1061,7 +1143,8 @@ impl Detalles {
         let n = PRIMERA.get(usize::from(clase)).copied().unwrap_or_default() + e.nivel;
         if let Some(m) = self.engarces.get(usize::from(n)) {
             let mas = grado.map_or(String::new(), |g| format!(" {}", m.mas(self.valor_de_engarce(n, g, c))));
-            l.pon(format!("{}{mas}", m.nombre_en(c.idioma)), Tono::Azul, false);
+            // Por encima de los niveles que existen queda una linea sin texto.
+            l.0.push(Linea { texto: format!("{}{mas}", m.nombre_en(c.idioma)), tono: Tono::Azul, negrita: false });
         }
     }
 }
@@ -1075,7 +1158,7 @@ impl Mejora {
     fn calcular(&self, v: i64, c: Consulta) -> i64 {
         match self.tipo {
             1 | 2 => v,
-            3 => i64::from(c.de.nivel).checked_div(v).unwrap_or_default(),
+            3 => i64::from(c.de.nivel + c.de.maestro).checked_div(v).unwrap_or_default(),
             4 => i64::from(c.de.vida).checked_div(v).unwrap_or_default(),
             5 => i64::from(c.de.mana).checked_div(v).unwrap_or_default(),
             _ => 0,
@@ -1095,7 +1178,7 @@ impl Opcion {
     fn valor(&self, e: &Ejemplar, grado: u8, c: Consulta) -> i64 {
         let Some(x) = self.cuanto() else { return 0 };
         let base = if x.level_type == "itemLevel" { x.values.nivel(e.nivel.into()) } else { x.values.grado(grado.into()) };
-        let suma: i64 = x.per.iter().filter(|p| matches!(p.attribute.as_str(), "level" | "totalLevel")).map(|p| i64::from(c.de.nivel) * p.times.max(1) / p.divisor.max(1)).sum();
+        let suma: i64 = x.per.iter().filter(|p| matches!(p.attribute.as_str(), "level" | "totalLevel")).map(|p| i64::from(c.de.nivel + if p.attribute == "level" { 0 } else { c.de.maestro }) * p.times.max(1) / p.divisor.max(1)).sum();
         limitar(base + suma)
     }
 }
@@ -1171,10 +1254,90 @@ fn maxima(e: &Ejemplar, t: &Objeto, excelente: bool) -> i64 {
     }
 }
 
-fn duracion(s: i64) -> String {
-    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
-    let partes = [(h, "h"), (m, "min"), (s, "s")];
-    partes.iter().filter(|p| p.0 > 0).map(|(n, u)| format!("{n} {u}")).collect::<Vec<_>>().join(" ")
+fn duracion(s: i64, idioma: &str) -> String {
+    let partes = [(s / 86400, "Day"), (s % 86400 / 3600, "Hour"), (s % 3600 / 60, "Minute"), (s % 60, "Second")];
+    let desde = partes.iter().position(|p| p.0 > 0).unwrap_or(3);
+    if desde == 3 {
+        return frase("LessThan1Minutes", idioma).to_owned();
+    }
+    partes.iter().skip(desde).map(|(n, u)| format!("{n} {}", frase(u, idioma))).collect::<Vec<_>>().join(" ")
+}
+
+/// La habilidad que ensena un pergamino.
+fn habilidad_del_pergamino(n: u16) -> Option<u16> {
+    Some(match n {
+        0..=15 => n + 1,
+        16..=18 => n + 22,
+        19 => 215,
+        20 => 214,
+        21 => 230,
+        23 => 218,
+        24 => 219,
+        26 => 221,
+        28 => 233,
+        29 => 237,
+        30..=32 => n + 232,
+        _ => return None,
+    })
+}
+
+/// La letra del juego, para saber donde parte el original una linea larga.
+static LETRA: LazyLock<Option<ttf_parser::Face<'static>>> = LazyLock::new(|| ttf_parser::Face::parse(include_bytes!("../../../recursos/DejaVuSans.ttf"), 0).ok());
+
+/// Lo que ocupa un texto en los 640 puntos de ancho de la pantalla original.
+pub fn ancho(t: &str) -> f32 {
+    // A 1024 de ancho escribe con 13 pixeles.
+    const PUNTOS: f32 = 13.0 / 1.6;
+    let Some(f) = LETRA.as_ref() else { return 0.0 };
+    let (mut suma, mut antes) = (0_i32, None);
+    for g in t.chars().map(|c| f.glyph_index(c).unwrap_or_default()) {
+        suma += i32::from(f.glyph_hor_advance(g).unwrap_or_default());
+        if let Some(a) = antes.replace(g) {
+            let k = f.tables().kern.and_then(|k| k.subtables.into_iter().filter(|s| s.horizontal).find_map(|s| s.glyphs_kerning(a, g)));
+            suma += i32::from(k.unwrap_or_default());
+        }
+    }
+    suma as f32 * PUNTOS / f32::from(f.units_per_em())
+}
+
+/// Parte un texto por palabras para que cada linea quepa.
+pub fn partir(t: &str, cabe: f32) -> Vec<String> {
+    // El redondeo de las letras del original la deja entera por un punto.
+    const ENTERA: &str = "You can achieve special items with combinations.";
+    if t == ENTERA {
+        return vec![t.to_owned()];
+    }
+    let mut lineas: Vec<String> = vec![];
+    for parrafo in t.split('\n') {
+        let mut l = String::new();
+        for palabra in parrafo.split(' ') {
+            let junta = if l.is_empty() { palabra.to_owned() } else { format!("{l} {palabra}") };
+            if !l.trim().is_empty() && !palabra.is_empty() && ancho(&junta).round() > cabe {
+                lineas.push(l.trim_end().to_owned());
+                l = palabra.to_owned();
+            } else {
+                l = junta;
+            }
+        }
+        lineas.push(l);
+    }
+    lineas
+}
+
+/// Las opciones que el original no tiene en sus tablas: las fijas del Dinorant, que vienen en el grado de la opcion, y las de
+/// los anillos del mago.
+fn del_codigo(e: &Ejemplar) -> Vec<(&'static str, u8)> {
+    let anillo = |n| vec![("IncreaseWizardryDmgD", n), ("IncreaseDamageD", n), ("IncreaseAttackingWizardrySpeedD", 10)];
+    match (e.grupo, e.numero, e.nivel) {
+        (13, DINORANT, _) => {
+            let n = e.opcion.map_or(0, |o| o.1);
+            let todas = [(1, "AbsorbDAdditionalDamage", 5), (2, "MaxAGDIncreased", 50), (4, "IncreaseAttackingWizardrySpeedD", 5)];
+            todas.into_iter().filter(|(bit, ..)| n & bit != 0).map(|(_, f, v)| (f, v)).collect()
+        }
+        (13, 20, 0 | 3) => anillo(10),
+        (13, 107, _) => anillo(15),
+        _ => vec![],
+    }
 }
 
 /// Lo propio del cuerno de Fenrir, que depende de su color.
@@ -1182,49 +1345,120 @@ fn fenrir(l: &mut Salida, e: &Ejemplar, c: Consulta) {
     if (e.grupo, e.numero) != (13, 37) {
         return;
     }
-    let mut azul = |es: String, en: String| l.pon(if c.idioma == "es" { es } else { en }, Tono::Azul, false);
+    let mana = c.habilidades.de(76).map_or(0, |h| h.mana);
     let n = c.de.nivel;
+    let mut azul = |f: &str, v: u32| l.pon(rellena(f, c.idioma, &[&v]), Tono::Azul, false);
+    azul("PlasmaStormSkillManaD", mana);
     match e.excelentes {
-        1 => azul("Aumenta el daño final un 10%".into(), "Increase final damage 10%".into()),
-        2 => azul("Absorbe un 10% del daño final".into(), "Absorb final damage 10%".into()),
+        1 | 2 => {
+            azul(if e.excelentes == 1 { "IncreaseFinalDamageD" } else { "AbsorbFinalDamageD" }, 10);
+            azul("IncreaseSpeed", 0);
+        }
         4 => {
-            azul(format!("Vida +{}", n / 2), format!("Added {} of Life", n / 2));
-            azul(format!("Maná +{}", n / 2), format!("Added {} of Mana", n / 2));
-            azul(format!("Ataque +{}", n / 12), format!("Added {} Attack", n / 12));
-            azul(format!("Magia +{}", n / 25), format!("Added {} Wizardry", n / 25));
+            azul("AddedDOfLife", n / 2);
+            azul("AddedDOfMana", n / 2);
+            azul("AddedDAttack", n / 12);
+            azul("AddedDWizardry", n / 25);
+            l.espacio();
+            l.pon(frase("GoldenFenrir", c.idioma), Tono::Verde, false);
+            l.pon(frase("ExclusiveEditionOnlyGivenToMUHeroes", c.idioma), Tono::Verde, false);
         }
         _ => {}
     }
-    if matches!(e.excelentes, 1 | 2) {
-        azul("Aumenta la velocidad".into(), "Increase speed".into());
-    }
     l.espacio();
-    l.pon(segun(c.idioma, "Permite invocar al Fenrir al llevarlo puesto", "Can summon the Fenrir when equipped"), Tono::Amarillo, false);
+    l.pon(frase("CanSummonTheFenrirWhenEquipped", c.idioma), Tono::Amarillo, false);
+    if e.excelentes == 0 {
+        l.pon(frase("SkillsWillImproveThroughUpgrading", c.idioma), Tono::Amarillo, false);
+    }
 }
 
-/// Las lineas que se van escribiendo. Los espacios seguidos cuentan como uno.
+/// Las frutas que devuelven puntos, el talismán de la resurreccion y el signo de las dimensiones.
+fn casos(l: &mut Salida, e: &Ejemplar, c: Consulta) {
+    let d = e.durabilidad;
+    match (e.grupo, e.numero) {
+        (13, 54..=58) => {
+            l.pon(rellena("ResetPointD", c.idioma, &[&(u32::from(d) * 10)]), Tono::Azul, false);
+            l.pon(frase("ResetsTheStatus", c.idioma), Tono::Azul, false);
+            l.espacio();
+            l.pon(frase("ItCanBeUsedWithItemRemoved", c.idioma), Tono::FondoRojo, false);
+            if e.numero == 58 {
+                let tono = if c.de.clase == SENOR { Tono::Blanco } else { Tono::FondoRojo };
+                l.pon(rellena("CanBeEquippedByS", c.idioma, &[&frase("DarkLord", c.idioma)]), tono, false);
+            }
+        }
+        (13, 69) => l.pon(frase("RememberTheLocationOfOneSDeath", c.idioma), Tono::Azul, false),
+        (14, 110) => {
+            for f in ["ItSASignInfusedWithTracesOfDimensions", "CollectFiveAndTheSignsWillAutomatically", "TransformIntoAMirrorOfDimensions"] {
+                l.pon(frase(f, c.idioma), Tono::Blanco, false);
+            }
+            l.espacio();
+            l.pon(rellena("DD", c.idioma, &[&d, &5]), Tono::Blanco, false);
+            l.pon(rellena("YouNeedDMoreToCreateAMirrorOfDimensions", c.idioma, &[&(5 - i32::from(d))]), Tono::Amarillo, false);
+        }
+        _ => {}
+    }
+}
+
+/// Las tablas de niveles de Chaos Castle y de Kalima, y lo que falta para su mapa.
+fn entradas(l: &mut Salida, e: &Ejemplar, c: Consulta) {
+    const CASTILLO: [[(u32, u32); 6]; 2] = [
+        [(15, 49), (50, 119), (120, 179), (180, 239), (240, 299), (300, 999)],
+        [(15, 29), (30, 99), (100, 159), (160, 219), (220, 279), (280, 999)],
+    ];
+    const PRECIO: [u32; 6] = [25, 80, 150, 250, 400, 650];
+    const KALIMA: [[u32; 7]; 2] = [[40, 131, 181, 231, 281, 331, 350], [20, 111, 161, 211, 261, 311, 350]];
+    let f = |n: &str| frase(n, c.idioma);
+    // El gladiador, el senor oscuro y el luchador entran con menos nivel.
+    let pronto = usize::from(matches!(c.de.clase, GLADIADOR | SENOR | LUCHADOR));
+    let nivel = c.de.nivel;
+    match (e.grupo, e.numero) {
+        (13, 29) => {
+            let maestro = c.de.grado >= 3;
+            l.pon(format!("{} {}    {}      {}    ", f("ChaosCastle"), f("Level"), f("MinLevel"), f("Cost")), Tono::Blanco, false);
+            for (i, ((a, b), zen)) in (1_u8..).zip(CASTILLO.get(pronto).into_iter().flatten().zip(PRECIO)) {
+                let tono = if (*a..=*b).contains(&nivel) && !maestro { Tono::FondoAmarillo } else { Tono::Blanco };
+                l.pon(format!("        {i}             {a:3}~{:3}     {zen:3},000", b.min(&400)), tono, false);
+            }
+            l.pon(format!("         7          {}   1000,000", f("MasterLevel")), if maestro { Tono::FondoAmarillo } else { Tono::Blanco }, false);
+            l.espacio();
+            l.pon(f("RightClickToEnter"), Tono::FondoAzul, false);
+        }
+        (14, 28) => {
+            l.pon(format!("{} {}       {}    ", f("Kalima"), f("Level"), f("MinLevel")), Tono::Blanco, false);
+            let de = KALIMA.get(pronto).copied().unwrap_or_default();
+            for (i, a) in (1_u8..).zip(de) {
+                l.pon(format!("        {i}             {a:3}~400     "), if e.nivel == i { Tono::FondoAmarillo } else { Tono::Blanco }, false);
+            }
+            l.espacio();
+            l.pon(f("MagicStoneWillAppearWhenYouThrowItInTheScreen"), Tono::FondoAzul, false);
+            if let Some(a) = de.first().filter(|a| nivel < **a) {
+                l.espacio();
+                l.pon(rellena("OnlyAboveLevelDCanUse", c.idioma, &[a]), Tono::FondoRojo, false);
+            }
+        }
+        (14, 29) => {
+            l.pon(rellena("DD", c.idioma, &[&e.durabilidad, &5]), Tono::Blanco, false);
+            let falta = 5 - i32::from(e.durabilidad);
+            l.pon(if falta <= 0 { f("CanCreateLostMap").to_owned() } else { rellena("DIsLackingToCreateLostMap", c.idioma, &[&falta]) }, Tono::Amarillo, false);
+        }
+        _ => {}
+    }
+}
+
+/// Las lineas que se van escribiendo.
 #[derive(Default)]
 struct Salida(Vec<Linea>);
 
 impl Salida {
     fn pon(&mut self, t: impl Into<String>, tono: Tono, negrita: bool) {
         let texto = t.into();
-        if texto.trim().is_empty() {
+        if texto.is_empty() {
             return self.espacio();
         }
         self.0.push(Linea { texto, tono, negrita });
     }
 
     fn espacio(&mut self) {
-        if self.0.last().is_some_and(|l| !l.texto.is_empty()) {
-            self.0.push(Linea { texto: String::new(), tono: Tono::Blanco, negrita: false });
-        }
-    }
-
-    fn fin(mut self) -> Vec<Linea> {
-        if self.0.last().is_some_and(|l| l.texto.is_empty()) {
-            self.0.pop();
-        }
-        self.0
+        self.0.push(Linea { texto: String::new(), tono: Tono::Blanco, negrita: false });
     }
 }

@@ -8,19 +8,23 @@ use crate::{
     guion::{Orden, decir},
     idioma::{codigo, di, frase},
     mundo::Fase,
-    ventanas::letra,
+    ventanas::fuente,
 };
-use bevy::{ecs::system::SystemParam, prelude::*, window::PrimaryWindow};
+use bevy::{ecs::system::SystemParam, prelude::*, text::LineHeight, ui::UiSystems, window::PrimaryWindow};
 use mu_datos::{Detalles, detalle::{Consulta, Ejemplar, Linea, Portador, Tono}};
 use mu_red::Objeto;
 
-const LETRA: f32 = 8.0;
-/// Lo que ocupan una linea y un espacio, para que el cuadro no se salga por abajo.
-const ALTO: f32 = 10.0;
-const ESPACIO: f32 = 5.0;
+/// Las medidas del original, en sus 640 puntos de ancho: la letra, el alto de una linea, lo que avanza y un espacio.
+const LETRA: f32 = 8.125;
+const LINEA: f32 = 10.0;
+const AVANCE: f32 = 11.0;
+const ESPACIO: f32 = 5.5;
+/// Empieza una casilla por debajo de donde empieza el objeto.
+const CASILLA: f32 = 20.0;
 
-#[derive(Component)]
-pub struct Detalle;
+/// El punto de arriba en el centro del cuadro.
+#[derive(Component, Default)]
+pub struct Detalle(Vec2);
 
 #[derive(Resource)]
 struct Tablas(Detalles);
@@ -34,27 +38,44 @@ impl Plugin for DetallePlugin {
             error!("{e}");
             Detalles::default()
         });
-        app.insert_resource(Tablas(tablas)).add_observer(mirar).add_systems(Update, ordenes.run_if(in_state(Fase::Mundo)));
+        app.insert_resource(Tablas(tablas)).add_observer(mirar)
+            .add_systems(Update, ordenes.run_if(in_state(Fase::Mundo)))
+            .add_systems(PostUpdate, colocar.after(UiSystems::Layout));
     }
 }
 
 /// El cuadro, aun vacio.
 pub fn cuadro() -> impl Bundle {
     (
-        Detalle,
+        Detalle::default(),
         Node {
             position_type: PositionType::Absolute,
             display: Display::None,
             flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            padding: UiRect::axes(px(5), px(4)),
-            max_width: px(300),
+            padding: UiRect::horizontal(px(2)),
+            border: UiRect::all(px(1)),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.85)),
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.8)),
+        BorderColor::all(Color::BLACK),
+        Visibility::Hidden,
         GlobalZIndex(10),
         Pickable::IGNORE,
     )
+}
+
+/// Centra el cuadro en su punto sin que se salga de la pantalla. Su tamano se sabe despues de montarlo, y hasta entonces no se ve.
+fn colocar(mut cuadros: Query<(&Detalle, &ComputedNode, &mut Node, &mut Visibility), Changed<ComputedNode>>, ventana: Single<&Window, With<PrimaryWindow>>, escala: Res<UiScale>) {
+    let pantalla = ventana.size() / escala.0;
+    for (d, c, mut n, mut v) in &mut cuadros {
+        let t = c.size() * c.inverse_scale_factor();
+        if t.y <= 0.0 {
+            continue;
+        }
+        n.left = px((d.0.x - t.x / 2.0).min(pantalla.x - t.x).max(0.0));
+        n.top = px(d.0.y.min(pantalla.y - t.y).max(0.0));
+        *v = Visibility::Inherited;
+    }
 }
 
 /// El color de la letra y, en algunas lineas, el del fondo.
@@ -118,6 +139,7 @@ impl Contador<'_, '_> {
             clase: clase as usize,
             grado: grado + 1,
             nivel: f.nivel.into(),
+            maestro: 0,
             atributos: f.atributos,
             vida: f.vida.1,
             mana: f.mana.1,
@@ -146,41 +168,57 @@ impl Contador<'_, '_> {
     }
 }
 
-/// Escribe las lineas en el cuadro y lo pone a la izquierda del punto: las ventanas estan a la derecha.
-fn mostrar(commands: &mut Commands, (cuadro, n): (Entity, &mut Node), lineas: &[Linea], punto: Vec2, pantalla: Vec2) {
-    let alto: f32 = lineas.iter().map(|l| if l.texto.is_empty() { ESPACIO } else { ALTO }).sum::<f32>() + 8.0;
+/// Escribe las lineas en el cuadro. El punto es el centro del borde de arriba del objeto.
+fn mostrar(commands: &mut Commands, cuadro: (Entity, &mut Detalle, &mut Node, &mut Visibility), lineas: &[Linea], punto: Vec2) {
+    let (e, d, n, v) = cuadro;
+    // El original cuenta asi el alto para no pasar de la barra de abajo.
+    let alto: f32 = lineas.iter().map(|l| if l.texto.is_empty() { ESPACIO } else { AVANCE }).sum();
+    *d = Detalle(Vec2::new(punto.x, (punto.y + CASILLA).min(420.0 - alto)));
     n.display = Display::Flex;
-    (n.right, n.top) = (px(pantalla.x - punto.x + 12.0), px((punto.y - 10.0).min(pantalla.y - alto).max(0.0)));
-    commands.entity(cuadro).despawn_related::<Children>().with_children(|c| {
+    *v = Visibility::Hidden;
+    commands.entity(e).despawn_related::<Children>().with_children(|c| {
         for l in lineas {
+            let alto = if l.texto.is_empty() { ESPACIO } else { AVANCE };
+            let mut fila = c.spawn((Node { height: px(alto), flex_shrink: 0.0, justify_content: JustifyContent::Center, align_items: AlignItems::Start, ..default() }, Pickable::IGNORE));
             if l.texto.is_empty() {
-                c.spawn((Node { height: px(ESPACIO), ..default() }, Pickable::IGNORE));
                 continue;
             }
             let (color, fondo) = colores(l.tono);
-            let mut e = c.spawn((letra(l.texto.clone(), LETRA, color), TextLayout::justify(Justify::Center), Pickable::IGNORE));
-            if let Some(f) = fondo {
-                e.insert(BackgroundColor(f));
-            }
+            fila.with_children(|f| {
+                // El fondo de color ocupa toda la linea, sin la separacion.
+                let mut caja = f.spawn((Node { height: px(LINEA), flex_grow: 1.0, justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, Pickable::IGNORE));
+                if let Some(f) = fondo {
+                    caja.insert(BackgroundColor(f));
+                }
+                caja.with_child((Text::new(l.texto.clone()), fuente(LETRA, l.negrita), LineHeight::Px(LINEA), TextLayout::linebreak(LineBreak::NoWrap), TextColor(color), Pickable::IGNORE));
+            });
         }
     });
 }
 
+type Cuadro<'w, 's> = Query<'w, 's, (Entity, &'static mut Detalle, &'static mut Node, &'static mut Visibility)>;
+
 fn mirar(
     sobre: On<PointerOver>,
     mut commands: Commands,
-    huecos: Query<&Hueco>,
+    huecos: Query<(&Hueco, &UiGlobalTransform, &ComputedNode)>,
     contador: Contador,
-    ventana: Single<&Window, With<PrimaryWindow>>,
-    escala: Res<UiScale>,
-    mut detalle: Query<(Entity, &mut Node), With<Detalle>>,
+    sitios: Query<(&Hueco, &UiGlobalTransform, &ComputedNode), Without<Detalle>>,
+    mut detalle: Cuadro,
 ) {
-    let (Ok(h), Ok((cuadro, mut n))) = (huecos.get(sobre.entity), detalle.single_mut()) else { return };
-    let Some((lineas, p)) = contador.de_hueco(*h).zip(ventana.cursor_position()) else {
+    let (Ok((h, ..)), Ok((e, mut d, mut n, mut v))) = (huecos.get(sobre.entity), detalle.single_mut()) else { return };
+    let Some(lineas) = contador.de_hueco(*h) else {
         n.display = Display::None;
         return;
     };
-    mostrar(&mut commands, (cuadro, &mut n), &lineas, p / escala.0, ventana.size() / escala.0);
+    // El centro del objeto entero, aunque el raton este en una de sus casillas.
+    let suyo = objeto_en(&contador.bolsa, *h, &contador.catalogos);
+    let caja = sitios.iter().filter(|(s, ..)| s.0 == h.0 && objeto_en(&contador.bolsa, **s, &contador.catalogos) == suyo).fold(None::<Rect>, |r, (_, t, c)| {
+        let suya = Rect::from_center_size(t.translation * c.inverse_scale_factor(), c.size() * c.inverse_scale_factor());
+        Some(r.map_or(suya, |r| r.union(suya)))
+    });
+    let punto = caja.map_or(Vec2::ZERO, |r| Vec2::new(r.center().x, r.min.y));
+    mostrar(&mut commands, (e, &mut d, &mut n, &mut v), &lineas, punto);
 }
 
 /// `detalle n` escribe lo que se cuenta de un hueco; con la mochila abierta, tambien lo ensena.
@@ -188,17 +226,14 @@ fn ordenes(
     mut recibidas: MessageReader<Orden>,
     mut commands: Commands,
     contador: Contador,
-    ventana: Single<&Window, With<PrimaryWindow>>,
-    escala: Res<UiScale>,
-    mut detalle: Query<(Entity, &mut Node), With<Detalle>>,
+    mut detalle: Cuadro,
 ) {
     for o in recibidas.read().filter(|o| o.nombre == "detalle") {
         let n = o.resto.trim().parse::<u8>().unwrap_or_default();
         let l = contador.bolsa.mochila.get(&n).map(|o| contador.lineas(o, n < PUESTOS)).unwrap_or_default();
         decir(&serde_json::json!({"detalle": n, "lineas": l.iter().map(|l| if l.texto.is_empty() { String::new() } else { format!("{:?}: {}", l.tono, l.texto) }).collect::<Vec<_>>()}));
-        if let Ok((cuadro, mut n)) = detalle.single_mut() {
-            let pantalla = ventana.size() / escala.0;
-            mostrar(&mut commands, (cuadro, &mut n), &l, Vec2::new(pantalla.x - 200.0, 20.0), pantalla);
+        if let Ok((e, mut d, mut n, mut v)) = detalle.single_mut() {
+            mostrar(&mut commands, (e, &mut d, &mut n, &mut v), &l, Vec2::new(320.0, 20.0));
         }
     }
 }

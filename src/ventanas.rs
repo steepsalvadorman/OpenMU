@@ -17,6 +17,15 @@ const BORDE: Color = Color::srgb(0.42, 0.33, 0.18);
 const BOTON: Color = Color::srgb(0.16, 0.12, 0.08);
 const BOTON_ENCIMA: Color = Color::srgb(0.3, 0.22, 0.12);
 
+/// La letra gruesa del juego.
+pub const NEGRITA: Handle<Font> = bevy::asset::uuid_handle!("6f0b9c1e-52d4-4a8e-9c37-1d2f5b7a8e90");
+
+/// Una letra con su grosor.
+pub fn fuente(tamano: f32, negrita: bool) -> TextFont {
+    let f = TextFont::from_font_size(FontSize::Px(tamano));
+    if negrita { TextFont { font: NEGRITA.into(), ..f } } else { f }
+}
+
 pub fn letra(t: impl Into<String>, tamano: f32, color: Color) -> impl Bundle {
     (Text::new(t), TextFont::from_font_size(FontSize::Px(tamano)), TextColor(color))
 }

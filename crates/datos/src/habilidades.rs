@@ -26,6 +26,8 @@ pub struct Habilidad {
     #[serde(default)]
     pub mana: u32,
     #[serde(default)]
+    pub damage: u32,
+    #[serde(default)]
     pub ability_gauge: u32,
     #[serde(default)]
     pub distance: u32,

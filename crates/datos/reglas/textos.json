@@ -1,0 +1,574 @@
+{
+ "AbsorbDAdditionalDamage": {
+  "es": "Absorber %d%% adaño adicional",
+  "en": "Absorb %d%% additional damage"
+ },
+ "AbsorbFinalDamageD": {
+  "es": "Absorber el daño final %d%%",
+  "en": "Absorb final damage %d%%"
+ },
+ "AddedDAttack": {
+  "es": "Ataque %d agregado",
+  "en": "Added %d Attack"
+ },
+ "AddedDOfLife": {
+  "es": "Se agregó %d de vida.",
+  "en": "Added %d of Life"
+ },
+ "AddedDOfMana": {
+  "es": "Se agregó %d de maná.",
+  "en": "Added %d of Mana"
+ },
+ "AddedDWizardry": {
+  "es": "Se agregó la magia %d.",
+  "en": "Added %d Wizardry"
+ },
+ "AdditionalDamageD": {
+  "es": "Daño adicional +%d",
+  "en": "Additional Damage +%d"
+ },
+ "AttackSucessRateIncreaseD": {
+  "es": "Aumento de la tasa de éxito del ataque +%d",
+  "en": "Attack sucess rate increase +%d"
+ },
+ "BeastUppercutManaD": {
+  "es": "Uppercut de Bestia (Mana: %d)",
+  "en": "Beast Uppercut (Mana: %d)"
+ },
+ "BladeKnight": {
+  "es": "Caballero de la espada",
+  "en": "Blade Knight"
+ },
+ "BladeMaster": {
+  "es": "Maestro de la espada",
+  "en": "Blade Master"
+ },
+ "BloodySummoner": {
+  "es": "Invocador sangriento",
+  "en": "Bloody Summoner"
+ },
+ "BonusSocketOption": {
+  "es": "Opción de enchufe de bonificación",
+  "en": "Bonus socket option"
+ },
+ "CanBeEquippedByS": {
+  "es": "Puede ser equipado con %s",
+  "en": "Can be equipped by %s"
+ },
+ "CanCreateLostMap": {
+  "es": "Puede crear un mapa perdido.",
+  "en": "Can create lost map."
+ },
+ "CanSummonTheFenrirWhenEquipped": {
+  "es": "Puede convocar al Fenrir cuando está equipado.",
+  "en": "Can summon the Fenrir when equipped."
+ },
+ "ChaosCastle": {
+  "es": "Castillo del Caos",
+  "en": "Chaos Castle"
+ },
+ "CollectFiveAndTheSignsWillAutomatically": {
+  "es": "Recoge cinco y los carteles aparecerán automáticamente.",
+  "en": "Collect five and the signs will automatically"
+ },
+ "Cost": {
+  "es": "Costo",
+  "en": "Cost"
+ },
+ "CycloneCuttingSkillManaD": {
+  "es": "Habilidad de corte de ciclón (Mana:%d)",
+  "en": "Cyclone Cutting skill (Mana:%d)"
+ },
+ "DD": {
+  "es": "%d / %d",
+  "en": "%d / %d"
+ },
+ "DIsLackingToCreateLostMap": {
+  "es": "Falta %d para crear un mapa perdido.",
+  "en": "%d is lacking to create lost map."
+ },
+ "DarkKnight": {
+  "es": "caballero oscuro",
+  "en": "Dark Knight"
+ },
+ "DarkLord": {
+  "es": "señor oscuro",
+  "en": "Dark Lord"
+ },
+ "DarkLordExclusiveSkill": {
+  "es": "Habilidad exclusiva del Señor Oscuro",
+  "en": "Dark Lord exclusive skill"
+ },
+ "DarkWizard": {
+  "es": "Mago Oscuro",
+  "en": "Dark Wizard"
+ },
+ "Day": {
+  "es": "Día",
+  "en": "Day"
+ },
+ "DefendSkillManaD": {
+  "es": "Habilidad de defensa (Mana:%d)",
+  "en": "Defend skill (Mana:%d)"
+ },
+ "DefenseSuccessRateIncreaseD": {
+  "es": "Aumento de la tasa de éxito de la defensa +%d",
+  "en": "Defense success rate increase +%d"
+ },
+ "DefensiveSkillD": {
+  "es": "Habilidad defensiva +%d",
+  "en": "Defensive skill +%d"
+ },
+ "DimensionMaster": {
+  "es": "Maestro de dimensiones",
+  "en": "Dimension Master"
+ },
+ "DoubleDamageRateD": {
+  "es": "Tasa de daño doble %d%%",
+  "en": "Double damage rate %d%%"
+ },
+ "DualMaster": {
+  "es": "Doble Maestro",
+  "en": "Dual Master"
+ },
+ "Earth": {
+  "es": "Tierra",
+  "en": "Earth"
+ },
+ "EarthAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de tierra aumenta el daño +%d",
+  "en": "Earth attribute skill increase damage +%d"
+ },
+ "EarthShakeSkillManaD": {
+  "es": "Habilidad de sacudir la tierra (mana:%d)",
+  "en": "Earth shake skill (mana:%d)"
+ },
+ "ElementS": {
+  "es": "Elemento: %s",
+  "en": "Element: %s"
+ },
+ "Elf": {
+  "es": "Duende",
+  "en": "Elf"
+ },
+ "Excellent": {
+  "es": "Excelente",
+  "en": "Excellent"
+ },
+ "ExclusiveEditionOnlyGivenToMUHeroes": {
+  "es": "Edición exclusiva solo para MU Heroes",
+  "en": "Exclusive edition only given to MU Heroes"
+ },
+ "ExplosionSkillManaD": {
+  "es": "Habilidad de explosión (Maná: %d)",
+  "en": "Explosion Skill (Mana: %d)"
+ },
+ "FallingSlashSkillManaD": {
+  "es": "Habilidad de corte que cae (Mana:%d)",
+  "en": "Falling Slash skill (Mana:%d)"
+ },
+ "Fire": {
+  "es": "Fuego",
+  "en": "Fire"
+ },
+ "FireAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de fuego aumenta el daño +%d",
+  "en": "Fire attribute skill increase damage +%d"
+ },
+ "FistMaster": {
+  "es": "Maestro del puño",
+  "en": "Fist Master"
+ },
+ "ForceWaveSkillManaD": {
+  "es": "Habilidad de onda de fuerza (mana:%d)",
+  "en": "Force wave skill (mana:%d)"
+ },
+ "GoldenFenrir": {
+  "es": "Fenrir dorado",
+  "en": "Golden Fenrir"
+ },
+ "GrandMaster": {
+  "es": "Gran Maestro",
+  "en": "Grand Master"
+ },
+ "HighElf": {
+  "es": "Alto Elfo",
+  "en": "High Elf"
+ },
+ "Hour": {
+  "es": "Hora",
+  "en": "Hour"
+ },
+ "Ice": {
+  "es": "Hielo",
+  "en": "Ice"
+ },
+ "IceAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de hielo aumenta el daño +%d",
+  "en": "Ice attribute skill increase damage +%d"
+ },
+ "IgnoreEnemiesDefensiveSkillD": {
+  "es": "Ignorar la habilidad defensiva de los enemigos %d%%",
+  "en": "Ignore enemies defensive skill %d%%"
+ },
+ "IncreaseAGIncreaseRateD": {
+  "es": "Aumentar la tasa de aumento de AG +%d",
+  "en": "Increase AG increase rate +%d"
+ },
+ "IncreaseAgilityD": {
+  "es": "Aumentar la agilidad +%d",
+  "en": "Increase agility +%d"
+ },
+ "IncreaseAttackingWizardrySpeedD": {
+  "es": "Aumentar la velocidad de ataque (hechicería) +%d",
+  "en": "Increase Attacking(Wizardry)speed +%d"
+ },
+ "IncreaseAttributeDamage": {
+  "es": "Aumentar el daño de los atributos",
+  "en": "Increase attribute damage"
+ },
+ "IncreaseCommandD": {
+  "es": "Comando de aumento +%d",
+  "en": "Increase command +%d"
+ },
+ "IncreaseCriticalDamageD": {
+  "es": "Aumentar el daño crítico +%d",
+  "en": "Increase critical damage +%d"
+ },
+ "IncreaseCriticalDamageRateD": {
+  "es": "Aumentar la tasa de daño crítico %d%%",
+  "en": "Increase critical damage rate %d%%"
+ },
+ "IncreaseDamageD": {
+  "es": "Aumentar daño +%d%%",
+  "en": "Increase Damage +%d%%"
+ },
+ "IncreaseDamageD957": {
+  "es": "Aumentar daño +%d",
+  "en": "Increase damage +%d"
+ },
+ "IncreaseDamageSuccessRateD": {
+  "es": "Aumentar la tasa de éxito del daño +%d",
+  "en": "Increase damage success rate +%d"
+ },
+ "IncreaseDamageWhenUsingTwoHandedWeaponsD": {
+  "es": "Aumenta el daño al usar armas de dos manos +%d%%",
+  "en": "Increase damage when using two handed weapons +%d%%"
+ },
+ "IncreaseDefensiveSkillD": {
+  "es": "Aumentar la habilidad defensiva +%d",
+  "en": "Increase defensive skill +%d"
+ },
+ "IncreaseDefensiveSkillWhenUsingShieldWeaponsD": {
+  "es": "Aumenta la habilidad defensiva al usar armas de escudo %d%%",
+  "en": "Increase defensive skill when using shield weapons %d%%"
+ },
+ "IncreaseEnergyD": {
+  "es": "Aumentar energía +%d",
+  "en": "Increase energy +%d"
+ },
+ "IncreaseExcellentDamageD": {
+  "es": "Aumenta el daño excelente +%d",
+  "en": "Increase excellent damage +%d"
+ },
+ "IncreaseExcellentDamageRateD": {
+  "es": "Aumentar la excelente tasa de daño %d%%",
+  "en": "Increase excellent damage rate %d%%"
+ },
+ "IncreaseFinalDamageD": {
+  "es": "Aumenta el daño final %d%%",
+  "en": "Increase final damage %d%%"
+ },
+ "IncreaseMaxAGD": {
+  "es": "Aumentar máx. AG +%d",
+  "en": "Increase max. AG +%d"
+ },
+ "IncreaseMaxDamageD": {
+  "es": "Aumentar máx. daño +%d",
+  "en": "Increase max. damage +%d"
+ },
+ "IncreaseMaxLifeD": {
+  "es": "Aumentar máx. vida +%d",
+  "en": "Increase max. life +%d"
+ },
+ "IncreaseMaxManaD": {
+  "es": "Aumentar máx. maná +%d",
+  "en": "Increase max. mana +%d"
+ },
+ "IncreaseMinDamageD": {
+  "es": "Incrementar mín. daño +%d",
+  "en": "Increase min. damage +%d"
+ },
+ "IncreaseSkillAttackingRateD": {
+  "es": "Aumentar la tasa de ataque de habilidades +%d",
+  "en": "Increase skill attacking rate +%d"
+ },
+ "IncreaseSpeed": {
+  "es": "aumentar la velocidad",
+  "en": "Increase speed"
+ },
+ "IncreaseStaminaD": {
+  "es": "Aumentar la resistencia +%d",
+  "en": "Increase stamina +%d"
+ },
+ "IncreaseStrengthD": {
+  "es": "Aumentar la fuerza +%d",
+  "en": "Increase strength +%d"
+ },
+ "IncreaseWizardryDmgD": {
+  "es": "Aumentar daño mágico +%d%%",
+  "en": "Increase Wizardry Dmg +%d%%"
+ },
+ "ItCanBeUsedWithItemRemoved": {
+  "es": "Se puede utilizar sin el artículo.",
+  "en": "It can be used with item removed."
+ },
+ "ItSASignInfusedWithTracesOfDimensions": {
+  "es": "Es un signo impregnado de rastros de dimensiones.",
+  "en": "It's a sign infused with traces of dimensions."
+ },
+ "ItemOptionInfo": {
+  "es": "Información de opción de artículo",
+  "en": "Item option info"
+ },
+ "Kalima": {
+  "es": "Kalima",
+  "en": "Kalima"
+ },
+ "KillingBlowManaD": {
+  "es": "Golpe mortal (Maná: %d)",
+  "en": "Killing Blow (Mana: %d)"
+ },
+ "KnightSpecificSkill": {
+  "es": "Habilidad específica del caballero",
+  "en": "Knight specific skill"
+ },
+ "LessThan1Minutes": {
+  "es": "Menos de 1 minutos",
+  "en": "Less than 1 minutes"
+ },
+ "Level": {
+  "es": "Nivel",
+  "en": "Level"
+ },
+ "LevelD": {
+  "es": "Nivel: %d",
+  "en": "Level: %d"
+ },
+ "Lightning": {
+  "es": "Iluminación",
+  "en": "Lightning"
+ },
+ "LightningAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de rayo aumenta el daño +%d",
+  "en": "Lightning attribute skill increase damage +%d"
+ },
+ "LongSpearSkillManaD": {
+  "es": "Habilidad de lanza larga (mana:%d)",
+  "en": "Long spear skill (mana:%d)"
+ },
+ "LordEmperor": {
+  "es": "Señor Emperador",
+  "en": "Lord Emperor"
+ },
+ "LungeSkillManaD": {
+  "es": "Habilidad de estocada (Mana:%d)",
+  "en": "Lunge skill (Mana:%d)"
+ },
+ "MagicGladiator": {
+  "es": "Gladiador mágico",
+  "en": "Magic Gladiator"
+ },
+ "MagicStoneWillAppearWhenYouThrowItInTheScreen": {
+  "es": "La piedra mágica aparecerá cuando la arrojes en la pantalla.",
+  "en": "Magic stone will appear when you throw it in the screen"
+ },
+ "MasterLevel": {
+  "es": "Nivel Maestro",
+  "en": "Master Level"
+ },
+ "MaxAGDIncreased": {
+  "es": "Máx. AG +%d aumentado",
+  "en": "Max AG +%d increased"
+ },
+ "MaxHPIncreaseD": {
+  "es": "Máx. Aumento de HP +%d",
+  "en": "Max. HP increase +%d"
+ },
+ "MaxSDIncreaseD": {
+  "es": "Máx. Aumento de SD +%d",
+  "en": "Max. SD increase +%d"
+ },
+ "MinLevel": {
+  "es": "Mín. Nivel",
+  "en": "Min. Level"
+ },
+ "Minute": {
+  "es": "Minuto",
+  "en": "Minute"
+ },
+ "MuseElf": {
+  "es": "Musa elfa",
+  "en": "Muse Elf"
+ },
+ "NoItemApplication": {
+  "es": "Ninguna aplicación de artículo",
+  "en": "No item application"
+ },
+ "OnlyAboveLevelDCanUse": {
+  "es": "Sólo se puede utilizar el nivel superior %d.",
+  "en": "Only above level %d can use."
+ },
+ "PhoenixShotManaD": {
+  "es": "Disparo de fénix (Maná:%d)",
+  "en": "Phoenix Shot (Mana:%d)"
+ },
+ "PlasmaStormSkillManaD": {
+  "es": "Habilidad Tormenta de plasma (Mana:%d)",
+  "en": "Plasma storm skill (Mana:%d)"
+ },
+ "PoisonAttributeSkillIncreaseDamageD": {
+  "es": "La habilidad del atributo de veneno aumenta el daño +%d",
+  "en": "Poison attribute skill increase damage +%d"
+ },
+ "PollutionSkillManaD": {
+  "es": "Habilidad de contaminación (Mana: %d)",
+  "en": "Pollution skill (Mana: %d)"
+ },
+ "PowerSlashSkillManaD": {
+  "es": "Habilidad de corte de poder (Mana:%d)",
+  "en": "Power Slash Skill (Mana:%d)"
+ },
+ "PurchasingPriceSS": {
+  "es": "Precio de compra: %s(%s)",
+  "en": "Purchasing price: %s(%s)"
+ },
+ "RageFighter": {
+  "es": "Luchador de ira",
+  "en": "Rage Fighter"
+ },
+ "RaidSkillManaD": {
+  "es": "Habilidad de incursión (Mana:%d)",
+  "en": "Raid Skill (Mana:%d)"
+ },
+ "ReinforcementOptionError": {
+  "es": "Error de opción de refuerzo",
+  "en": "Reinforcement option error"
+ },
+ "RememberTheLocationOfOneSDeath": {
+  "es": "Recuerde el lugar de la muerte.",
+  "en": "Remember the location of one's death."
+ },
+ "RequiemManaD": {
+  "es": "Réquiem (Maná: %d)",
+  "en": "Requiem (Mana: %d)"
+ },
+ "ResetPointD": {
+  "es": "Punto de reinicio: %d",
+  "en": "Reset point: %d"
+ },
+ "ResetsTheStatus": {
+  "es": "Restablece el estado.",
+  "en": "Resets the status."
+ },
+ "RightClickForPriceSetting": {
+  "es": "Haga clic derecho para configurar el precio",
+  "en": "Right click for price setting"
+ },
+ "RightClickToEnter": {
+  "es": "Haga clic derecho para ingresar.",
+  "en": "Right click to enter."
+ },
+ "SDAutoRecovery": {
+  "es": "recuperación automática de SD",
+  "en": "SD auto recovery"
+ },
+ "SDRecoveryRateIncreaseD": {
+  "es": "Aumento de la tasa de recuperación de SD +%d%%",
+  "en": "SD recovery rate increase +%d%%"
+ },
+ "Second": {
+  "es": "Segundo",
+  "en": "Second"
+ },
+ "SellingPriceS": {
+  "es": "Precio de venta: %s",
+  "en": "Selling Price: %s"
+ },
+ "SendScreenshotsWithTheReport": {
+  "es": "Enviar capturas de pantalla con el informe.",
+  "en": "Send screenshots with the report."
+ },
+ "Set": {
+  "es": "Colocar",
+  "en": "Set"
+ },
+ "SkillsWillImproveThroughUpgrading": {
+  "es": "Las habilidades mejorarán mediante la actualización.",
+  "en": "Skills will improve through upgrading."
+ },
+ "SlashingSkillManaD": {
+  "es": "Habilidad de corte (Mana:%d)",
+  "en": "Slashing skill (Mana:%d)"
+ },
+ "Socket": {
+  "es": "Enchufe",
+  "en": "Socket"
+ },
+ "SocketDS": {
+  "es": "Zócalo %d: %s",
+  "en": "Socket %d: %s"
+ },
+ "SoulMaster": {
+  "es": "Maestro del alma",
+  "en": "Soul Master"
+ },
+ "Summoner": {
+  "es": "Invocador",
+  "en": "Summoner"
+ },
+ "TransformIntoAMirrorOfDimensions": {
+  "es": "transformarse en un Espejo de Dimensiones.",
+  "en": "transform into a Mirror of Dimensions."
+ },
+ "TripleShotSkillManaD": {
+  "es": "Habilidad Triple Disparo (Mana:%d)",
+  "en": "Triple Shot skill (Mana:%d)"
+ },
+ "Unique": {
+  "es": "Único",
+  "en": "Unique"
+ },
+ "UppercutSkillManaD": {
+  "es": "Habilidad de gancho (Mana:%d)",
+  "en": "Uppercut skill (Mana:%d)"
+ },
+ "Water": {
+  "es": "Agua",
+  "en": "Water"
+ },
+ "WaterAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de agua aumenta el daño +%d",
+  "en": "Water attribute skill increase damage +%d"
+ },
+ "Wind": {
+  "es": "Viento",
+  "en": "Wind"
+ },
+ "WindAttributeSkillIncreaseDamageD": {
+  "es": "Habilidad de atributo de viento aumenta el daño +%d",
+  "en": "Wind attribute skill increase damage +%d"
+ },
+ "YouAreShortOfZen": {
+  "es": "Te falta Zen.",
+  "en": "You are short of Zen."
+ },
+ "YouNeedDMoreToCreateAMirrorOfDimensions": {
+  "es": "Necesitas más %d para crear un Espejo de dimensiones.",
+  "en": "You need %d more to create a Mirror of Dimensions."
+ },
+ "_4ShotSkillManaD": {
+  "es": "Habilidad de 4 disparos (Mana: %d)",
+  "en": "4 shot skill (Mana: %d)"
+ }
+}

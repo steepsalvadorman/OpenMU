@@ -632,7 +632,7 @@ fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
     let corte = if e.get("white-space").is_some_and(|w| w == "nowrap") { LineBreak::NoWrap } else { LineBreak::WordBoundary };
     p.spawn((
         Text::new(t),
-        TextFont::from_font_size(FontSize::Px(tamano)),
+        crate::ventanas::fuente(tamano, e.get("font-weight").is_some_and(|g| matches!(g.as_str(), "bold" | "bolder" | "600" | "700" | "800" | "900"))),
         linea,
         TextLayout { justify, linebreak: corte, ..default() },
         TextColor(e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE)),

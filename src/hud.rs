@@ -18,6 +18,10 @@ impl Plugin for HudPlugin {
         if let Err(e) = app.world_mut().resource_mut::<Assets<Font>>().insert(AssetId::default(), fuente) {
             error!("No se pudo cargar la fuente: {e}");
         }
+        let gruesa = Font::from_bytes(include_bytes!("../recursos/DejaVuSans-Bold.ttf").to_vec());
+        if let Err(e) = app.world_mut().resource_mut::<Assets<Font>>().insert(&crate::ventanas::NEGRITA, gruesa) {
+            error!("No se pudo cargar la negrita: {e}");
+        }
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Startup, crear)
             .add_systems(Update, (escalar, escribir, medir, esconder))

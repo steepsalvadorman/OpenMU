@@ -23,7 +23,7 @@ impl Todo {
 }
 
 fn caballero() -> Portador {
-    Portador { clase: 1, grado: 3, nivel: 400, atributos: [1000, 1000, 1000, 100, 0], vida: 5000, mana: 1000, puesto: vec![] }
+    Portador { clase: 1, grado: 3, nivel: 400, maestro: 0, atributos: [1000, 1000, 1000, 100, 0], vida: 5000, mana: 1000, puesto: vec![] }
 }
 
 fn tiene(l: &[Linea], t: &str) -> bool {
@@ -35,19 +35,19 @@ fn una_espada_excelente_cuenta_cada_opcion() {
     let t = Todo::leer();
     // Kris: dano 6 ~ 11, nivel de caida 6.
     let simple = t.lineas(&Ejemplar { durabilidad: 20, ..Ejemplar::default() }, &caballero(), "en", false);
-    assert_eq!((simple[0].texto.as_str(), simple[0].tono), ("Kris", Tono::Blanco));
+    assert_eq!((simple[1].texto.as_str(), simple[1].tono), ("Kris", Tono::Blanco));
     assert!(tiene(&simple, "6 ~ 11") && tiene(&simple, "[20/20]"), "{simple:#?}");
     // 20 + 40 * 6 * 3 / 100 de fuerza.
     assert!(tiene(&simple, ": 27"), "{simple:#?}");
     let e = Ejemplar { nivel: 15, durabilidad: 80, suerte: true, opcion: Some((0, 4)), excelentes: 0x3F, ..Ejemplar::default() };
     let l = t.lineas(&e, &caballero(), "en", false);
-    assert_eq!((l[0].texto.as_str(), l[0].tono), ("Excellent Kris +15", Tono::Verde));
+    assert_eq!((l[1].texto.as_str(), l[1].tono), ("Excellent Kris +15", Tono::Verde));
     // 6 + 6 * 25 / 6 + 5 + 66 y 11 + 30 + 66.
     assert!(tiene(&l, "102 ~ 107"), "{l:#?}");
     for x in ["+16", "Mana/8", "+7", "+2%", "level/20", "+10%", "+5%"] {
         assert!(tiene(&l, x), "falta {x}: {l:#?}");
     }
-    assert!(t.lineas(&e, &caballero(), "es", false)[0].texto.ends_with("Excelente +15"));
+    assert!(t.lineas(&e, &caballero(), "es", false)[1].texto == "Excelente Kris +15");
 }
 
 #[test]
@@ -66,12 +66,15 @@ fn un_conjunto_antiguo_enciende_lo_que_ya_cuenta() {
     let e = Ejemplar { grupo: g, numero: n, antiguo: Some((cual, 1)), ..Ejemplar::default() };
     let mut de = caballero();
     de.puesto = vec![(g, n, cual)];
+    // Con una sola pieza el original no dice las opciones.
     let solo = t.lineas(&e, &de, "es", true);
-    let donde = solo.iter().position(|l| l.texto == "Opciones del conjunto").unwrap();
-    assert!(solo.len() > donde + 3 && solo[donde + 1..].iter().all(|l| l.texto.is_empty() || l.tono == Tono::Gris), "{solo:#?}");
-    assert_eq!(solo[0].tono, Tono::FondoVerde);
+    let donde = solo.iter().position(|l| l.texto == "Colocar Información de opción de artículo").unwrap();
+    assert!(solo[donde + 1..].iter().all(|l| l.texto.is_empty()), "{solo:#?}");
+    assert_eq!(solo[1].tono, Tono::FondoVerde);
     de.puesto.push((g, n, cual));
-    assert_eq!(t.lineas(&e, &de, "es", true)[donde + 2].tono, Tono::Azul);
+    let dos = t.lineas(&e, &de, "es", true);
+    assert_eq!((dos[donde + 3].tono, dos[donde + 4].tono), (Tono::Azul, Tono::Gris), "{dos:#?}");
+    assert_eq!(t.lineas(&e, &de, "es", false)[donde + 3].tono, Tono::Gris);
 }
 
 #[test]
@@ -80,13 +83,13 @@ fn engarces_armonia_y_nivel_380() {
     let (g, o) = t.1.todos().find(|(g, o)| *g == 0 && o.maximum_sockets > 0).unwrap();
     let e = Ejemplar { grupo: g, numero: o.number, engarces: vec![0xFE, 1, 50 * 4 + 10], bono_engarces: Some(0), ..Ejemplar::default() };
     let l = t.lineas(&e, &caballero(), "es", false);
-    assert!(tiene(&l, "Engarce 1: vacío") && tiene(&l, "Engarce 2: Fuego (") && tiene(&l, "Engarce 3: Agua (") && tiene(&l, "Bono"), "{l:#?}");
-    assert_eq!(l[0].tono, Tono::Violeta);
+    assert!(tiene(&l, "Zócalo 1: Ninguna") && tiene(&l, "Zócalo 2: Fuego(") && tiene(&l, "Zócalo 3: Agua(") && tiene(&l, "bonificación"), "{l:#?}");
+    assert_eq!(l[1].tono, Tono::Violeta);
     // Cada engarce, con sus tildes bien leidas.
     let todas = t.lineas(&Ejemplar { engarces: (0..50).collect(), ..e }, &caballero(), "es", false);
     assert!(tiene(&todas, "Reducción de daño") && !tiene(&todas, "\u{fffd}"), "{todas:#?}");
     let l = t.lineas(&Ejemplar { numero: 22, nivel: 13, guardian: true, armonia: Some((1, 13)), ..Ejemplar::default() }, &caballero(), "es", false);
-    assert!(tiene(&l, "Daño adicional +200") && tiene(&l, "Aumenta el acierto +10"), "{l:#?}");
+    assert!(tiene(&l, "Daño adicional +200") && tiene(&l, "éxito del ataque +10"), "{l:#?}");
     assert!(l.iter().any(|l| l.negrita && l.tono == Tono::Amarillo), "{l:#?}");
 }
 
@@ -95,7 +98,8 @@ fn engarces_armonia_y_nivel_380() {
 fn todos_los_objetos_se_describen() {
     let t = Todo::leer();
     let mut mal = vec![];
-    for (grupo, o) in t.1.todos() {
+    // Los numeros sin nombre no son objetos.
+    for (grupo, o) in t.1.todos().filter(|(_, o)| !o.nombre("en").is_empty()) {
         for (nivel, todo) in [(0, 0_u8), (7, 0), (15, 255), (63, 255)] {
             let e = Ejemplar {
                 grupo,
@@ -116,7 +120,7 @@ fn todos_los_objetos_se_describen() {
             };
             for idioma in ["es", "en"] {
                 let l = t.lineas(&e, &caballero(), idioma, true);
-                assert!(!l.is_empty() && !l[0].texto.is_empty(), "{grupo}-{}", o.number);
+                assert!(l.len() > 1 && !l[1].texto.is_empty(), "{grupo}-{}", o.number);
                 // Los sobres con nombre por nivel no tienen nombre en los niveles que no existen.
                 if nivel < 15 {
                     mal.extend(l.iter().filter(|l| l.texto.contains('{') || l.texto.contains('@')).map(|l| format!("{grupo}-{} +{nivel}: {}", o.number, l.texto)));
