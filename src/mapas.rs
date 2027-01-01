@@ -171,7 +171,7 @@ impl Plugin for MapasPlugin {
             // Antes de `Update`: asi el terreno no aparece ni desaparece mientras los demas sistemas lo usan.
             .add_systems(PreUpdate, (elegir_con_teclas, partir, llegar.run_if(resource_exists::<Viaje>)).chain().after(InputSystems))
             .init_resource::<Tejados>()
-            .add_systems(Update, (mover_suelo, quitar_tejados.run_if(resource_exists::<Terreno>)));
+            .add_systems(Update, (mover_suelo, latir.run_if(resource_exists::<Vivos>), quitar_tejados.run_if(resource_exists::<Terreno>)));
     }
 }
 
@@ -324,18 +324,22 @@ fn llegar(
     ));
     // Las piezas quietas con la misma textura comparten material, y asi se dibujan juntas.
     let mut tejados = Tejados::default();
-    let mut compartidos: HashMap<(Option<usize>, bool, bool, [u32; 5]), Handle<MaterialObjeto>> = HashMap::new();
+    let mut compartidos: HashMap<(Option<usize>, bool, bool, bool, u32, [u32; 10]), Handle<MaterialObjeto>> = HashMap::new();
+    let mut vivos = Vivos { modelos: p.vivos, materiales: vec![] };
     let piezas: Vec<(Mesh3d, MeshMaterial3d<MaterialObjeto>, Aabb, bool)> = p
         .piezas
         .into_iter()
         .map(|z| {
             // Los tejados van aparte: se apagan solos.
-            let quieta = z.poses.is_none() && !z.tejado;
-            let clave = (z.textura, z.recorte, z.suma_luz, [z.datos.corre.x, z.datos.corre.y, z.datos.brillo.x, z.datos.brillo.y, z.datos.brillo.z].map(f32::to_bits));
+            let quieta = z.poses.is_none() && !z.tejado && z.late.is_none();
+            let (m, b, c) = (z.datos.mueve, z.datos.brillo, z.datos.color);
+            let clave = (z.textura, z.recorte, z.suma_luz, z.debajo, z.datos.reflejo, [m.x, m.y, b.x, b.y, b.z, c.x, c.y, c.z, c.w, z.alfa].map(f32::to_bits));
             let hecho = compartidos.get(&clave).filter(|_| quieta).cloned();
             let material = hecho.unwrap_or_else(|| {
                 let mut base = StandardMaterial {
                     base_color_texture: z.textura.and_then(textura),
+                    base_color: Color::linear_rgba(1.0, 1.0, 1.0, z.alfa),
+                    depth_bias: if z.debajo { -20.0 } else { 0.0 },
                     alpha_mode: if z.recorte || z.tejado { AlphaMode::Mask(0.25) } else { AlphaMode::Opaque },
                     ..mate()
                 };
@@ -347,6 +351,9 @@ fn llegar(
                 if z.tejado {
                     tejados.0.push(h.clone());
                 }
+                if let Some(quien) = z.late {
+                    vivos.materiales.push((quien, h.clone()));
+                }
                 if quieta {
                     compartidos.insert(clave, h.clone());
                 }
@@ -356,6 +363,7 @@ fn llegar(
         })
         .collect();
     commands.insert_resource(tejados);
+    commands.insert_resource(vivos);
     carga.ejemplares = p.ejemplares.len();
     let (con_sombra, sin_sombra): (Vec<_>, Vec<_>) = p
         .ejemplares
@@ -372,6 +380,29 @@ fn llegar(
     carga.milisegundos = total;
     commands.insert_resource(Terreno { mapa: p.mapa, lugar: viaje.lugar.clone() });
     llegada.write(Llegada);
+}
+
+/// Los modelos que laten o corren, y los materiales que dependen de cada uno: modelo, pasada y malla.
+#[derive(Resource)]
+struct Vivos {
+    modelos: Vec<crate::pasadas::Modelo>,
+    materiales: Vec<((usize, usize, u16), Handle<MaterialObjeto>)>,
+}
+
+/// Lo que el original calcula en cada fotograma para cada objeto, aqui una vez por modelo.
+fn latir(tiempo: Res<Time>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<MaterialObjeto>>) {
+    let t = tiempo.elapsed_secs() % 3600.0;
+    let Vivos { modelos, materiales: suyos } = &mut *vivos;
+    let pasadas: Vec<_> = modelos.iter_mut().map(|m| m.pasadas(t)).collect();
+    for ((modelo, pasada, malla), h) in suyos {
+        let hecha = pasadas.get(*modelo).and_then(|p| p.get(*pasada)).zip(modelos.get(*modelo)).and_then(|(p, m)| crate::pasadas::resolver(p, m.mallas().iter().find(|m| m.numero == *malla)?));
+        // Lo que esta vez no se dibuja se queda sin luz.
+        let Some(hecha) = hecha else { continue };
+        let cambia = materiales.get(&*h).is_some_and(|m| hecha.poner(&mut { m.extension.datos }));
+        if cambia && let Some(mut m) = materiales.get_mut(&*h) {
+            hecha.poner(&mut m.extension.datos);
+        }
+    }
 }
 
 /// Los tejados del mapa, y cuanto se ven.

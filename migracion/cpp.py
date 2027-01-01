@@ -146,7 +146,7 @@ class Analizador:
                 if self.si(";"):
                     c = self.expresion()
                 else:
-                    c = ["id", previa[1][0][1]]
+                    c = ["id", previa[1][0][0]]
             else:
                 c = self.expresion()
             self.toma(")")
@@ -287,7 +287,10 @@ class Analizador:
         j = 1
         while self.ve(j) in MODIFICADORES or self.ve(j) in TIPOS or (self.ve(j) == "*" and j > 1):
             j += 1
-        return j > 1 and self.ve(j) == ")"
+        if j > 1 and self.ve(j) == ")":
+            return True
+        # Un puntero a cualquier clase.
+        return self.clase(1) == "id" and self.ve(2) == "*" and self.ve(3) == ")" and self.clase(4) == "id"
 
     def unaria(self):
         v = self.ve()

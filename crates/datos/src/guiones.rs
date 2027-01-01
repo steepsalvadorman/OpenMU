@@ -35,6 +35,11 @@ pub trait Juego {
     fn cuantos_huesos(&self) -> i32 {
         1
     }
+    /// El numero de la malla que lleva una textura, o -1.
+    fn malla_llamada(&self, _nombre: &str) -> i32 {
+        -1
+    }
+    fn pasada(&mut self, _p: Pasada) {}
     fn tamano(&self, _textura: i32) -> [f32; 2] {
         [64.0; 2]
     }
@@ -50,6 +55,27 @@ pub struct Nace {
     pub luz: [f32; 3],
     pub escala: f32,
     pub con_dueno: bool,
+}
+
+/// Una vez que se dibuja una malla, o todas (`BMD::RenderMesh` y `RenderBody`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pasada {
+    /// -1 si son todas.
+    pub malla: i32,
+    /// Los `RENDER_*` del original.
+    pub banderas: i32,
+    pub alfa: f32,
+    /// La textura cuya malla suma luz (-2, todas), y cuanta.
+    pub brilla: i32,
+    pub fuerza: f32,
+    pub mueve: [f32; 2],
+    pub oculta: i32,
+    /// La que sustituye a la de la malla, o -1.
+    pub textura: i32,
+    /// La luz con que se dibuja; `None` si es la del suelo.
+    pub luz: Option<[f32; 3]>,
+    /// La malla que va con toda su luz y cuya textura se mueve.
+    pub corre: i32,
 }
 
 /// Un resplandor de un solo fotograma (`CreateSprite`).
@@ -142,6 +168,8 @@ enum E {
     Dibujo(Box<E>, Sitio, Box<E>, Box<E>, Sitio, Vec<E>),
     Mezcla(u8),
     Velo(Box<[E; 6]>),
+    MallaLlamada(String),
+    Pasada(Box<[E; 9]>),
     Nada,
 }
 
@@ -210,6 +238,8 @@ pub struct Guion {
     cuerpo: Vec<S>,
     /// Si pregunta donde estan los huesos del modelo.
     pub con_huesos: bool,
+    /// Si suelta algo que se ve: particulas, brillos o luz.
+    pub suelta: bool,
 }
 
 // --- Del JSON al arbol -----------------------------------------------------------------------------------------------
@@ -346,6 +376,8 @@ fn expresion(v: &Value) -> Option<E> {
         "dib" => E::Dibujo(caja(arg(1)?)?, sitio(arg(2)?)?, caja(arg(3)?)?, caja(arg(4)?)?, sitio(arg(5)?)?, a.iter().skip(6).map(expresion).collect::<Option<_>>()?),
         "mezcla" => E::Mezcla(u8::try_from(arg(1)?.as_u64()?).ok()?),
         "velo" => E::Velo(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?, expresion(arg(5)?)?, expresion(arg(6)?)?])),
+        "mnom" => E::MallaLlamada(arg(1)?.as_str()?.to_owned()),
+        "malla" => E::Pasada(Box::new(a.iter().skip(1).map(expresion).collect::<Option<Vec<_>>>()?.try_into().ok()?)),
         // Todavia no se dibujan: estelas y efectos con modelo propio.
         "junta" | "efecto" => E::Nada,
         _ => return None,
@@ -664,6 +696,27 @@ impl<J: Juego> Maquina<'_, J> {
                 self.juego.velo(t, uv, [c, c >> 8, c >> 16].map(|c| (c & 255) as f32 / 255.0));
                 CERO
             }
+            E::MallaLlamada(n) => N::I(self.juego.malla_llamada(n)),
+            E::Pasada(p) => {
+                let [malla, banderas, alfa, brilla, fuerza, u, v, oculta, textura] = &**p;
+                let g = GUIONES.globales;
+                let luz = [0, 1, 2].map(|k| self.lee(4, g.luz_cuerpo + k));
+                let p = Pasada {
+                    malla: self.val(malla).i(),
+                    banderas: self.val(banderas).i(),
+                    alfa: self.val(alfa).f(),
+                    brilla: self.val(brilla).i(),
+                    fuerza: self.val(fuerza).f(),
+                    mueve: [self.val(u).f(), self.val(v).f()],
+                    oculta: self.val(oculta).i(),
+                    textura: self.val(textura).i(),
+                    // Quien lo ejecuta la deja negativa: si sigue asi, nadie la ha cambiado.
+                    luz: (luz != [-1.0; 3]).then_some(luz),
+                    corre: self.lee(4, g.corre) as i32,
+                };
+                self.juego.pasada(p);
+                CERO
+            }
             E::Nada => CERO,
         }
     }
@@ -819,7 +872,9 @@ fn largo([x, y, z]: [f32; 3]) -> f32 {
 impl Guion {
     fn leer(v: &Value) -> Option<Self> {
         let a = v.as_array()?;
-        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: v.to_string().contains("[\"hueso\"") })
+        let texto = v.to_string();
+        let lleva = |n: &str| texto.contains(&format!("[\"{n}\""));
+        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz"].iter().any(|n| lleva(n)) })
     }
 
     /// Ejecuta el programa. `entrada` son sus primeras variables.
@@ -846,6 +901,7 @@ struct Crudos {
     velos: HashMap<u16, usize>,
     propias: HashMap<u16, HashMap<i32, String>>,
     monstruos: HashMap<u16, HashMap<u16, usize>>,
+    dibujos: HashMap<u16, HashMap<u8, usize>>,
     programas: Vec<Value>,
 }
 
@@ -877,6 +933,8 @@ pub struct CamposObjeto {
     pub vida: usize,
     pub escala: usize,
     pub brillo: usize,
+    /// Cuanto se desplaza la textura que corre.
+    pub mueve: [usize; 2],
     pub fotograma: usize,
     pub alfa: usize,
     pub velocidad: usize,
@@ -901,6 +959,9 @@ pub struct Globales {
     pub lluvia_angulo: usize,
     pub lluvia_lugar: usize,
     pub pulso: usize,
+    /// La luz del modelo que se dibuja y su malla que corre.
+    pub luz_cuerpo: usize,
+    pub corre: usize,
 }
 
 /// Lo que nace, lo que se mueve y como se pinta.
@@ -920,6 +981,7 @@ pub struct Guiones {
     /// Las que cambia cada mapa.
     propias: HashMap<u16, HashMap<i32, String>>,
     monstruos: HashMap<u16, HashMap<u16, usize>>,
+    dibujos: HashMap<u16, HashMap<u8, usize>>,
     programas: Vec<Guion>,
     /// Programas que no se entendieron: una prueba comprueba que es cero.
     pub rotos: usize,
@@ -955,6 +1017,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             vida: o("LifeTime"),
             escala: o("Scale"),
             brillo: o("BlendMeshLight"),
+            mueve: [o("BlendMeshTexCoordU"), o("BlendMeshTexCoordV")],
             fotograma: o("AnimationFrame"),
             alfa: o("Alpha"),
             velocidad: o("Velocity"),
@@ -977,11 +1040,13 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             lluvia_angulo: g("RainAngle"),
             lluvia_lugar: g("RainPosition"),
             pulso: g("Time_Effect"),
+            luz_cuerpo: g("BodyLight"),
+            corre: g("StreamMesh"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),
         rotos: leidos.iter().filter(|l| l.is_none()).count(),
-        programas: leidos.into_iter().map(|l| l.unwrap_or(Guion { tope: 0, cuerpo: vec![], con_huesos: false })).collect(),
+        programas: leidos.into_iter().map(|l| l.unwrap_or(Guion { tope: 0, cuerpo: vec![], con_huesos: false, suelta: false })).collect(),
         iniciales: c.iniciales,
         texturas: c.texturas,
         particulas: c.particulas,
@@ -990,6 +1055,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         velos: c.velos,
         propias: c.propias,
         monstruos: c.monstruos,
+        dibujos: c.dibujos,
     }
 });
 
@@ -1021,12 +1087,7 @@ impl Guiones {
             }
         }
         let Some([mover, ver, crear]) = self.objeto(mundo, tipo) else { return false };
-        let (o, mut m, mut yo) = (self.de_objeto, self.memoria(), vec![0.0; self.tamano_objeto]);
-        for (i, v) in [(o.vive, 1.0), (o.se_ve, 1.0), (o.alfa, 1.0), (o.escala, 1.0), (o.malla_oculta, -1.0)] {
-            if let Some(d) = yo.get_mut(i) {
-                *d = v;
-            }
-        }
+        let (o, mut m, mut yo) = (self.de_objeto, self.memoria(), self.objeto_nuevo());
         for p in [crear, mover, ver].into_iter().flatten() {
             p.correr(&mut Nadie, &mut m, &mut yo, None, &[]);
         }
@@ -1044,6 +1105,11 @@ impl Guiones {
         self.programa(suyos.get(&mundo).or_else(|| suyos.get(&255)).copied())
     }
 
+    /// Como se dibuja un objeto que no se dibuja sin mas.
+    pub fn dibujo(&self, mundo: u16, tipo: u8) -> Option<&Guion> {
+        self.programa(self.dibujos.get(&mundo)?.get(&tipo).copied())
+    }
+
     /// Lo que se pinta delante de todo un mapa.
     pub fn velo(&self, mundo: u16) -> Option<&Guion> {
         self.programa(self.velos.get(&mundo).copied())
@@ -1058,6 +1124,17 @@ impl Guiones {
     /// El numero de la textura que se lee de un archivo.
     pub fn tipo_de(&self, archivo: &str) -> i32 {
         self.texturas.iter().find(|(_, t)| t.ends_with(archivo)).map_or(-1, |(t, _)| *t)
+    }
+
+    /// La memoria de un objeto recien creado (`CreateObject`).
+    pub fn objeto_nuevo(&self) -> Vec<f32> {
+        let (o, mut yo) = (self.de_objeto, vec![0.0; self.tamano_objeto]);
+        for (i, v) in [(o.vive, 1.0), (o.se_ve, 1.0), (o.alfa, 1.0), (o.escala, 1.0), (o.velocidad, 0.16), (o.malla_oculta, -1.0), (o.mezcla, -1.0), (o.brillo, 1.0)] {
+            if let Some(d) = yo.get_mut(i) {
+                *d = v;
+            }
+        }
+        yo
     }
 
     pub fn memoria(&self) -> Memoria {

@@ -143,7 +143,7 @@ GLOBALES = {}
 INICIALES = []
 FALTAN = collections.Counter()
 MUDAS = {"PlayBuffer", "StopBuffer", "SetAction", "Alpha", "PlayAnimation", "VectorNormalizeNada", "CheckSkull", "Note", "AddWaterWave", "DeleteEffect", "DeleteJoint", "DeleteParticle", "ScopedSoundPlace", "OnObjectDrawn",
-         "RenderMesh", "RenderBody", "SendAfterCharacter", "CreateBlur", "CreateObjectBlur", "StopMusic", "PlayMp3", "StopMp3", "Play"}
+         "RenderBodyShadow", "BeginRender", "EndRender", "RenderMeshAlternative", "RenderMeshTranslate", "CreateBlur", "CreateObjectBlur", "StopMusic", "PlayMp3", "StopMp3", "Play"}
 
 
 def nueva_global(nombre, entero, dims, inicial=0):
@@ -153,7 +153,7 @@ def nueva_global(nombre, entero, dims, inicial=0):
     return GLOBALES[nombre]
 
 
-for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, [])):
+for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, [])):
     nueva_global(_n, _e, _d)
 
 
@@ -188,6 +188,13 @@ class Modelo:
     pass
 
 
+class Aspecto:
+    """`DrawLook`: como se dibuja un objeto esta vez."""
+
+    def __init__(self, campos):
+        self.campos = campos
+
+
 class Armas:
     def __init__(self, cual=None):
         self.cual = cual
@@ -205,6 +212,16 @@ class Imagen:
 # El tipo de un objeto mientras se busca de cuales se ocupa un mapa.
 TIPO = ["tipo"]
 VISIBLES = {"part", "sprite", "luz", "junta", "efecto", "dib", "velo"}
+
+
+ASPECTO = {OBJETO[c][0] for c in ("BlendMesh", "BlendMeshLight", "BlendMeshTexCoordU", "BlendMeshTexCoordV", "HiddenMesh")}
+
+
+def viste(x):
+    """Si cambia como se dibuja quien lo ejecuta."""
+    if not isinstance(x, list):
+        return False
+    return (len(x) > 1 and x[0] == "=" and ((x[1][1] == YO and x[1][2] in ASPECTO) or (x[1][1] == GLOBAL and x[1][2] == GLOBALES["StreamMesh"][0]))) or any(viste(y) for y in x)
 
 
 def puro(x):
@@ -259,6 +276,14 @@ class Traductor:
             return c
         if corto == "b" or corto == "Models":
             return Modelo()
+        # Un vector constante del archivo.
+        for archivo in reversed(self.archivo):
+            if m := re.search(rf"\bvec3_t\s+{re.escape(corto)}\s*=\s*\{{([^{{}}]*)\}}\s*;", TEXTOS[archivo]) if re.match(r"k[A-Z]|[vg]_", corto) else None:
+                v = [cte(cpp.Analizador(x).expresion()) for x in m[1].split(",") if x.strip()]
+                if corto not in GLOBALES:
+                    g = nueva_global(corto, 0, [3])
+                    INICIALES[g[0]:g[0] + 3] = [float(x) for x in v]
+                return Lugar(GLOBAL, *GLOBALES[corto])
         # Una lista de numeros del archivo.
         for archivo in reversed(self.archivo):
             if (archivo, corto, 1) not in SUELTAS:
@@ -278,6 +303,10 @@ class Traductor:
                 SUELTAS[archivo, corto] = re.search(r"^[ \t]*(?:static\s+)?(float|int|vec3_t|bool)\s+" + re.escape(corto) + r"\s*(?:=\s*(-?[\d.]+)f?)?\s*;", TEXTOS[archivo], re.M)
             if m := SUELTAS[archivo, corto]:
                 return Lugar(GLOBAL, *nueva_global(corto, int(m[1] in ENTEROS), [3] if m[1] == "vec3_t" else [], float(m[2] or 0)))
+        FALTAN[f"variable {nombre}"] += 1
+        if corto.startswith("MODEL_"):
+            # Un modelo sin numero conocido no es el de ningun objeto: una cadena de `else if` sigue adelante.
+            return -99999
         raise NoSe(f"variable {nombre}")
 
     # Cosas que no son numeros
@@ -334,6 +363,10 @@ class Traductor:
                 return self.personaje["armas"][a.cual]
             if isinstance(a, Modelo) and e[2] == "NumBones":
                 return ["nhuesos"]
+            if isinstance(a, Modelo) and e[2] in ("BodyLight", "StreamMesh"):
+                return Lugar(GLOBAL, *GLOBALES[e[2]])
+            if isinstance(a, Aspecto) and e[2] in a.campos:
+                return a.campos[e[2]]
             if isinstance(a, Imagen):
                 return ["ancho" if e[2] == "Width" else "alto", a.tex]
             raise NoSe(f"miembro {e[2]}")
@@ -341,6 +374,9 @@ class Traductor:
             n = self.nombre(e[1])
             if n in ("GetTexture", "FindTexture"):
                 return Imagen(self.val(e[2][0]))
+            v = self.val(e)
+            if isinstance(v, (int, float)):
+                return v
         raise NoSe(f"cosa {k}")
 
     @staticmethod
@@ -498,7 +534,7 @@ class Traductor:
                 if nombre == "iMap":
                     defecto = "gMapManager.WorldActive"
                 arg = cpp.Analizador(defecto).expresion()
-            if tipo in ("vec3_t", "OBJECT", "BMD", "PARTICLE", "CHARACTER") or pun or dims:
+            if tipo in ("vec3_t", "OBJECT", "BMD", "PARTICLE", "CHARACTER", "DrawLook") or pun or dims:
                 try:
                     nuevo[nombre] = self.cosa(arg)
                 except NoSe:
@@ -611,6 +647,11 @@ class Traductor:
     def f_CreateEffectFpsChecked(self, a):
         return ["y", ["fps", 1], self.f_CreateEffect(a)]
 
+    def f_timeGetTime(self, a):
+        return ["int", Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer()]
+
+    f_GetTickCount = f_timeGetTime
+
     def f_rand_fps_check(self, a):
         return ["fps", self.val(a[0])]
 
@@ -704,6 +745,32 @@ class Traductor:
         # Todas las que pinta el original sobre el mundo ocupan la pantalla entera.
         return ["velo", self.val(a[0]), *[self.val(x) for x in a[5:9]], self.val(a[9]) if len(a) > 9 else 0xFFFFFF]
 
+    def malla(self, e):
+        if e[0] == "llama" and self.nombre(e[1]) in ("FindMesh", "FindMeshOrFirst"):
+            return ["mnom", json.loads(e[2][0][1].lstrip("L"))]
+        return self.val(e)
+
+    def paso_malla(self, malla, banderas, resto, oculta, textura):
+        """`RenderMesh` y `RenderBody`: que malla (-1 todas), como, su opacidad, la que brilla y cuanto, y lo que corre."""
+        v = [self.val(x) if i != 1 else self.malla(x) for i, x in enumerate(resto)]
+        v += [1.0, -1, 1.0, 0.0, 0.0][len(v):]
+        return ["malla", malla, banderas, *v, oculta, textura]
+
+    def f_RenderMesh(self, a):
+        return self.paso_malla(self.malla(a[0]), self.val(a[1]), a[2:7], -1, self.val(a[7]) if len(a) > 7 else -1)
+
+    def f_RenderBody(self, a):
+        return self.paso_malla(-1, self.val(a[0]), a[1:6], self.val(a[6]) if len(a) > 6 else -1, self.val(a[7]) if len(a) > 7 else -1)
+
+    def f_SendAfterCharacter(self, a):
+        return self.dentro("Draw_RenderObject_AfterCharacter", ["id", "Draw_RenderObject_AfterCharacter"], [["id", "o"], ["n", 1], ["n", 0]])
+
+    def f_EffectOf(self, a):
+        return 0
+
+    def f_RenderStyleOf(self, a):
+        return 0
+
     def f_LoadBitmap(self, a):
         if a[0][0] == "txt" and isinstance(t := self.val(a[1]), int):
             self.cargadas[t] = json.loads(a[0][1].lstrip("L")).replace("\\", "/")
@@ -766,6 +833,8 @@ class Traductor:
             fb = self.sentencia(s[3], b)
             if a or b:
                 r.append(["si", c, a, b])
+            elif not puro(c):
+                r.append(c)
             return fa and fb
         elif k == "while":
             a = []
@@ -822,6 +891,14 @@ class Traductor:
                     return
             except NoSe:
                 pass
+        if t.endswith("DrawLook"):
+            # `DrawLook::Of(*o)`: empieza como el objeto.
+            campos = {}
+            for n, c in (("alpha", "Alpha"), ("blendMesh", "BlendMesh"), ("blendMeshLight", "BlendMeshLight"), ("blendMeshU", "BlendMeshTexCoordU"), ("blendMeshV", "BlendMeshTexCoordV"), ("hiddenMesh", "HiddenMesh")):
+                campos[n] = self.local("look." + n, OBJETO[c][1], [])
+                r.append(["=", campos[n].leer(), Lugar(YO, *OBJETO[c]).leer()])
+            self.ambitos[-1][nombre] = Aspecto(campos)
+            return
         if t not in ("float", "double", "vec3_t", "vec34_t", "auto") and t not in ENTEROS:
             return
         dims = [len(ini[1]) if d is None else cte(d) for d in dims] + ([3] if t == "vec3_t" else [3, 4] if t == "vec34_t" else [])
@@ -1052,6 +1129,22 @@ def velo(mundo):
     return r
 
 
+def dibujos(mundo, tipos):
+    """Como se dibuja cada objeto que no se dibuja sin mas."""
+    def uno(t):
+        T = Traductor(tipo=t, mundo=mundo)
+        T.archivo.append("Engine/Object/ZzzObject.cpp")
+        T.sabidas |= {"o": Obj(YO, "OBJECT"), "b": Modelo(), "Translate": 1, "Select": 0, "cloakedOutline": 0, "ghost": 0, "EditFlag": 0}
+        a = []
+        T.bloque(DIBUJAR, a)
+        while a and a[-1][0] == "ret":
+            a.pop()
+        return a, T
+    normal = json.dumps(uno(159)[0])
+    vistos = {x for x in uno(TIPO)[1].vistos if isinstance(x, int) and 0 <= x < tipos}
+    return {t: guardar(a, T.tope) for t in sorted(vistos) for a, T in [uno(t)] if json.dumps(a) != normal and '"malla"' in json.dumps(a)}, guardar(uno(159)[0], 40)
+
+
 def objetos(mundo, tipos):
     r, vistos = {}, set()
     # Primero, de que tipos se ocupa este mapa.
@@ -1074,15 +1167,15 @@ def objetos(mundo, tipos):
                 a.pop()
             par.append((a, T.tope))
         (mover, tm), (ver, tv) = par
-        if util(mover) or util(ver):
-            T = Traductor(mundo=mundo)
-            T.archivo.append("Engine/Object/ZzzObject.cpp")
-            T.sabidas |= {"o": Obj(YO, "OBJECT"), "Type": t}
-            T.tipo = t
-            for n, d in (("Position", [3]), ("Angle", [3]), ("Scale", [])):
-                T.local(n, 0, d)
-            crear = []
-            T.bloque(CREAR, crear)
+        T = Traductor(mundo=mundo)
+        T.archivo.append("Engine/Object/ZzzObject.cpp")
+        T.sabidas |= {"o": Obj(YO, "OBJECT"), "Type": t}
+        T.tipo = t
+        for n, d in (("Position", [3]), ("Angle", [3]), ("Scale", [])):
+            T.local(n, 0, d)
+        crear = []
+        T.bloque(CREAR, crear)
+        if util(mover) or util(ver) or viste(mover) or viste(crear):
             r[t] = [guardar(mover, tm), guardar(ver, tv) if util(ver) else None, guardar(crear, T.tope)]
     return r
 
@@ -1129,12 +1222,13 @@ def texturas():
 
 
 LIBRE_MOVER = None
+DIBUJAR = cpp.analizar([x for x in FUNCIONES["Draw_RenderObject"] if x[0] == "Draw_RenderObject"][0][3] + " RenderObjectVisual(o);")
 CREAR = cpp.analizar([x for x in FUNCIONES["CreateObject"] if x[0] == "CreateObject"][0][3])
 if __name__ == "__main__":
     LIBRE_MOVER = cpp.analizar([x for x in FUNCIONES["MoveObject"] if x[0] == "MoveObject"][0][3])
     p = particulas()
     print("particulas", len(p), "programas", len(PROGRAMAS), file=sys.stderr)
-    mapas, climas, velos, propias = {}, {}, {}, {}
+    mapas, climas, velos, propias, mallas = {}, {}, {}, {}, {}
     tabla = json.loads((DATOS / "Maps/Maps.json").read_text(encoding="utf-8"))["maps"]
     for m in tabla:
         for w in m["maps"]:
@@ -1143,6 +1237,9 @@ if __name__ == "__main__":
             o = objetos(w, int(m.get("objectTypes", 160)))
             if o:
                 mapas[w] = o
+            d, _ = dibujos(w, int(m.get("objectTypes", 160)))
+            if d:
+                mallas[w] = d
             c = clima(w)
             if c:
                 climas[w] = c
@@ -1151,12 +1248,13 @@ if __name__ == "__main__":
                 velos[w] = v
             if suyas:
                 propias[w] = suyas
+    print("dibujos", {k: len(v) for k, v in mallas.items()}, file=sys.stderr)
     print("mapas", len(mapas), "climas", sorted(climas), "velos", sorted(velos), "programas", len(PROGRAMAS), file=sys.stderr)
     bichos = monstruos()
     print("monstruos", len(bichos), "programas", len(PROGRAMAS), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
     salida = {"campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "monstruos": bichos, "programas": PROGRAMAS}
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):

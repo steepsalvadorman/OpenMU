@@ -23,7 +23,7 @@ fn vertex(entrada: Vertex) -> VertexOutput {
     out.position.z = min(out.position.z, 1.0);
 }
 @if(VERTEX_UVS_A)
-    out.uv = v.uv + fract(objeto.corre * globals.time);
+    out.uv = v.uv + objeto.mueve;
 @if(VERTEX_UVS_B)
     out.uv_b = v.uv_b;
 @if(VERTEX_COLORS)

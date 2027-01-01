@@ -380,7 +380,11 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
     let (mundo, mut luces) = (e.mundo, vec![]);
     let mut nuevas = vec![];
     for x in &t.mapa.objetos {
-        let Some([_, _, crear]) = g.objeto(mundo, x.tipo) else { continue };
+        let Some([mover, ver, crear]) = g.objeto(mundo, x.tipo) else { continue };
+        // Los que solo cambian como se dibujan los lleva `pasadas`.
+        if ![mover, ver].into_iter().flatten().any(|p| p.suelta) {
+            continue;
+        }
         let [px, py, pz] = x.pos;
         let mut yo = vec![0.0; g.tamano_objeto];
         let c = Cosa {

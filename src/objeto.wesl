@@ -4,7 +4,7 @@ import bevy_pbr::render::{
     mesh_view_bindings::globals,
     view_transformations::position_world_to_clip,
 };
-import mu_rust::objeto_comun::{objeto, pose_de, luz_de};
+import mu_rust::objeto_comun::{objeto, pose_de, luz_de, lugar_del_reflejo};
 
 @vertex
 fn vertex(entrada: Vertex) -> VertexOutput {
@@ -22,7 +22,10 @@ fn vertex(entrada: Vertex) -> VertexOutput {
     out.world_position = mesh_functions::mesh_position_local_to_world(mundo, vec4<f32>(posicion, 1.0));
     out.position = position_world_to_clip(out.world_position.xyz);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(normal, ejemplar);
-    out.uv = v.uv + fract(objeto.corre * globals.time);
+    out.uv = v.uv + objeto.mueve;
+    if objeto.reflejo != 0u {
+        out.uv = lugar_del_reflejo(out.world_normal, globals.time);
+    }
 @if(VERTEX_UVS_B)
     out.uv_b = v.uv_b;
 @if(VERTEX_COLORS)

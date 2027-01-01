@@ -5,6 +5,7 @@
 use crate::{
     efectos::{self, Esqueleto},
     ejes::{U, pos, rot},
+    pasadas,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -18,7 +19,7 @@ use mu_datos::{
     Error, Mapa, Modelo, Textura,
     catalogo::{Disposicion, Lugar},
     mapa::{CASILLA, LADO, SIN_SUELO, SIN_TEXTURA},
-    reglas::{self, Quien, Regla},
+    reglas::{self, Regla},
     textura::Marcas,
 };
 use std::{
@@ -61,15 +62,18 @@ pub struct Suelo {
 /// Lo que el sombreador necesita saber de un objeto; igual que `DatosObjeto` en `objeto_comun.wesl`.
 #[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
 pub struct DatosObjeto {
-    pub corre: Vec2,
+    /// Cuanto se desplaza la textura.
+    pub mueve: Vec2,
     pub fotogramas: u32,
     pub vertices: u32,
     pub velocidad: f32,
     pub por_escala: f32,
-    pub luz: f32,
+    pub reflejo: u32,
     pub ancho: u32,
     /// Lo de `Regla::brillo`.
     pub brillo: Vec3,
+    /// La luz propia y de que clase es (`Hecha::luz`).
+    pub color: Vec4,
 }
 
 pub struct Pieza {
@@ -82,6 +86,12 @@ pub struct Pieza {
     pub poses: Option<Image>,
     /// Se quita cuando el heroe entra en la casa.
     pub tejado: bool,
+    /// Lo opaca que es.
+    pub alfa: f32,
+    /// Otra pasada opaca de una malla ya dibujada: solo se ve por sus huecos.
+    pub debajo: bool,
+    /// Si su aspecto cambia con el tiempo: que modelo, en que pasada y que malla.
+    pub late: Option<(usize, usize, u16)>,
 }
 
 pub struct Preparado {
@@ -97,6 +107,8 @@ pub struct Preparado {
     pub alto: f32,
     /// Los esqueletos de los objetos cuyos efectos salen de un hueso.
     pub esqueletos: HashMap<u8, Arc<Esqueleto>>,
+    /// Los modelos cuyo aspecto cambia con el tiempo.
+    pub vivos: Vec<pasadas::Modelo>,
     pub avisos: Vec<String>,
 }
 
@@ -362,64 +374,90 @@ fn velocidad(carpeta: u16, tipo: u8, r: &Regla) -> f32 {
     25.0 * if carpeta == 1 && tipo <= 1 { 0.4 } else { r.velocidad.unwrap_or(0.16) }
 }
 
-/// Convierte un modelo en piezas listas, sin las que no se dibujan.
-fn piezas(m: Modelo, carpeta: u16, tipo: u8, r: &Regla, dir: &Path, imagenes: &mut Imagenes) -> Vec<Pieza> {
-    let arbol = carpeta == 1 && tipo <= 1;
-    let velocidad = velocidad(carpeta, tipo, r);
+/// Los instantes en que se mira un modelo para saber si cambia con el tiempo.
+const INSTANTES: [f32; 4] = [0.0, 0.37, 1.3, 3.1];
+
+/// Convierte un modelo en piezas listas, sin las que no se dibujan: una por malla y pasada. Si alguna cambia con el
+/// tiempo, devuelve tambien con que calcularlo; `cual` sera su numero.
+fn piezas(m: Modelo, l: &Lugar, mundo: u16, tipo: u8, r: &Regla, (datos, dir): (&Path, &Path), imagenes: &mut Imagenes, cual: usize) -> (Vec<Pieza>, Option<pasadas::Modelo>) {
+    let arbol = l.carpeta == 1 && tipo <= 1;
+    let velocidad = velocidad(l.carpeta, tipo, r);
     let fotogramas = if velocidad > 0.0 { m.fotogramas } else { 1 };
-    m.piezas
-        .into_iter()
-        .filter_map(|p| {
-            let marcas = Marcas::de(&p.nombre_textura);
-            if marcas.oculta || r.mallas_ocultas.contains(&p.numero_malla) {
-                return None;
-            }
-            let nombre = p.nombre_textura.split('.').next().unwrap_or_default();
-            let es = |q: &Quien| match q {
-                Quien::Numero(n) => *n == p.numero_malla,
-                Quien::Nombre(n) => n.eq_ignore_ascii_case(nombre),
+    let mallas = m.piezas.iter().map(|p| pasadas::Malla {
+        numero: p.numero_malla,
+        textura: p.numero_textura,
+        nombre: p.nombre_textura.split('.').next().unwrap_or_default().to_owned(),
+        marcas: Marcas::de(&p.nombre_textura),
+    });
+    let mut modelo = pasadas::Modelo::nuevo(mundo, tipo, r, mallas.collect());
+    let momentos = INSTANTES.map(|t| modelo.pasadas(t));
+    let [ahora, despues @ ..] = &momentos;
+    let mut hechas = vec![];
+    for p in m.piezas {
+        let Some(malla) = modelo.mallas().iter().find(|m| m.numero == p.numero_malla) else { continue };
+        let n = p.posiciones.len();
+        let (minimo, maximo) = (Vec3::from(p.minimo), Vec3::from(p.maximo));
+        let suya = textura_objeto(dir, p.textura.as_deref(), &p.nombre_textura);
+        let animada = fotogramas > 1 && !p.poses.is_empty();
+        let mut geometria = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.posiciones)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, p.normales)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.uv)
+            // El sombreador pone aqui la luz del suelo.
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0_f32; 4]; n])
+            .with_inserted_indices(Indices::U32(p.indices));
+        if animada {
+            // El numero de vertice, para encontrar su posicion en cada fotograma.
+            let ids: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, 0.0]).collect();
+            geometria.insert_attribute(Mesh::ATTRIBUTE_UV_1, ids);
+        }
+        let ancho = ANCHO_POSES.min(u32::try_from(p.poses.len()).unwrap_or(ANCHO_POSES)).max(1);
+        let mut ya = false;
+        for (i, pasada) in ahora.iter().enumerate() {
+            let Some(h) = pasadas::resolver(pasada, malla) else { continue };
+            let debajo = ya && !h.suma && h.alfa >= 0.99;
+            ya |= !h.suma;
+            let late = despues.iter().any(|d| d.get(i).and_then(|d| pasadas::resolver(d, malla)) != Some(h));
+            let textura = match h.imagen {
+                pasadas::Imagen::Suya => suya.clone(),
+                pasadas::Imagen::Archivo(a) => mu_datos::hallar(&datos.join(a)),
+                pasadas::Imagen::Otra(t) => mu_datos::guiones::guiones().textura(mundo, t).and_then(|(a, _)| {
+                    let a = datos.join(a.replace('*', &l.carpeta.to_string()));
+                    [a.clone(), a.with_extension("png"), a.with_extension("jpg")].iter().find_map(|a| mu_datos::hallar(a))
+                }),
             };
-            let mezclada = r.suma_textura.contains(&p.numero_textura);
-            let suma_luz = r.suma_todo || mezclada || marcas.suma_luz || r.suma_malla.iter().any(es);
-            let corre = mezclada || marcas.corre || r.corre_malla == Some(p.numero_malla);
-            let n = p.posiciones.len();
-            let (minimo, maximo) = (Vec3::from(p.minimo), Vec3::from(p.maximo));
-            let mut malla = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.posiciones)
-                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, p.normales)
-                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.uv)
-                // El sombreador pone aqui la luz del suelo.
-                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0_f32; 4]; n])
-                .with_inserted_indices(Indices::U32(p.indices));
-            let animada = fotogramas > 1 && !p.poses.is_empty();
-            if animada {
-                // El numero de vertice, para encontrar su posicion en cada fotograma.
-                let ids: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, 0.0]).collect();
-                malla.insert_attribute(Mesh::ATTRIBUTE_UV_1, ids);
-            }
-            let ancho = ANCHO_POSES.min(u32::try_from(p.poses.len()).unwrap_or(ANCHO_POSES)).max(1);
-            Some(Pieza {
-                malla,
+            let recorte = match h.imagen {
+                pasadas::Imagen::Suya => p.recorte,
+                _ => textura.as_ref().and_then(|t| t.extension()).is_some_and(|e| !e.eq_ignore_ascii_case("jpg")),
+            };
+            let mut datos_objeto = DatosObjeto {
+                fotogramas: if animada { fotogramas } else { 1 },
+                vertices: u32::try_from(n).unwrap_or_default(),
+                velocidad,
+                por_escala: f32::from(u8::from(arbol)),
+                ancho,
+                // Solo tiembla asi lo que suma luz sin ser un reflejo.
+                brillo: r.brillo.filter(|b| b[2] == 0.0 && h.suma && h.reflejo == 0).map_or(Vec3::new(1.0, 1.0, 0.0), Vec3::from),
+                ..default()
+            };
+            h.poner(&mut datos_objeto);
+            hechas.push(Pieza {
+                malla: geometria.clone(),
                 caja: Aabb::from_min_max(minimo, maximo),
-                textura: textura_objeto(dir, p.textura.as_deref(), &p.nombre_textura).map(|t| imagenes.pedir(t)),
-                suma_luz,
-                recorte: p.recorte,
-                datos: DatosObjeto {
-                    corre: if corre { Vec2::new(r.corre_u, r.corre_v) } else { Vec2::ZERO },
-                    fotogramas: if animada { fotogramas } else { 1 },
-                    vertices: u32::try_from(n).unwrap_or_default(),
-                    velocidad,
-                    por_escala: f32::from(u8::from(arbol)),
-                    // Lo que suma luz tambien depende de la del suelo, mire hacia donde mire.
-                    luz: if suma_luz { 2.0 } else { 1.0 },
-                    ancho,
-                    brillo: r.brillo.map_or(Vec3::new(1.0, 1.0, 0.0), Vec3::from),
-                },
+                textura: textura.map(|t| imagenes.pedir(t)),
+                suma_luz: h.suma,
+                recorte: recorte || h.alfa < 0.99,
+                datos: datos_objeto,
                 poses: animada.then(|| imagen_poses(&p.poses, ancho)),
-                tejado: matches!((carpeta, tipo), (1, 125 | 126) | (3, 81 | 82 | 96 | 98 | 99)),
-            })
-        })
-        .collect()
+                tejado: matches!((l.carpeta, tipo), (1, 125 | 126) | (3, 81 | 82 | 96 | 98 | 99)),
+                alfa: h.alfa,
+                debajo,
+                late: late.then_some((cual, i, p.numero_malla)),
+            });
+        }
+    }
+    let late = hechas.iter().any(|p| p.late.is_some());
+    (hechas, late.then_some(modelo))
 }
 
 fn imagen_poses(poses: &[[u32; 4]], ancho: u32) -> Image {
@@ -514,12 +552,16 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
     let modelos = en_paralelo(&tipos, |(t, r)| {
         (!r.oculto).then(|| Modelo::leer(&dir.join(archivo_modelo(l.carpeta, *t))))
     });
-    let mut listas: Vec<Pieza> = vec![];
+    let (mut listas, mut vivos): (Vec<Pieza>, Vec<pasadas::Modelo>) = (vec![], vec![]);
     let mut por_tipo: HashMap<u8, (Regla, std::ops::Range<usize>)> = HashMap::new();
     for ((t, r), m) in tipos.into_iter().zip(modelos) {
         let inicio = listas.len();
         match m {
-            Some(Ok(m)) => listas.extend(piezas(m, l.carpeta, t, &r, &dir, &mut imagenes)),
+            Some(Ok(m)) => {
+                let (suyas, late) = piezas(m, l, mundo, t, &r, (datos, &dir), &mut imagenes, vivos.len());
+                listas.extend(suyas);
+                vivos.extend(late);
+            }
             // El original tampoco dibuja los tipos sin modelo.
             Some(Err(Error::Falta(_))) | None => {}
             Some(Err(e)) => avisos.push(e.to_string()),
@@ -542,5 +584,5 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
         .collect();
     let (luz_suelo, alto) = imagen_luz(&mapa);
-    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, esqueletos, avisos })
+    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, esqueletos, vivos, avisos })
 }

@@ -37,6 +37,7 @@ mod mundo;
 mod nombres;
 mod pantallas;
 mod personaje;
+mod pasadas;
 mod preparar;
 mod rotulos;
 mod puestos;
