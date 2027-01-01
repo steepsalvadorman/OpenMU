@@ -10,9 +10,10 @@ use bevy::{
     input::InputSystems,
     camera::primitives::Aabb,
     light::NotShadowCaster,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline, MeshPipelineKey},
     prelude::*,
-    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat},
+    render::render_resource::{AsBindGroup, BlendState, Extent3d, RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureDimension, TextureFormat},
     shader::{ShaderRef, load_shader_library},
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
@@ -89,11 +90,27 @@ impl MaterialExtension for Viento {
     fn vertex_shader() -> ShaderRef {
         "embedded://mu_rust/hierba.wesl".into()
     }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/pintura.wesl".into()
+    }
+    fn specialize(_: &MaterialExtensionPipeline, d: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, clave: MaterialExtensionKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
+        mezclar_recortes(d, clave.mesh_key);
+        Ok(())
+    }
     fn enable_prepass() -> bool {
         false
     }
     fn enable_shadows() -> bool {
         false
+    }
+}
+
+/// Las texturas con transparencia se mezclan con lo de detras y ademas lo tapan, como en el original: el motor solo sabe cortarlas.
+pub fn mezclar_recortes(d: &mut RenderPipelineDescriptor, clave: MeshPipelineKey) {
+    if clave.contains(MeshPipelineKey::MAY_DISCARD)
+        && let Some(f) = &mut d.fragment
+    {
+        f.targets.iter_mut().flatten().for_each(|t| t.blend = Some(BlendState::ALPHA_BLENDING));
     }
 }
 
@@ -115,6 +132,13 @@ impl MaterialExtension for Objeto {
     fn vertex_shader() -> ShaderRef {
         "embedded://mu_rust/objeto.wesl".into()
     }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/pintura.wesl".into()
+    }
+    fn specialize(_: &MaterialExtensionPipeline, d: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, clave: MaterialExtensionKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
+        mezclar_recortes(d, clave.mesh_key);
+        Ok(())
+    }
     fn prepass_vertex_shader() -> ShaderRef {
         "embedded://mu_rust/objeto_sombra.wesl".into()
     }
@@ -125,6 +149,8 @@ pub struct MapasPlugin;
 impl Plugin for MapasPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "objeto_comun.wesl");
+        load_shader_library!(app, "recorte.wesl");
+        embedded_asset!(app, "pintura.wesl");
         embedded_asset!(app, "objeto.wesl");
         embedded_asset!(app, "objeto_sombra.wesl");
         embedded_asset!(app, "hierba.wesl");
@@ -231,7 +257,7 @@ fn llegar(
                 hierbas.add(MaterialHierba {
                     base: StandardMaterial {
                         base_color_texture: textura(s.textura),
-                        alpha_mode: AlphaMode::Mask(0.35),
+                        alpha_mode: AlphaMode::Mask(0.25),
                         ..mate()
                     },
                     extension: Viento { fuerza: 0.16 },

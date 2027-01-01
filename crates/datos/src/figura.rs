@@ -78,6 +78,8 @@ pub struct Malla {
     pub textura: Option<String>,
     /// El nombre original de la textura, que dice como se dibuja.
     pub nombre_textura: String,
+    /// El nombre del material, con el que las tablas la llaman: distingue dos mallas con la misma imagen.
+    pub material: String,
     pub numero: u16,
     pub recorte: bool,
 }
@@ -284,6 +286,7 @@ impl Figura {
                     indices,
                     nombre_textura: original.or(textura.as_deref()).unwrap_or_default().to_owned(),
                     textura,
+                    material: material.name().unwrap_or_default().to_owned(),
                     numero: entero(&format!("{e}/bmd_mesh")).and_then(|n| u16::try_from(n).ok()).unwrap_or_default(),
                     recorte: material.alpha_mode() == gltf::material::AlphaMode::Mask,
                 });

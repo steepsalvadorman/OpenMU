@@ -234,6 +234,15 @@ pub enum Donde {
     Numero(usize),
 }
 
+/// Relampagos que saltan de vez en cuando sobre unos huesos.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rayos {
+    pub donde: Vec<Donde>,
+    /// Lo probable que es que salte uno en cada hueso, en cada fotograma del original.
+    pub probable: f32,
+    pub color: [f32; 3],
+}
+
 /// Una luz que mira a la camara y se suma a lo de detras.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Destello {
@@ -244,6 +253,14 @@ pub struct Destello {
     pub color: [Numero; 3],
     /// En grados.
     pub giro: Numero,
+    /// En vez de sumar luz, la quita.
+    pub oscurece: bool,
+}
+
+/// Los huesos que nombra una entrada, o el origen si no dice ninguno.
+fn huesos(d: &Map<String, Value>) -> Vec<Donde> {
+    let uno = |v: &Value| v.as_str().map(|n| Donde::Nombre(n.to_owned())).or_else(|| v.as_u64().and_then(|n| usize::try_from(n).ok()).map(Donde::Numero));
+    d.get("bones").and_then(Value::as_array).map_or_else(|| vec![Donde::Origen], |l| l.iter().filter_map(uno).collect())
 }
 
 impl Estilos {
@@ -297,19 +314,30 @@ impl Estilos {
     pub fn destellos(&self, efecto: &str) -> Vec<Destello> {
         let Some(e) = self.efectos.get(efecto) else { return vec![] };
         let uno = |d: &Map<String, Value>| {
-            // Las particulas y las que oscurecen lo de detras aun no se dibujan.
-            let imagen = self.imagenes.get(d.get("sprite")?.as_str()?).filter(|_| !d.contains_key("subType"))?.clone();
-            let hueso = |v: &Value| v.as_str().map(|n| Donde::Nombre(n.to_owned())).or_else(|| v.as_u64().and_then(|n| usize::try_from(n).ok()).map(Donde::Numero));
-            let donde = d.get("bones").and_then(Value::as_array).map_or_else(|| vec![Donde::Origen], |l| l.iter().filter_map(hueso).collect());
+            // El subtipo 1 oscurece lo de detras.
+            let oscurece = d.get("subType").and_then(Value::as_u64);
+            let imagen = self.imagenes.get(d.get("sprite")?.as_str()?).filter(|_| matches!(oscurece, None | Some(1)))?.clone();
             Some(Destello {
                 imagen,
-                donde,
+                donde: huesos(d),
+                oscurece: oscurece.is_some(),
                 escala: d.get("scale").and_then(Numero::leer)?,
                 color: d.get("color").and_then(luz)?,
                 giro: d.get("rotation").and_then(Numero::leer).unwrap_or(Numero::Fijo(0.0)),
             })
         };
         e.on_bones.iter().filter_map(uno).collect()
+    }
+
+    /// Los relampagos de un efecto.
+    pub fn rayos(&self, efecto: &str) -> Option<Rayos> {
+        self.efectos.get(efecto)?.on_bones.iter().find_map(|d| {
+            let juntos = d.get("together")?.as_object()?;
+            let uno = d.get("things")?.as_array()?.iter().filter_map(Value::as_object).find(|t| t.get("effect").is_some_and(|e| e == "fenrirThunder"))?;
+            let veces = |m: &Map<String, Value>| m.get("chance").and_then(|c| c.get("oneIn")).and_then(Value::as_f64).unwrap_or(1.0).max(1.0);
+            let color = luz(uno.get("color")?)?.map(|n| n.en(0.0));
+            Some(Rayos { donde: huesos(juntos), probable: (1.0 / (veces(juntos) * veces(uno))) as f32, color })
+        })
     }
 
     /// El estilo de un modelo, con sus valores propios (`renderStyleValues`).

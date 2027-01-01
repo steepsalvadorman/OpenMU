@@ -35,7 +35,8 @@ fn lugar(n: vec3<f32>, t: f32) -> vec2<f32> {
         case 6u: { return vec2((n.z + n.x) * 0.8 + onda2 * 2.0); }
         case 7u: { return vec2((n.z + n.x) * 0.8 + t * 0.06); }
         case 8u: { return n.xy; }
-        default: { return vec2(n.z * 0.5 + 0.2, n.y * 0.5 + 0.5); }
+        case 9u: { return vec2(n.z * 0.5 + 0.2, n.y * 0.5 + 0.5); }
+        default: { return vec2(0.0); }
     }
 }
 
@@ -50,7 +51,8 @@ fn fragment(vertice: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fr
         uv = clamp(uv, vec2(0.0), vec2(1.0));
     }
 @if(VERTEX_UVS_A)
-    in.uv = uv;
+    // Lo que oscurece lleva su imagen quieta.
+    in.uv = select(uv, in.uv, reflejo.modo == 10u);
     var p = pbr_input_from_standard_material(in, de_frente);
     p.material.base_color = alpha_discard(p.material.flags, p.material.alpha_cutoff, p.material.base_color);
     var out: FragmentOutput;
@@ -60,5 +62,8 @@ fn fragment(vertice: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fr
         out.color = p.material.base_color;
     }
     out.color = main_pass_post_lighting_processing(p, out.color);
+    if reflejo.modo == 10u {
+        out.color = vec4(1.0 - clamp(out.color.rgb, vec3(0.0), vec3(1.0)), 1.0);
+    }
     return out;
 }

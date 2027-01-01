@@ -135,6 +135,15 @@ fn lustre(p: &Puesto) -> Lustre {
     Lustre { grupo: p.grupo, numero: p.numero, nivel, excelente: p.excelente, antiguo: p.antiguo }
 }
 
+/// Los adornos de cada prenda de nivel 15, en el orden de `ROPA`: el modelo, su hueso, su giro y su sitio.
+pub const ADORNOS: [(usize, &[(&str, usize, [f32; 3], [f32; 3])]); 5] = [
+    (0, &[("Item/class15_head.glb", 20, [180.0, -90.0, 0.0], [28.0, 20.0, 0.0])]),
+    (1, &[("Item/class15_bodyleft.glb", 35, [0.0, -90.0, 0.0], [5.0, -20.0, 0.0]), ("Item/class15_bodyright.glb", 26, [0.0, -90.0, 0.0], [5.0, -20.0, 0.0])]),
+    (2, &[("Item/class15_pantleft.glb", 3, [0.0, 90.0, 180.0], [25.0, 5.0, -5.0]), ("Item/class15_pantright.glb", 10, [0.0, 90.0, 180.0], [25.0, 5.0, 5.0])]),
+    (3, &[("Item/class15_armleft.glb", 36, [0.0, -90.0, 0.0], [30.0, 0.0, 20.0]), ("Item/class15_armright.glb", 27, [0.0, -90.0, 0.0], [30.0, 0.0, -20.0])]),
+    (4, &[("Item/class15_bootleft.glb", 4, [0.0, 90.0, 180.0], [20.0, 15.0, -10.0]), ("Item/class15_bootright.glb", 11, [0.0, 90.0, 180.0], [20.0, 15.0, 10.0])]),
+];
+
 /// Lo que se ve de un jugador.
 pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
     let (c, grado) = clase(a.clase);
@@ -152,6 +161,19 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         piezas.push(cuerpo("Helm", c, grado));
     }
     let mut colgados = vec![];
+    let de_quince = |p: &Puesto| lustre(p).nivel >= 15;
+    for (i, adornos) in ADORNOS {
+        if a.ropa.get(i).and_then(Option::as_ref).is_some_and(de_quince) {
+            colgados.extend(adornos.iter().map(|&(archivo, hueso, giro, sitio)| Colgado { archivo: archivo.to_owned(), hueso, lugar: lugar(giro, sitio), accion: 0, velocidad: 0.0, lustre: None }));
+        }
+    }
+    let mut brasas = vec![];
+    for (i, arma) in a.armas.iter().enumerate() {
+        let Some(arma) = arma.as_ref().filter(|p| de_quince(p)) else { continue };
+        let (mango, filo) = if i == 0 || arma.grupo == 4 { (27, 28) } else { (36, 37) };
+        brasas.extend([0.0, 10.0, 20.0].map(|x| ("arma15:mango", mango, [x, 0.0, 0.0])));
+        brasas.push(("arma15:filo", filo, [10.0, 0.0, 0.0]));
+    }
     for (i, arma) in a.armas.iter().enumerate() {
         let Some((arma, archivo)) = arma.as_ref().and_then(|p| Some((p, modelo(p)?))) else { continue };
         let objeto = objetos.objeto(arma.grupo, arma.numero);
@@ -182,7 +204,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
         colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)) });
     }
-    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, ..default() }
+    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, brasas, ..default() }
 }
 
 /// La postura y su velocidad, segun lo que lleva y lo que hace.
