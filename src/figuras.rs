@@ -5,13 +5,13 @@
 use crate::ejes::*;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
-    camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers, VisibilitySystems}},
+    camera::{primitives::Aabb, visibility::{NoAutoAabb, NoFrustumCulling, RenderLayers, VisibilitySystems}},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
 use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Malla, Mallas, Numero, Tipo}, figura::Postura, textura::Marcas};
@@ -60,6 +60,72 @@ impl MaterialExtension for Reflejo {
     }
 }
 
+/// Un cuerpo con la luz del suelo encima.
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+struct Iluminado {
+    /// Lo que vale entera la altura que lleva la imagen.
+    #[uniform(100)]
+    alto: f32,
+    #[texture(101)]
+    #[sampler(102)]
+    suelo: Handle<Image>,
+}
+
+type MaterialCuerpo = ExtendedMaterial<StandardMaterial, Iluminado>;
+
+impl MaterialExtension for Iluminado {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/cuerpo.wesl".into()
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// La sombra plana de un cuerpo.
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+struct Tumbada {
+    #[uniform(100)]
+    alto: f32,
+    #[texture(101, visibility(vertex))]
+    #[sampler(102, visibility(vertex))]
+    suelo: Handle<Image>,
+}
+
+type MaterialSombra = ExtendedMaterial<StandardMaterial, Tumbada>;
+
+impl MaterialExtension for Tumbada {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://mu_rust/sombra.wesl".into()
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Lo que es solo la sombra de otra cosa.
+#[derive(Component)]
+pub struct EnElSuelo;
+
+/// La sombra, igual para todos.
+#[derive(Resource)]
+struct Negra(Handle<MaterialSombra>);
+
+/// Al llegar a un mapa, los cuerpos que ya estaban cogen su luz.
+fn alumbrar(luz: Res<crate::mapas::LuzSuelo>, mut cuerpos: ResMut<Assets<MaterialCuerpo>>, mut sombras: ResMut<Assets<MaterialSombra>>, mut negra: ResMut<Negra>) {
+    for (_, m) in cuerpos.iter_mut() {
+        (m.extension.suelo, m.extension.alto) = (luz.imagen.clone(), luz.alto);
+    }
+    let base = StandardMaterial { base_color: Color::BLACK, depth_bias: 5.0, ..crate::mapas::mate() };
+    negra.0 = sombras.add(MaterialSombra { base, extension: Tumbada { alto: luz.alto, suelo: luz.imagen.clone() } });
+}
+
 /// El numero de `RENDER_CHROME` de un movimiento, y la imagen que usa si la capa no da otra.
 fn modo(movimiento: Option<&str>) -> (u32, &'static str) {
     match movimiento {
@@ -75,6 +141,15 @@ fn modo(movimiento: Option<&str>) -> (u32, &'static str) {
     }
 }
 
+/// La sombra que deja una figura en el suelo.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Sombra {
+    #[default]
+    Cuerpo,
+    Entera,
+    Ninguna,
+}
+
 /// Lo que se quiere ver en una entidad. Al cambiarlo se vuelve a montar.
 #[derive(Component, Clone, PartialEq, Debug, Default)]
 pub struct Figurante {
@@ -88,6 +163,7 @@ pub struct Figurante {
     /// El brillo del esqueleto, si es un objeto, y el de cada pieza.
     pub lustre: Option<Lustre>,
     pub lustres: Vec<Option<Lustre>>,
+    pub sombra: Sombra,
     /// Capa propia, para dibujarlo aparte del mapa.
     pub capa: Option<usize>,
 }
@@ -177,6 +253,7 @@ struct Montaje;
 #[derive(Clone)]
 enum Materia {
     Normal(Handle<StandardMaterial>),
+    Cuerpo(Handle<MaterialCuerpo>),
     Reflejo(Handle<MaterialReflejo>),
 }
 
@@ -184,7 +261,8 @@ enum Materia {
 struct Parte {
     malla: Handle<Mesh>,
     material: Materia,
-    suma_luz: bool,
+    /// Es una malla del archivo, y no una capa puesta encima.
+    propia: bool,
     textura: String,
     /// Sigue la luz del cuerpo: no es una capa con luz propia.
     del_cuerpo: bool,
@@ -203,6 +281,8 @@ struct Base {
 struct Taller<'a> {
     normales: &'a mut Assets<StandardMaterial>,
     reflejos: &'a mut Assets<MaterialReflejo>,
+    cuerpos: &'a mut Assets<MaterialCuerpo>,
+    luz: Option<&'a crate::mapas::LuzSuelo>,
     vivos: &'a mut Vivos,
 }
 
@@ -217,6 +297,10 @@ impl Taller<'_> {
                 // El original repite `Chrome01` y las imagenes propias; las demas acaban en su borde.
                 let recorta = u32::from(c.textura.is_none() && !matches!(modo, 1 | 8));
                 Materia::Reflejo(self.reflejos.add(ExtendedMaterial { base: m, extension: Reflejo { datos: DatosReflejo { modo, recorta } } }))
+            }
+            None if m.alpha_mode != AlphaMode::Add => {
+                let (suelo, alto) = self.luz.map_or((Handle::default(), 1.0), |l| (l.imagen.clone(), l.alto));
+                Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { alto, suelo } }))
             }
             None => Materia::Normal(self.normales.add(m)),
         };
@@ -239,8 +323,6 @@ pub struct Lista {
     bases: Vec<Base>,
     inversas: Handle<SkinnedMeshInverseBindposes>,
     caja: Aabb,
-    /// Las esquinas de su postura de reposo.
-    pub limites: (Vec3, Vec3),
 }
 
 struct Cruda {
@@ -251,7 +333,6 @@ struct Cruda {
     estilo: Option<Arc<Estilo>>,
     texturas: Vec<(PathBuf, Textura)>,
     caja: Aabb,
-    limites: (Vec3, Vec3),
 }
 
 enum Estado {
@@ -354,8 +435,8 @@ impl Figuras {
             .partes
             .iter()
             .map(|p| match &p.material {
-                Materia::Normal(h) if p.del_cuerpo => {
-                    let material = taller.normales.get(h).cloned().map(|m| taller.capa(m, Some(&cuerpo)));
+                Materia::Cuerpo(h) if p.del_cuerpo => {
+                    let material = taller.cuerpos.get(h).map(|m| m.base.clone()).map(|m| taller.capa(m, Some(&cuerpo)));
                     Parte { material: material.unwrap_or_else(|| p.material.clone()), ..p.clone() }
                 }
                 _ => p.clone(),
@@ -368,7 +449,7 @@ impl Figuras {
                 let mut m = StandardMaterial { base_color_texture: if reflejo { imagen.clone() } else { b.textura.clone() }, ..crate::mapas::mate() };
                 crate::mapas::sumar_luz(&mut m);
                 let material = taller.capa(m, Some(c));
-                partes.push(Parte { malla: b.malla.clone(), material, suma_luz: true, textura: b.nombre.clone(), del_cuerpo: false });
+                partes.push(Parte { malla: b.malla.clone(), material, propia: false, textura: b.nombre.clone(), del_cuerpo: false });
             }
         }
         let partes = Arc::new(partes);
@@ -449,7 +530,6 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
     }
     // Las acciones salen bastante de la postura de reposo.
     let (centro, medio) = if minimo.x <= maximo.x { ((minimo + maximo) / 2.0, (maximo - minimo) / 2.0) } else { (Vec3::ZERO, Vec3::splat(100.0)) };
-    let limites = (centro - medio, centro + medio);
     let medio = medio + Vec3::splat(medio.max_element() * 0.8);
     let caja = Aabb::from_min_max(centro - medio, centro + medio);
     let de_capa = estilo.iter().flat_map(|e| &e.capas).map(|c| {
@@ -461,7 +541,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
         Some(t)
     });
     let de_capa = de_capa.collect();
-    Ok(Cruda { figura, mallas, de_capa, estilo, texturas: texturas.into_iter().collect(), caja, limites })
+    Ok(Cruda { figura, mallas, de_capa, estilo, texturas: texturas.into_iter().collect(), caja })
 }
 
 fn terminar(
@@ -472,6 +552,8 @@ fn terminar(
     mut inversas: ResMut<Assets<SkinnedMeshInverseBindposes>>,
     mut vivos: ResMut<Vivos>,
     mut reflejos: ResMut<Assets<MaterialReflejo>>,
+    mut cuerpos: ResMut<Assets<MaterialCuerpo>>,
+    luz: Option<Res<crate::mapas::LuzSuelo>>,
 ) {
     // Solo se marca como cambiado si algo termino.
     let Figuras { archivos, texturas, .. } = figuras.bypass_change_detection();
@@ -484,7 +566,7 @@ fn terminar(
                     texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::imagen(t)));
                 }
                 let (mut partes, mut bases) = (vec![], vec![]);
-                let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos };
+                let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), vivos: &mut vivos };
                 for (malla, nombre, textura, marcas, numero) in c.mallas {
                     let suma_luz = marcas.suma_luz;
                     let malla = mallas.add(malla);
@@ -502,7 +584,7 @@ fn terminar(
                             crate::mapas::sumar_luz(&mut m);
                         }
                         let material = taller.capa(m, capa);
-                        partes.push(Parte { malla: malla.clone(), material, suma_luz, textura: nombre.clone(), del_cuerpo: capa.is_none() && !suma_luz });
+                        partes.push(Parte { malla: malla.clone(), material, propia: true, textura: nombre.clone(), del_cuerpo: capa.is_none() && !suma_luz });
                     };
                     match &c.estilo {
                         None => parte(textura.as_ref(), suma_luz, None),
@@ -521,7 +603,7 @@ fn terminar(
                 let inversas = inversas.add(SkinnedMeshInverseBindposes::from(
                     c.figura.huesos.iter().map(|h| h.inversa).collect::<Vec<_>>(),
                 ));
-                Estado::Lista(Arc::new(Lista { figura: c.figura, partes: Arc::new(partes), bases, inversas, caja: c.caja, limites: c.limites }))
+                Estado::Lista(Arc::new(Lista { figura: c.figura, partes: Arc::new(partes), bases, inversas, caja: c.caja }))
             }
             Err(e) => {
                 warn!("{archivo}: {e}");
@@ -540,7 +622,7 @@ fn pintar(m: &mut StandardMaterial, c: &Capa, t: f32) {
 }
 
 /// Cada cambio vuelve a subir el material a la tarjeta: con treinta por segundo el brillo ya se ve continuo.
-fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>, mut reflejos: ResMut<Assets<MaterialReflejo>>) {
+fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>, mut reflejos: ResMut<Assets<MaterialReflejo>>, mut cuerpos: ResMut<Assets<MaterialCuerpo>>) {
     fn sobra<T: Asset>(h: &Handle<T>) -> bool {
         matches!(h, Handle::Strong(h) if Arc::strong_count(h) == 1)
     }
@@ -555,6 +637,11 @@ fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mu
             Materia::Normal(h) if !sobra(h) => {
                 if let Some(mut m) = materiales.get_mut(h) {
                     pintar(&mut m, c, t);
+                }
+            }
+            Materia::Cuerpo(h) if !sobra(h) => {
+                if let Some(mut m) = cuerpos.get_mut(h) {
+                    pintar(&mut m.base, c, t);
                 }
             }
             Materia::Reflejo(h) if !sobra(h) => {
@@ -584,7 +671,8 @@ fn montar(
     catalogos: Res<crate::actores::Catalogos>,
     mut imagenes: ResMut<Assets<Image>>,
     mut mallas: ResMut<Assets<Mesh>>,
-    (mut materiales, mut reflejos, mut vivos): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<MaterialReflejo>>, ResMut<Vivos>),
+    (mut materiales, mut reflejos, mut cuerpos, mut vivos): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<MaterialReflejo>>, ResMut<Assets<MaterialCuerpo>>, ResMut<Vivos>),
+    (luz, negra): (Option<Res<crate::mapas::LuzSuelo>>, Res<Negra>),
 ) {
     // Lo que se desmonta en esta pasada, con todo lo que cuelga de ello.
     let mut sueltos: HashSet<Entity> = HashSet::new();
@@ -615,7 +703,7 @@ fn montar(
             let padre = h.padre.and_then(|p| juntas.get(p)).copied().unwrap_or(raiz);
             juntas.push(commands.spawn((a_transform(h.reposo), Visibility::default(), ChildOf(padre))).id());
         }
-        let luces = figuras.encender(&f.esqueleto, &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos });
+        let luces = figuras.encender(&f.esqueleto, &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), vivos: &mut vivos });
         for (donde, chispa, malla, material) in luces {
             for d in donde {
                 let hueso = match &d {
@@ -644,7 +732,7 @@ fn montar(
             let partes = encima.map_or_else(
                 || l.partes.clone(),
                 |(archivo, lustre, encima)| {
-                    let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos };
+                    let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), vivos: &mut vivos };
                     figuras.brillar(archivo, l, lustre, &encima, &mut imagenes, &mut taller)
                 },
             );
@@ -663,13 +751,32 @@ fn montar(
                 ));
                 match &p.material {
                     Materia::Normal(h) => m.insert(MeshMaterial3d(h.clone())),
+                    Materia::Cuerpo(h) => m.insert(MeshMaterial3d(h.clone())),
                     Materia::Reflejo(h) => m.insert(MeshMaterial3d(h.clone())),
                 };
                 if let Some(c) = f.capa {
                     m.insert(RenderLayers::layer(c));
                 }
-                if p.suma_luz {
-                    m.insert(NotShadowCaster);
+                m.insert(NotShadowCaster);
+                // Las alas dan sombra enteras; de un cuerpo, lo que solo suma luz no la da. Las armas y los iconos, tampoco.
+                let sombra = match f.sombra {
+                    Sombra::Ninguna => false,
+                    Sombra::Cuerpo => matches!(p.material, Materia::Cuerpo(_)),
+                    Sombra::Entera => p.propia,
+                };
+                if f.capa.is_none() && sombra {
+                    commands.spawn((
+                        Montaje,
+                        EnElSuelo,
+                        Mesh3d(p.malla.clone()),
+                        MeshMaterial3d(negra.0.clone()),
+                        SkinnedMesh { inverse_bindposes: l.inversas.clone(), joints: suyas.clone() },
+                        l.caja,
+                        NoAutoAabb,
+                        NoFrustumCulling,
+                        NotShadowCaster,
+                        ChildOf(e),
+                    ));
                 }
             }
         }
@@ -678,7 +785,7 @@ fn montar(
             // El modelo colgado trae su propio giro a los ejes del motor, que aqui sobra.
             let lugar = c.lugar.with_rotation(c.lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
             commands.spawn((
-                Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, ..default() },
+                Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, sombra: if c.lustre.is_some_and(|l| l.grupo == 12) { Sombra::Entera } else { Sombra::Ninguna }, ..default() },
                 Gesto { accion: c.accion, velocidad: c.velocidad, repite: true },
                 lugar,
                 Visibility::default(),
@@ -745,7 +852,10 @@ pub struct FigurasPlugin;
 
 impl Plugin for FigurasPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "luz_mu.wesl");
         embedded_asset!(app, "reflejo.wesl");
+        embedded_asset!(app, "cuerpo.wesl");
+        embedded_asset!(app, "sombra.wesl");
         let datos = app.world().resource::<crate::Datos>().0.clone();
         let indice = Arc::new(indice(&datos));
         let catalogos = app.world().resource::<crate::actores::Catalogos>();
@@ -785,7 +895,9 @@ impl Plugin for FigurasPlugin {
         let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
         let estilos = de_efectos.chain(de_monstruos).chain(de_objetos).chain(monturas).chain(hechizos).map(|(a, e)| (a, Arc::new(e))).collect();
         app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
-            .add_plugins(MaterialPlugin::<MaterialReflejo>::default())
+            .insert_resource(Negra(Handle::default()))
+            .add_plugins((MaterialPlugin::<MaterialReflejo>::default(), MaterialPlugin::<MaterialCuerpo>::default(), MaterialPlugin::<MaterialSombra>::default()))
+            .add_systems(Update, alumbrar.run_if(resource_exists_and_changed::<crate::mapas::LuzSuelo>))
             .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)
             .add_systems(Update, latir)

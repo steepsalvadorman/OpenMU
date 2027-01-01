@@ -51,9 +51,11 @@ fn pose_de(vertice: u32, ejemplar: u32, tiempo: f32) -> Pose {
     return Pose(mix(a.posicion, b.posicion, fract(t)), normalize(mix(a.normal, b.normal, fract(t))));
 }
 
-// La luz del suelo bajo el objeto, en lineal.
-fn luz_de(ejemplar: u32) -> vec3<f32> {
+// La luz del suelo bajo el objeto, en lineal, segun hacia donde mira el punto: las mismas cuentas que en `luz_mu.wesl`.
+fn luz_de(ejemplar: u32, normal: vec3<f32>) -> vec3<f32> {
     let p = mesh_functions::get_world_from_local(ejemplar)[3].xyz;
     let l = textureSampleLevel(luz_suelo, luz_muestra, (vec2<f32>(p.x, -p.z) + 0.5) / 256.0, 0.0).rgb;
-    return mix(vec3<f32>(1.0), l, objeto.luz);
+    let n = normalize(normal);
+    let brillo = max((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4, 0.2);
+    return mix(vec3<f32>(1.0), min(l * pow(brillo, 2.2), vec3<f32>(1.0)), objeto.luz);
 }

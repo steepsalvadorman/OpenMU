@@ -345,7 +345,7 @@ fn pintar(mut commands: Commands, e: Res<Encargos>, textos: Res<Textos>, catalog
         .take(RESPUESTAS)
         .map(|(i, r)| Valor::mapa([("index", Valor::from(i as u32)), ("text", partir(&format!("{}. {r}", i + 1), ANCHO).join("\n").into())]))
         .collect();
-    let mut datos = vec![("text_px", Valor::Numero(8.0)), ("npc_name", npc.into()), ("npc_lines", lineas(&dice)), ("answers", respuestas.into())];
+    let mut datos = vec![("text_px", Valor::Numero(crate::ventanas::NATIVA)), ("npc_name", npc.into()), ("npc_lines", lineas(&dice)), ("answers", respuestas.into())];
     let nombre = if let Ventana::Paso(q) = &e.ventana {
         let (_, yo, _) = t.charla(q.0, q.1).unwrap_or_default();
         let vista = match (s.respuestas.is_empty(), contesta) {
@@ -396,7 +396,7 @@ pub fn ventana(e: &Encargos, textos: &Textos) -> Valor {
     }
     let contenido = contenido.iter().enumerate().map(|(i, f)| Valor::mapa([("index", Valor::from(i as u32)), ("text", f.0.as_str().into()), ("style", f.1.into()), ("clickable", false.into())]));
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("active_tab", Valor::Numero(e.pestana as f64)),
         ("tab_quest_label", di("Misiones", "Quests").into()),
         ("tab_jobchange_label", di("Clase", "Class").into()),

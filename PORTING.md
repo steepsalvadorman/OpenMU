@@ -182,9 +182,14 @@ tiempo de espera y las órdenes de la mascota.
   memoria. Salir o cambiar de servidor desde el menú no la dispara.
 - **Linux** (`LINUX.md`, `linux/`): probado en un Arch limpio dentro de Docker con dibujo por procesador: pruebas, partida contra el servidor
   compilado allí, paquete e instalador. Después, en CachyOS con una RTX 5080 y Wayland: pruebas y partida. Falta oírlo.
-- **Detalle de los objetos** (`crates/datos/src/detalle.rs`, `src/detalle.rs`): las líneas, condiciones, colores y fórmulas salen de las
-  tablas del original (`Items/Tooltips`, `Options`, `Stats`) y de los archivos de conjuntos, engarces, armonía y nivel 380. Una prueba describe
-  todos los objetos en los dos idiomas sin dejar huecos. Jugando con `test0Dk`, la durabilidad máxima calculada es la que manda el servidor.
-  Conjuntos, armonía y nivel 380 solo se probaron con datos hechos a mano. Algunas traducciones se reescribieron («Enchufe» es «Engarce»), y
-  en español el conjunto va detrás del nombre. Falta lo de las mascotas del Señor Oscuro, la fecha de caducidad, la tabla de Chaos Castle y la negrita.
+- **Detalle de los objetos** (`crates/datos/src/detalle.rs`, `src/detalle.rs`): las líneas, condiciones, colores, fórmulas, cortes de línea y
+  frases salen del original. Se compara con su orden `tooltip-snapshot`: 438.240 descripciones por personaje, con `test0Dk` y `test0Dl`, y 0
+  diferencias en inglés (`cargo run -p mu-datos --example volcado` y `migracion/comparar.py`). En español hay 9.888 distintas, porque
+  el original muestra rotas las tildes de los engarces y de la armonía, y porque dos frases se parten una palabra antes.
+  Faltan el precio, las mascotas del Señor Oscuro y la fecha de caducidad.
+- **Luz** (`src/luz_mu.wesl`, `src/cuerpo.wesl`, `src/sombra.wesl`): se quitaron el sol, la luz ambiente, la niebla y el resplandor, que el modo
+  Classic no tiene. El suelo lleva la luz pintada, que baja en las cuestas; los cuerpos y los objetos, esa luz por `0,8 · (normal · luz) + 0,4`;
+  y las sombras son la figura tumbada en negro. Comparado en Lorencia. Las antorchas y las habilidades aún no aclaran el suelo.
+- **Interfaz comparada con el original** a 1024x768: inventario, barra, cartel del mapa, montura, avisos del sistema y nombre del mapa.
+  Los iconos usan su cámara, su escala y su anclaje (`src/iconos.rs`). Las teclas rápidas las guarda el servidor (`src/atajos.rs`).
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

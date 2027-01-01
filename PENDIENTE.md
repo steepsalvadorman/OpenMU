@@ -6,10 +6,23 @@ solo se leen y aún no hacen nada.
 
 El orden es el recomendado: primero lo que más nota quien juega.
 
+## 0. Idéntico al original (meta del 1 de enero de 2027; el sonido, al final)
+
+Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pone las dos pantallas juntas en `capturas/par.png`.
+
+- [x] Detalle de los objetos: 438.240 descripciones en inglés sin ninguna diferencia, con dos clases de personaje
+- [x] Inventario, barra de abajo, cartel del mapa, barra de la montura, avisos, nombre del mapa y teclas rápidas
+- [x] Luz del mundo y de los cuerpos sin sol, como el modo Classic, y sombras planas
+- [ ] El equipo +15: rayos, destellos y la fuerza del brillo, en el personaje y en los iconos
+- [ ] Hojas y vallas recortadas, luz de antorchas y habilidades sobre el suelo, el cursor y la tira de ayuda de arriba
+- [ ] Precio de compra y venta en el detalle, y el cuadro de las mascotas del Señor Oscuro
+- [ ] Ventanas que aún no se compararon: personaje, tienda, baúl, comercio, gremio, grupo, misiones, mapa, chat, entrada y selección
+- [ ] Mapas que aún no se compararon: todos menos Lorencia
+
 ## 1. Terminar lo jugable (fase 3)
 
 - [x] Detalle completo del objeto: cada opción excelente, conjunto antiguo, armonía, opción 380 y engarces
-- [ ] Del detalle: información de las mascotas del Señor Oscuro, fecha de caducidad y la tabla de la armadura de Chaos Castle
+- [ ] Del detalle: la fecha de caducidad, que el servidor manda en otro mensaje, y los niveles de maestro en los requisitos
 - [ ] Engarces (sockets): ponerlos, quitarlos y sus mezclas
 - [ ] Ampliaciones de la mochila y del baúl (`inventory_extension`, `storage_ext`)
 - [ ] Misiones de cambio de clase (`npc_quest`, `Quest.bmd`) y probar la entrega de una misión normal

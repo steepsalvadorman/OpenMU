@@ -615,7 +615,7 @@ fn mezcla_rml(b: &Bolsa, c: &Catalogos, textos: &Mezclas) -> Valor {
         Valor::mapa([("text", Valor::from(*t)), ("kind", "warning".into()), ("fit", Valor::Numero(1.0)), ("row", Valor::Numero(i as f64)), ("align_left", false.into())])
     });
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("title", titulo.into()),
         ("grid_cells", rejilla(b, Almacen::Mezcla, 4, c)),
         ("show_recipe", true.into()),
@@ -646,7 +646,7 @@ fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
     let t = b.trato.clone().unwrap_or_default();
     let tramo = [400, 300, 200, 100, 50].into_iter().find(|n| t.nivel >= *n).unwrap_or(10);
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("big_text_px", Valor::Numero(9.0)),
         ("title", di("Comercio", "Trade").into()),
         ("partner_cells", rejilla(b, Almacen::Ajeno, 4, c)),
@@ -686,7 +686,7 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
     let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
     if b.visible {
         let (zen, tono) = dinero(ficha.zen);
-        let letra = ("text_px".to_owned(), Valor::Numero(9.0));
+        let letra = ("text_px".to_owned(), Valor::Numero(crate::ventanas::NATIVA));
         quiero.push(("my_inventory", 0.0, Valor::mapa([
             letra.clone(),
             ("title".into(), di("Inventario", "Inventory").into()),

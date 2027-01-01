@@ -17,6 +17,8 @@ const BORDE: Color = Color::srgb(0.42, 0.33, 0.18);
 const BOTON: Color = Color::srgb(0.16, 0.12, 0.08);
 const BOTON_ENCIMA: Color = Color::srgb(0.3, 0.22, 0.12);
 
+/// El tamano de la letra normal del original: 13 pixeles con la ventana a 1024.
+pub const NATIVA: f64 = 8.125;
 /// La letra gruesa del juego.
 pub const NEGRITA: Handle<Font> = bevy::asset::uuid_handle!("6f0b9c1e-52d4-4a8e-9c37-1d2f5b7a8e90");
 

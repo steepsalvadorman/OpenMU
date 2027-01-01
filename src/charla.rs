@@ -28,12 +28,21 @@ pub struct Saberes(pub Habilidades);
 pub struct Charla {
     /// Texto, clase de la linea en la pantalla original y su edad.
     lineas: VecDeque<(String, &'static str, f32)>,
+    pub avisos: VecDeque<(String, &'static str)>,
     /// El aviso dorado del centro.
     centro: Option<(String, f32)>,
 }
 
 impl Charla {
     pub fn decir(&mut self, t: impl Into<String>, clase: &'static str) {
+        // Los avisos del sistema tienen su sitio, lejos de lo que dicen los jugadores.
+        if matches!(clase, "system" | "error") {
+            self.avisos.push_back((t.into(), clase));
+            while self.avisos.len() > 12 {
+                self.avisos.pop_front();
+            }
+            return;
+        }
         self.lineas.push_back((t.into(), clase, 0.0));
         while self.lineas.len() > 60 {
             self.lineas.pop_front();
@@ -322,7 +331,7 @@ fn mostrar(
     let alto = 15.0 * ultimas.len() as f64;
     let datos = Valor::mapa([
         ("lines", lineas.collect::<Vec<_>>().into()),
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("panel_height", (alto + 10.0).into()),
         ("client_height", alto.into()),
         ("pointed_index", Valor::Numero(-1.0)),
@@ -426,7 +435,7 @@ fn pintar_panel(
         }
         Panel::Menu => {
             let filas = menu().into_iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", t.into())]));
-            let datos = Valor::mapa([("text_px", Valor::Numero(8.0)), ("rows", filas.collect::<Vec<_>>().into())]);
+            let datos = Valor::mapa([("text_px", Valor::Numero(crate::ventanas::NATIVA)), ("rows", filas.collect::<Vec<_>>().into())]);
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "window_menu", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() }, Pickable::IGNORE));
         }
         Panel::Viajar => {
@@ -444,7 +453,7 @@ fn pintar_panel(
                 ])
             });
             let datos = Valor::mapa([
-                ("text_px", Valor::Numero(8.0)),
+                ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
                 ("title_text", di("Viajar", "Warp").into()),
                 ("head_map", di("Mapa", "Map").into()),
                 ("head_level", di("Nivel", "Level").into()),
@@ -597,7 +606,7 @@ fn ordenes(
     for o in recibidas.read() {
         match o.nombre.as_str() {
             "decir" => hablar(&red, &o.resto),
-            "charla" => decir(&serde_json::json!(charla.lineas.iter().rev().take(8).map(|l| &l.0).collect::<Vec<_>>())),
+            "charla" => decir(&serde_json::json!(charla.avisos.iter().map(|l| &l.0).chain(charla.lineas.iter().map(|l| &l.0)).rev().take(8).collect::<Vec<_>>())),
             "habilidades" => decir(&serde_json::json!(mias.lista.iter().map(|(i, n)| (i, n, saberes.0.de(*n).map(|h| (h.nombre("es"), format!("{:?}", h.uso))))).collect::<Vec<_>>())),
             "elegir" => mias.elegida = o.resto.trim().parse().ok(),
             "viajes" => decir(&serde_json::json!(viajes.0.iter().map(|v| (v.indice, &v.nombre, v.nivel, v.zen)).collect::<Vec<_>>())),

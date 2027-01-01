@@ -1,7 +1,7 @@
 //! Lo que elige el jugador: volumen, calidad y pantalla completa. Se guarda en su carpeta de datos de programa.
 
 use crate::idioma::{Idioma, di, frase};
-use bevy::{light::DirectionalLight, prelude::*, render::view::Msaa, window::{MonitorSelection, PrimaryWindow, WindowMode}};
+use bevy::{prelude::*, render::view::Msaa, window::{MonitorSelection, PrimaryWindow, WindowMode}};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -129,11 +129,6 @@ fn aplicar(
     }
     *puesto = Some(a.clone());
     commands.entity(c).insert(if a.calidad == Calidad::Alta { Msaa::Sample4 } else { Msaa::Off });
-    if a.calidad == Calidad::Baja {
-        commands.entity(c).remove::<bevy::post_process::bloom::Bloom>();
-    } else {
-        commands.entity(c).insert(crate::camara::brillo());
-    }
     let modo = if a.completa { WindowMode::BorderlessFullscreen(MonitorSelection::Current) } else { WindowMode::Windowed };
     if ventana.mode != modo {
         ventana.mode = modo;
@@ -148,13 +143,11 @@ fn esconder_hierba(a: Res<Ajustes>, nuevas: Query<(), Added<Hierba>>, mut hierba
     }
 }
 
-/// El mapa enciende las sombras al llegar; con calidad baja se vuelven a apagar.
-fn apagar_sombras(a: Res<Ajustes>, interiores: Res<crate::Interiores>, terreno: Option<Res<crate::mapas::Terreno>>, mut luces: Query<&mut DirectionalLight, With<crate::camara::Sol>>) {
-    let Some(t) = terreno else { return };
-    let sombras = a.calidad != Calidad::Baja && !t.lugar.mapas.iter().any(|m| interiores.0.contains(m));
-    for mut l in &mut luces {
-        if l.shadow_maps_enabled != sombras {
-            l.shadow_maps_enabled = sombras;
+/// Con calidad baja los cuerpos no dejan sombra en el suelo.
+fn apagar_sombras(a: Res<Ajustes>, nuevas: Query<(), Added<crate::figuras::EnElSuelo>>, mut sombras: Query<&mut Visibility, With<crate::figuras::EnElSuelo>>) {
+    if a.is_changed() || !nuevas.is_empty() {
+        for mut v in &mut sombras {
+            v.set_if_neq(if a.calidad == Calidad::Baja { Visibility::Hidden } else { Visibility::Inherited });
         }
     }
 }

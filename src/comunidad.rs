@@ -232,7 +232,7 @@ pub fn ventana(g: &Grupo, lugares: &Lugares, yo: &str) -> Valor {
         ])
     });
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("window_title", "Party".into()),
         ("exit_tooltip", di("Cerrar (P)", "Close (P)").into()),
         ("has_party", (!g.0.is_empty()).into()),

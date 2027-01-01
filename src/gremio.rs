@@ -225,7 +225,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut g: ResMut<Gremio>, mut panel:
 
 /// Los datos de la ventana del gremio.
 pub fn ventana(g: &Gremio) -> Valor {
-    let linea = |t: &str| Valor::mapa([("text", Valor::from(t)), ("text_px", Valor::Numero(8.0))]);
+    let linea = |t: &str| Valor::mapa([("text", Valor::from(t)), ("text_px", Valor::Numero(crate::ventanas::NATIVA))]);
     let boton = |t: &str, hay: bool| Valor::mapa([("label", Valor::from(t)), ("shown", hay.into())]);
     let (gremio, rango) = (g.propio(), g.mio.map_or(0, |m| m.1));
     let manda = rango == MAESTRO;
@@ -248,7 +248,7 @@ pub fn ventana(g: &Gremio) -> Valor {
     let alianza = gremio.map_or("", |d| d.alianza.as_str());
     let sin_alianza = [di("Para aliarte, ponte frente al", "To ally, stand in front of"), di("maestro del otro gremio y usa", "the other guild master and use"), di("la ventana de órdenes.", "the command window.")];
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("label_line_px", Valor::Numero(10.0)),
         ("no_guild", g.mio.is_none().into()),
         ("tab", Valor::Numero(g.pestana as f64)),
@@ -358,7 +358,7 @@ fn crear(
 fn pintar(mut commands: Commands, c: Res<Creando>, mut ventana: Query<&mut Abierta, With<Ventana>>) {
     let celda = |n: u8| Valor::mapa([("color", Valor::from(color(n))), ("empty", (n == 0).into())]);
     let datos = Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("title_px", Valor::Numero(9.0)),
         ("info_px", Valor::Numero(8.0)),
         ("result_px", Valor::Numero(8.0)),

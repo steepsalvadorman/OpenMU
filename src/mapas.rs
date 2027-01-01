@@ -47,6 +47,13 @@ pub struct Carga {
 #[derive(Message)]
 pub struct Viajar(pub usize);
 
+/// La luz pintada en el suelo del mapa, con su altura, para iluminar los cuerpos y tumbar sus sombras.
+#[derive(Resource, Clone)]
+pub struct LuzSuelo {
+    pub imagen: Handle<Image>,
+    pub alto: f32,
+}
+
 /// Ya hay un mapa nuevo en pantalla.
 #[derive(Message)]
 pub struct Llegada;
@@ -172,9 +179,9 @@ fn partir(
     });
 }
 
-/// Los materiales del MU no brillan: su sombreado esta pintado en la textura.
+/// Los materiales del MU no conocen el sol: su luz es la que esta pintada en el suelo.
 pub fn mate() -> StandardMaterial {
-    StandardMaterial { perceptual_roughness: 1.0, reflectance: 0.1, cull_mode: None, double_sided: true, ..default() }
+    StandardMaterial { unlit: true, fog_enabled: false, cull_mode: None, double_sided: true, ..default() }
 }
 
 pub fn sumar_luz(m: &mut StandardMaterial) {
@@ -225,7 +232,6 @@ fn llegar(
                     base: StandardMaterial {
                         base_color_texture: textura(s.textura),
                         alpha_mode: AlphaMode::Mask(0.35),
-                        reflectance: 0.0,
                         ..mate()
                     },
                     extension: Viento { fuerza: 0.16 },
@@ -260,13 +266,6 @@ fn llegar(
                 }
                 Capa::Base | Capa::Hierba => {}
             }
-            if corre {
-                // El agua del original tiene algo de luz propia; sin ella queda negra.
-                m.emissive = LinearRgba::rgb(0.5, 0.62, 0.6);
-                m.emissive_texture = textura(s.textura);
-                m.perceptual_roughness = 0.25;
-                m.reflectance = 0.4;
-            }
             let h = materiales.add(m);
             if corre {
                 vivo.corrientes.push((h.clone(), s.corre));
@@ -280,6 +279,7 @@ fn llegar(
     }
 
     let luz = imagenes.add(p.luz_suelo);
+    commands.insert_resource(LuzSuelo { imagen: luz.clone(), alto: p.alto });
     let sin_poses = imagenes.add(Image::new_fill(
         Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         TextureDimension::D2,

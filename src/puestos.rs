@@ -225,7 +225,7 @@ fn visitar(clic: On<PointerClick>, rotulos: Query<&Rotulo>, red: Option<Res<Red>
 
 pub fn propia(b: &Bolsa, c: &Catalogos) -> Valor {
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("title", di("Tienda personal", "Personal Store").into()),
         ("shop_title", b.rotulo.as_str().into()),
         ("exit_tooltip", di("Cerrar la ventana", "Close the window").into()),
@@ -249,7 +249,7 @@ pub fn propia(b: &Bolsa, c: &Catalogos) -> Valor {
 
 pub fn ajena(b: &Bolsa, c: &Catalogos) -> Valor {
     Valor::mapa([
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
         ("title", b.vendedor.as_ref().map_or("", |v| &v.1).into()),
         ("shop_owner_text", b.rotulo_ajeno.as_str().into()),
         ("warning_label", di("Atención", "Warning").into()),

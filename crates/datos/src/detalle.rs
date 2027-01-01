@@ -1225,7 +1225,7 @@ fn se_cumple(x: &str, t: &Objeto, v: &Cuentas, c: Consulta) -> bool {
 }
 
 /// La durabilidad maxima, que crece con el nivel.
-fn maxima(e: &Ejemplar, t: &Objeto, excelente: bool) -> i64 {
+pub fn maxima(e: &Ejemplar, t: &Objeto, excelente: bool) -> i64 {
     if t.es("luckyItem") {
         return 255;
     }

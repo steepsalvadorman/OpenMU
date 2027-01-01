@@ -131,6 +131,11 @@ fn ejemplar(o: &Objeto) -> Ejemplar {
     }
 }
 
+/// La durabilidad maxima de un objeto.
+pub fn maxima(o: &Objeto, objetos: &mu_datos::Objetos) -> f32 {
+    objetos.objeto(o.grupo, o.numero).map_or(0.0, |t| mu_datos::detalle::maxima(&ejemplar(o), t, o.excelentes > 0 && o.grupo < 12) as f32)
+}
+
 impl Contador<'_, '_> {
     fn lineas(&self, o: &Objeto, puesto: bool) -> Vec<Linea> {
         let (clase, grado) = self.heroe.single().map_or((crate::vestuario::Clase::Mago, 0), |j| crate::vestuario::clase(j.aspecto.clase));

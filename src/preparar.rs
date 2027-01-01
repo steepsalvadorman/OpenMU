@@ -90,6 +90,8 @@ pub struct Preparado {
     /// Pieza y lugar de cada ejemplar.
     pub ejemplares: Vec<(usize, Transform)>,
     pub luz_suelo: Image,
+    /// Lo que vale el alfa entero de esa imagen.
+    pub alto: f32,
     pub llamas: Vec<Vec3>,
     pub humos: Vec<Vec3>,
     pub luces: Vec<Luz>,
@@ -238,7 +240,7 @@ fn suelo(mapa: &Mapa, l: &Lugar, datos: &Path, imagenes: &mut Imagenes) -> (Vec<
     };
     // El original multiplica la luz sobre el color sRGB; aqui se multiplica en lineal.
     let luz = |(x, y): (usize, usize), alfa: f32| {
-        let [r, g, b] = mapa.luz(x, y).map(|c| (f32::from(c) / 255.0).powf(2.2));
+        let [r, g, b] = luz_de(&mapa, x, y).map(|c| c.powf(2.2));
         [r, g, b, alfa]
     };
 
@@ -433,13 +435,31 @@ fn gris() -> Image {
     imagen(Textura { ancho: 1, alto: 1, niveles: 1, datos: vec![128, 128, 128, 255] })
 }
 
-fn imagen_luz(mapa: &Mapa) -> Image {
-    let puntos = (0..LADO).flat_map(|y| (0..LADO).map(move |x| (x, y)));
-    let datos = puntos.flat_map(|(x, y)| { let [r, g, b] = mapa.luz(x, y); [r, g, b, 255] }).collect();
+/// La luz pintada de una esquina, que baja en las cuestas que no miran al sol (`CreateStaticLightCell`).
+fn luz_de(mapa: &Mapa, x: usize, y: usize) -> [f32; 3] {
+    let e = |x: usize, y: usize| Vec3::new(x as f32 * CASILLA, y as f32 * CASILLA, mapa.esquina(x.min(LADO - 1), y.min(LADO - 1)));
+    let (v4, v1, v2, v3) = (e(x, y), e(x + 1, y), e(x + 1, y + 1), e(x, y + 1));
+    // Las dos caras de la casilla, en los ejes del MU y sin volver a dejar en uno su suma.
+    let cara = |a: Vec3, b: Vec3, c: Vec3| (b - a).cross(c - a).normalize_or_zero();
+    let normal = cara(v1, v2, v3) + cara(v3, v4, v1);
+    let cuanto = (normal.dot(Vec3::new(0.5, -0.5, 0.5)) + 0.5).clamp(0.0, 1.0);
+    mapa.luz(x, y).map(|c| f32::from(c) / 255.0 * cuanto)
+}
+
+/// La luz del suelo y, en el alfa, su altura. Devuelve tambien lo que vale el alfa entero, en unidades del motor.
+fn imagen_luz(mapa: &Mapa) -> (Image, f32) {
+    let puntos = || (0..LADO).flat_map(|y| (0..LADO).map(move |x| (x, y)));
+    let alto = puntos().map(|(x, y)| mapa.esquina(x, y)).fold(1.0, f32::max);
+    let datos = puntos()
+        .flat_map(|(x, y)| {
+            let [r, g, b] = luz_de(mapa, x, y).map(|c| (c * 255.0).round() as u8);
+            [r, g, b, (mapa.esquina(x, y) / alto * 255.0).round().clamp(0.0, 255.0) as u8]
+        })
+        .collect();
     let lado = LADO as u32;
     let mut i = imagen(Textura { ancho: lado, alto: lado, niveles: 1, datos });
     i.sampler = ImageSampler::linear();
-    i
+    (i, alto * U)
 }
 
 /// Lee y prepara el mapa de un lugar.
@@ -496,6 +516,6 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         .into_iter()
         .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
         .collect();
-    let luz_suelo = imagen_luz(&mapa);
-    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, llamas, humos, luces, avisos })
+    let (luz_suelo, alto) = imagen_luz(&mapa);
+    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, llamas, humos, luces, avisos })
 }

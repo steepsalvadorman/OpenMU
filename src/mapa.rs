@@ -79,7 +79,7 @@ fn datos(p: &Plano, (x, y): (i32, i32)) -> Valor {
         ("side_lines", lados().into()),
         ("close_hint", di("Cerrar", "Close").into()),
         ("hint_visible", false.into()),
-        ("text_px", Valor::Numero(8.0)),
+        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
     ])
 }
 

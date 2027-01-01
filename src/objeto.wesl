@@ -26,7 +26,7 @@ fn vertex(entrada: Vertex) -> VertexOutput {
 @if(VERTEX_UVS_B)
     out.uv_b = v.uv_b;
 @if(VERTEX_COLORS)
-    out.color = vec4<f32>(luz_de(ejemplar), 1.0);
+    out.color = vec4<f32>(luz_de(ejemplar, out.world_normal), 1.0);
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = ejemplar;
     return out;

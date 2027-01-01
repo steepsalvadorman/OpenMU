@@ -51,8 +51,6 @@ pub fn lugares(datos: &Path, idioma: &str) -> Result<Vec<Lugar>, Error> {
     let mut lugares: BTreeMap<u16, Lugar> = BTreeMap::new();
     for e in archivo.maps {
         let nombre = e.name.get(idioma).or_else(|| e.name.get("en")).cloned().unwrap_or_default();
-        // Alguna traduccion empieza en minuscula.
-        let nombre: String = nombre.chars().enumerate().flat_map(|(i, c)| if i == 0 { c.to_uppercase().collect() } else { vec![c] }).collect();
         for m in e.maps {
             let carpeta = e.files_folder.unwrap_or(u16::from(m) + 1);
             lugares

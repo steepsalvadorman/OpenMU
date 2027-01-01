@@ -28,6 +28,7 @@ mod hechizos;
 mod hud;
 mod iconos;
 mod idioma;
+mod letreros;
 mod mapa;
 mod mapas;
 mod medir;
@@ -197,7 +198,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin), pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

@@ -1,11 +1,9 @@
-//! La camara fija del MU, con el sol y la niebla.
+//! La camara fija del MU.
 
 use crate::{ejes::*, mapas::{Llegada, Terreno}, actores::Heroe};
 use bevy::{
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     input::mouse::MouseWheel,
-    light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap},
-    post_process::bloom::Bloom,
     prelude::*,
 };
 
@@ -22,26 +20,15 @@ pub struct CamaraPlugin;
 impl Plugin for CamaraPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Zoom(1300.0))
-            .insert_resource(DirectionalLightShadowMap { size: 4096 })
             .insert_resource(ClearColor(Color::BLACK))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.86, 0.9, 1.0), brightness: 420.0, ..default() })
             .add_systems(Startup, crear)
             .add_systems(Update, ambientar.run_if(resource_exists::<Terreno>))
             .add_systems(PostUpdate, seguir.before(TransformSystems::Propagate));
     }
 }
 
-/// El resplandor suave de lo muy claro.
-pub fn brillo() -> Bloom {
-    Bloom { intensity: 0.12, ..Bloom::NATURAL }
-}
-
 /// Hacia donde mira la camara del mapa, que nunca gira: del suelo a ella.
 pub const MIRA: Vec3 = Vec3::new(0.5, std::f32::consts::FRAC_1_SQRT_2, 0.5);
-
-/// La luz del mapa; los iconos tienen la suya.
-#[derive(Component)]
-pub struct Sol;
 
 fn crear(mut commands: Commands) {
     commands.spawn((
@@ -56,43 +43,11 @@ fn crear(mut commands: Commands) {
         }),
         Tonemapping::None,
         DebandDither::Disabled,
-        brillo(),
-        DistanceFog {
-            color: Color::BLACK,
-            falloff: FogFalloff::Linear { start: 28.0, end: 46.0 },
-            ..default()
-        },
-    ));
-    commands.spawn((
-        Sol,
-        DirectionalLight {
-            color: Color::srgb(1.0, 0.95, 0.86),
-            illuminance: 3600.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        Transform::from_xyz(0.5, 0.75, 0.5).looking_at(Vec3::ZERO, Vec3::Y),
-        CascadeShadowConfigBuilder {
-            num_cascades: 3,
-            minimum_distance: 5.0,
-            first_cascade_far_bound: 17.0,
-            maximum_distance: 45.0,
-            ..default()
-        }
-        .build(),
     ));
 }
 
-/// El color de fondo de cada mapa y, en los interiores, una luz pareja sin sol.
-fn ambientar(
-    mut llegadas: MessageReader<Llegada>,
-    terreno: Res<Terreno>,
-    interiores: Res<crate::Interiores>,
-    mut fondo: ResMut<ClearColor>,
-    mut ambiente: ResMut<GlobalAmbientLight>,
-    mut niebla: Single<&mut DistanceFog>,
-    mut sol: Single<&mut DirectionalLight, With<Sol>>,
-) {
+/// El color de fondo de cada mapa.
+fn ambientar(mut llegadas: MessageReader<Llegada>, terreno: Res<Terreno>, mut fondo: ResMut<ClearColor>) {
     if llegadas.read().last().is_none() {
         return;
     }
@@ -107,10 +62,6 @@ fn ambientar(
         _ => (0, 0, 0),
     };
     fondo.0 = Color::srgb_u8(r, g, b);
-    niebla.color = fondo.0;
-    let dentro = terreno.lugar.mapas.iter().any(|m| interiores.0.contains(m));
-    // De las sombras se ocupan los ajustes.
-    (sol.illuminance, ambiente.brightness) = if dentro { (1600.0, 720.0) } else { (3600.0, 420.0) };
 }
 
 fn seguir(

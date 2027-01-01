@@ -34,6 +34,19 @@ linux/jugar.sh                                       # en otra: el juego
 - **El cliente original en C++** no hace falta para jugar; aquí solo se usan sus datos.
 - **Windows:** los jugadores siguen necesitando el programa de Windows. Hay que compilarlo allí o con una tarea de GitHub, aún sin hacer.
 
+## Comparar con el cliente original
+
+El original se compila aquí y se maneja por guion, para ver las dos pantallas juntas.
+
+```sh
+sudo pacman -S --needed cmake ninja crypto++        # y el SDK de .NET 10 junto al 11
+cd ../MuMain && git submodule update --init --depth 1
+cmake --preset linux-x64 -DENABLE_CONTROL_SOCKET=ON -DBUILD_TESTING=OFF
+cmake --build out/build/linux-x64 --config Release --target Main
+cd ../mu-rust                                       # con el servidor de prueba encendido:
+linux/comparar.sh test0 test0Dk "andar 136,130; esperar 8" '{"cmd":"move","x":136,"y":130}'
+```
+
 ## Seguir con Claude Code
 
 Abre Claude Code en `~/mu` y pídele que lea `CLAUDE.md`, `mu-rust/PENDIENTE.md` y la carpeta `claude/memory` de la copia.

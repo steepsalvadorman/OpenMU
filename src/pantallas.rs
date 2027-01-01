@@ -417,6 +417,8 @@ struct Pintor<'a> {
     figuras: &'a mut Figuras,
     imagenes: &'a mut Assets<Image>,
     celdas: usize,
+    /// El plano de la ventana entera.
+    plano: i32,
     campos: u8,
     listas: u8,
     /// Hasta donde se habia bajado en cada lista.
@@ -553,7 +555,11 @@ impl Pintor<'_> {
             nuevo.insert(HuecoIcono(self.nombre, i));
         }
         if let Some(z) = e.get("z-index").and_then(|z| z.trim().parse::<f32>().ok()) {
+            // Una caja que se adelanta lo hace sobre toda la pantalla, no solo sobre sus hermanas.
             nuevo.insert(ZIndex(z as i32));
+            if z > 0.0 {
+                nuevo.insert(GlobalZIndex(self.plano));
+            }
         }
         let de = |k: &str| -> Vec<_> { c.sucesos.iter().filter(|(n, _)| n == k).flat_map(|(_, l)| l.iter().cloned()).collect() };
         let (mut clic, sucesos) = (de("click"), de("mousedown"));
@@ -645,9 +651,9 @@ fn montar(
     mut pantallas: ResMut<Pantallas>,
     mut figuras: ResMut<Figuras>,
     mut imagenes: ResMut<Assets<Image>>,
-    abiertas: Query<(Entity, &Abierta), Changed<Abierta>>,
+    abiertas: Query<(Entity, &Abierta, Option<&GlobalZIndex>), Changed<Abierta>>,
 ) {
-    for (e, a) in &abiertas {
+    for (e, a, plano) in &abiertas {
         let Pantallas { carpeta, tema, leidas, bajadas } = &mut *pantallas;
         let p = leidas.entry(a.nombre).or_insert_with(|| {
             Pantalla::cargar(carpeta, a.nombre, tema).inspect_err(|e| error!("{e}")).ok()
@@ -660,7 +666,7 @@ fn montar(
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
-        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0, listas: 0, bajadas };
+        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, plano: plano.map_or(0, |z| z.0), celdas: 0, campos: 0, listas: 0, bajadas };
         commands.entity(e).with_children(|h| if caja.id.is_empty() { caja.cajas().for_each(|c| pintor.caja(h, c)) } else { pintor.caja(h, &caja) });
     }
 }

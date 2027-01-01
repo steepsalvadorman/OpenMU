@@ -51,7 +51,7 @@ fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes
         GlobalZIndex(-1),
     ));
     let fondo = BackgroundColor(Color::BLACK.with_alpha(0.55));
-    commands.spawn((Lugar, texto(""), Node { position_type: PositionType::Absolute, left: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
+    commands.spawn((Lugar, Visibility::Hidden, texto(""), Node { position_type: PositionType::Absolute, left: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
     commands.spawn((Fps, texto(""), Node { position_type: PositionType::Absolute, right: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
 }
 
@@ -182,15 +182,18 @@ fn escalar(ventana: Single<&Window, With<PrimaryWindow>>, mut escala: ResMut<UiS
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn escribir(
+    fase: Res<State<Fase>>,
     heroe: Query<&Actor, With<Heroe>>,
     terreno: Option<Res<Terreno>>,
     lugares: Res<Lugares>,
     carga: Res<Carga>,
     diagnosticos: Res<DiagnosticsStore>,
-    mut lugar: Single<&mut Text, (With<Lugar>, Without<Fps>)>,
+    lugar: Single<(&mut Text, &mut Visibility), (With<Lugar>, Without<Fps>)>,
     mut fps: Single<&mut Text, With<Fps>>,
 ) {
+    let en_mundo = terreno.is_some() && *fase.get() == Fase::Mundo;
     let nuevo = match (terreno, &carga.error) {
         (Some(t), _) => {
             let donde = heroe.single().map_or(String::new(), |h| format!(" {:?}", h.casilla()));
@@ -199,8 +202,11 @@ fn escribir(
         (None, Some(e)) => e.clone(),
         (None, None) => frase!("Cargando {}...", "Loading {}...", lugares.todos.get(lugares.elegido).map_or("", |l| &l.nombre)),
     };
-    if lugar.0 != nuevo {
-        lugar.0 = nuevo;
+    // En el mundo lo dice el cartel del juego; aqui, solo lo que se esta cargando.
+    let (mut texto, mut visto) = lugar.into_inner();
+    visto.set_if_neq(if en_mundo { Visibility::Hidden } else { Visibility::Inherited });
+    if texto.0 != nuevo {
+        texto.0 = nuevo;
     }
     if let Some(f) = diagnosticos.get(&FrameTimeDiagnosticsPlugin::FPS).and_then(|d| d.smoothed()) {
         let nuevo = format!("{f:.0} FPS");
