@@ -175,3 +175,35 @@ fn cada_objeto_brilla_segun_su_nivel() {
         }
     }
 }
+
+#[test]
+fn los_efectos_de_los_objetos_encuentran_sus_huesos_e_imagenes() {
+    use mu_datos::{brillo::Lustre, estilos::Donde};
+    let d = datos();
+    let (o, e) = (mu_datos::Objetos::cargar(&d).unwrap(), mu_datos::Estilos::cargar(&d).unwrap());
+    let mut luces = 0;
+    for (archivo, efecto, m) in o.con_efecto() {
+        e.de_efecto(efecto, &m.effect_values);
+        let destellos = e.destellos(efecto);
+        if destellos.is_empty() {
+            continue;
+        }
+        let f = Figura::leer(&d.join(archivo)).unwrap();
+        for x in destellos {
+            assert!(d.join(&x.imagen).is_file(), "{efecto}: {}", x.imagen);
+            for h in x.donde {
+                let hay = match &h {
+                    Donde::Origen => true,
+                    Donde::Numero(n) => *n < f.huesos.len(),
+                    Donde::Nombre(n) => f.huesos.iter().any(|h| h.nombre.eq_ignore_ascii_case(n)),
+                };
+                assert!(hay, "{archivo}: {h:?}");
+                luces += 1;
+            }
+        }
+    }
+    assert!(luces > 100, "{luces}");
+    // La pocion de asedio ensena una malla u otra segun su nivel.
+    let pocion = |nivel| o.oculta(Lustre { grupo: 14, numero: 7, nivel, ..Default::default() });
+    assert_eq!((pocion(0), pocion(1)), (Some("SpecialPotion"), Some("SpecialPotion2")));
+}

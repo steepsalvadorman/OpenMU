@@ -35,6 +35,8 @@ pub enum Almacen {
     /// Lo que se ofrece a otro jugador, y lo que ofrece el.
     Trato,
     Ajeno,
+    /// Lo puesto en la maquina del caos y las demas mezclas.
+    Mezcla,
 }
 
 impl Almacen {
@@ -45,6 +47,7 @@ impl Almacen {
             Self::Baul => 2,
             Self::Tienda => 5,
             Self::Trato | Self::Ajeno => 1,
+            Self::Mezcla => 3,
         }
     }
 }
@@ -65,6 +68,12 @@ pub struct Bolsa {
     pub trato: Option<Trato>,
     ofrecido: BTreeMap<u8, Objeto>,
     ajeno: BTreeMap<u8, Objeto>,
+    mezclado: BTreeMap<u8, Objeto>,
+    /// La ventana del servidor que abrio la mezcla, y lo que dice de lo que hay puesto.
+    ventana: u8,
+    receta: Option<Receta>,
+    /// Acaba de hacerse una mezcla: lo que hay es su resultado.
+    recoge: bool,
     /// El martillo esta en la mano: el siguiente clic repara. Dice si lo hace uno mismo o el herrero.
     repara: Option<bool>,
 }
@@ -83,6 +92,15 @@ pub struct Trato {
     espera: f32,
 }
 
+/// La mezcla que sale de lo que hay puesto, segun el servidor.
+#[derive(Clone, Copy, Debug)]
+struct Receta {
+    numero: u16,
+    exito: u8,
+    precio: u32,
+    veces: u8,
+}
+
 /// Lo que espera el original, en segundos.
 const ESPERA_TRATO: f32 = 1.5;
 
@@ -94,6 +112,7 @@ impl Bolsa {
             Almacen::Tienda => &mut self.tienda,
             Almacen::Trato => &mut self.ofrecido,
             Almacen::Ajeno => &mut self.ajeno,
+            Almacen::Mezcla => &mut self.mezclado,
         }
     }
 
@@ -104,6 +123,7 @@ impl Bolsa {
             Almacen::Tienda => &self.tienda,
             Almacen::Trato => &self.ofrecido,
             Almacen::Ajeno => &self.ajeno,
+            Almacen::Mezcla => &self.mezclado,
         }
     }
 
@@ -146,6 +166,7 @@ pub struct BolsaPlugin;
 
 impl Plugin for BolsaPlugin {
     fn build(&self, app: &mut App) {
+        app.insert_resource(Mezclas(mu_datos::reglas::mezclas()));
         app.add_systems(PostUpdate, decorar.in_set(crate::pantallas::Adornar).run_if(in_state(Fase::Mundo)));
         app.init_resource::<Bolsa>()
             .init_resource::<Recoger>()
@@ -233,10 +254,12 @@ fn recibir(
             let destino = match a.target_storage_type() {
                 1 => Almacen::Trato,
                 2 => Almacen::Baul,
+                3 => Almacen::Mezcla,
                 _ => Almacen::Mochila,
             };
             if let Some((de, hueco)) = bolsa.moviendo.take() {
                 bolsa.de(de).remove(&hueco);
+                bolsa.recoge &= destino != Almacen::Mezcla && !bolsa.mezclado.is_empty();
                 if de == Almacen::Trato || destino == Almacen::Trato {
                     bolsa.reofrecer(&red);
                 }
@@ -259,7 +282,25 @@ fn recibir(
             if matches!(w.window(), 0..=2) {
                 bolsa.abierto = Some(if w.window() == 2 { Almacen::Baul } else { Almacen::Tienda });
                 bolsa.visible = true;
+            } else if clase_de_mezcla(w.window()).is_some() {
+                (bolsa.abierto, bolsa.visible, bolsa.ventana, bolsa.receta) = (Some(Almacen::Mezcla), true, w.window(), None);
+                bolsa.mezclado.clear();
             }
+        } else if let Some(p) = juego::ItemCraftingPreviewExtended::leer(m) {
+            bolsa.receta = (p.run_count() > 0).then(|| Receta { numero: p.mix_number(), exito: p.success_rate(), precio: p.price(), veces: p.run_count() });
+        } else if let Some(r) = juego::ItemCraftingResult::leer(m) {
+            bolsa.recoge = matches!(r.result(), 0 | 1);
+            charla.decir(match r.result() {
+                1 => "La mezcla salió bien",
+                0 => "La mezcla falló",
+                2 | 11 => "No tienes bastante zen para la mezcla",
+                3 => "Hay demasiados objetos para esa mezcla",
+                4 => "Te falta nivel para esa mezcla",
+                6 | 7 | 10 => "Esos objetos no forman ninguna mezcla",
+                8 => "El nivel del objeto no sirve para esa mezcla",
+                9 => "Tu clase aún no puede hacer esa mezcla",
+                _ => "No se pudo mezclar",
+            }, if r.result() == 1 { "system" } else { "error" });
         } else if let Some(l) = juego::StoreItemList::leer(m) {
             let objetos = Objeto::lista(l.items(), l.item_count()).into_iter().collect();
             if let Some(a) = bolsa.abierto {
@@ -456,6 +497,72 @@ fn rejilla(b: &Bolsa, a: Almacen, primero: u8, filas: u8, c: &Catalogos) -> Valo
     celdas.collect::<Vec<_>>().into()
 }
 
+/// Cada ventana de mezcla del servidor: las clases de receta que admite y su titulo.
+fn clase_de_mezcla(ventana: u8) -> Option<(&'static [&'static str], &'static str)> {
+    Some(match ventana {
+        3 => (&["goblinNormal", "goblinChaosItem", "goblinAdd380"], "Máquina del caos"),
+        7 => (&["trainer"], "Revivir a la mascota"),
+        17 => (&["elpis"], "Refinar"),
+        18 => (&["osbourne"], "Refinar"),
+        19 => (&["jerridon"], "Restaurar"),
+        21 => (&["chaosCard"], "Carta del caos"),
+        22 => (&["cherryBlossom"], "Flor de cerezo"),
+        23 => (&["extractSeed", "seedSphere"], "Semillas"),
+        24 => (&["attachSocket", "detachSocket"], "Engarces"),
+        _ => return None,
+    })
+}
+
+/// Los textos de las mezclas.
+#[derive(Resource)]
+struct Mezclas(std::collections::HashMap<String, std::collections::HashMap<u16, mu_datos::reglas::Mezcla>>);
+
+/// Los datos de la ventana de mezcla.
+fn mezcla_rml(b: &Bolsa, c: &Catalogos, textos: &Mezclas) -> Valor {
+    let (clases, titulo) = clase_de_mezcla(b.ventana).unwrap_or((&[], ""));
+    let receta = b.receta.and_then(|r| Some((r, clases.iter().find_map(|k| textos.0.get(*k)?.get(&r.numero)))));
+    let nombre = receta.map_or(String::new(), |(r, t)| {
+        let n = t.map_or_else(|| format!("Mezcla {}", r.numero), |t| t.nombre.clone());
+        if r.veces > 1 { format!("{n} x{}", r.veces) } else { n }
+    });
+    let aviso = match (receta, b.mezclado.is_empty()) {
+        (Some(_), _) => None,
+        (None, true) => Some("Pon aquí los objetos para mezclar"),
+        (None, false) if b.recoge => Some("Recoge lo que quedó de la mezcla"),
+        (None, false) => Some("Esos objetos no forman ninguna mezcla"),
+    };
+    let linea = |t: &str, clase: &str| Valor::mapa([("text", Valor::from(t)), ("kind", clase.into()), ("fit", Valor::Numero(1.0))]);
+    let avisos = receta.and_then(|(_, t)| t).map_or(vec![], |t| t.avisos.clone());
+    let avisos = avisos.iter().enumerate().map(|(i, t)| {
+        Valor::mapa([("text", Valor::from(t.as_str())), ("kind", "warning".into()), ("fit", Valor::Numero(1.0)), ("row", Valor::Numero(i as f64)), ("align_left", false.into())])
+    });
+    Valor::mapa([
+        ("text_px", Valor::Numero(8.0)),
+        ("title", titulo.into()),
+        ("grid_cells", rejilla(b, Almacen::Mezcla, 0, 4, c)),
+        ("show_recipe", true.into()),
+        ("recipe_ready", receta.is_some().into()),
+        ("recipe_line1", nombre.into()),
+        ("show_recipe_line2", false.into()),
+        ("show_success_rate", receta.is_some().into()),
+        ("success_rate_text", receta.map_or(String::new(), |(r, _)| format!("Probabilidad de éxito: {} %", r.exito)).into()),
+        ("show_required_zen", receta.is_some().into()),
+        ("required_zen_text", receta.map_or(String::new(), |(r, _)| format!("Zen necesario: {}", dinero(r.precio).0)).into()),
+        ("show_prediction", false.into()),
+        ("prediction_fit", Valor::Numero(1.0)),
+        ("tax_rate_fit", Valor::Numero(1.0)),
+        ("source_lines", vec![].into()),
+        ("status_lines", aviso.map(|t| linea(t, if b.mezclado.is_empty() || b.recoge { "normal" } else { "missing" })).into_iter().collect::<Vec<_>>().into()),
+        ("advice_lines", vec![].into()),
+        ("description_lines", avisos.collect::<Vec<_>>().into()),
+        ("show_socket_list", false.into()),
+        ("show_socket_prompt", false.into()),
+        ("mix_visible", true.into()),
+        ("mix_locked", receta.is_none().into()),
+        ("mix_tooltip", "Mezclar".into()),
+    ])
+}
+
 /// Los datos de la ventana de comercio.
 fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
     let t = b.trato.clone().unwrap_or_default();
@@ -497,7 +604,7 @@ fn esperar_trato(tiempo: Res<Time>, mut b: ResMut<Bolsa>) {
     }
 }
 
-fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
+fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
     let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
     if b.visible {
         let (zen, tono) = dinero(ficha.zen);
@@ -520,6 +627,7 @@ fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>
                 ("zen_tier".into(), dinero(b.zen_baul).1.into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Baul, 0, 15, &catalogos)),
             ]))),
+            Some(Almacen::Mezcla) => quiero.push(("mix_inventory", 190.0, mezcla_rml(&b, &catalogos, &textos))),
             Some(Almacen::Trato | Almacen::Ajeno) => quiero.push(("trade", 190.0, trato_rml(&b, &catalogos, yo.single().map_or("", |j| &j.nombre)))),
             Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
                 letra,
@@ -574,6 +682,7 @@ fn decorar(
             // Primero van las casillas del otro jugador y despues las propias.
             "trade" if p.id == "partner_grid" || (p.id == "celda" && p.numero < 32) => Almacen::Ajeno,
             "trade" => Almacen::Trato,
+            "mix_inventory" => Almacen::Mezcla,
             _ => continue,
         };
         let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
@@ -648,8 +757,17 @@ struct Llevado;
 
 /// Los botones de estas pantallas.
 fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Red>, mut dialogos: ResMut<Dialogos>) {
-    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop" | "trade")) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop" | "trade" | "mix_inventory")) {
         match s.nombre.as_str() {
+            "mix_inventory_mix_click" => {
+                if let Some(r) = b.receta {
+                    dialogos.preguntar(
+                        vec!["¿Mezclar estos objetos?".into(), format!("Éxito: {} %. Zen: {}", r.exito, dinero(r.precio).0)],
+                        Accion::Enviar(envio::chaos_machine_mix_request_extended(r.numero, 0xFF, r.veces)),
+                        Accion::Nada,
+                    );
+                }
+            }
             "window_close" | "my_inventory_exit_click" | "trade_exit_click" => cerrar(&mut b, &red),
             "my_inventory_repair_click" => b.repara = if b.repara.is_none() { Some(true) } else { None },
             "npc_shop_repair_click" => b.repara = if b.repara.is_none() { Some(false) } else { None },
@@ -678,12 +796,17 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
 }
 
 fn cerrar(b: &mut Bolsa, red: &Red) {
+    // Como en el original, primero hay que recoger lo que queda en la mezcla.
+    if b.abierto == Some(Almacen::Mezcla) && !b.mezclado.is_empty() {
+        return;
+    }
     b.visible = false;
     (b.en_mano, b.repara) = (None, None);
     match b.abierto.take() {
         None => {}
         // Lo ofrecido vuelve cuando el servidor lo confirma.
         Some(Almacen::Trato | Almacen::Ajeno) => red.enviar(envio::trade_cancel()),
+        Some(Almacen::Mezcla) => red.enviar(envio::crafting_dialog_close_request()),
         Some(_) => red.enviar(envio::close_npc_request()),
     }
 }
@@ -954,6 +1077,12 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
                     mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Mochila, a));
                 }
             }
+            "mezclar" => {
+                if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
+                    mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Mezcla, a));
+                }
+            }
+            "receta" => decir(&serde_json::json!({"receta": b.receta.map(|r| format!("{r:?}")), "puesto": b.mezclado.iter().map(|(h, o)| format!("{h}: {}", nombre(o, &c))).collect::<Vec<_>>()})),
             "ofrecer" => {
                 if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
                     mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Trato, a));

@@ -1,0 +1,273 @@
+{
+ "goblinNormal": {
+  "6": {
+   "nombre": "Fruta",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "3": {
+   "nombre": "Objeto +10",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "4": {
+   "nombre": "Objeto +11",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "22": {
+   "nombre": "Objeto +12",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "23": {
+   "nombre": "Objeto +13",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "49": {
+   "nombre": "Objeto +14",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "50": {
+   "nombre": "Objeto +15",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "11": {
+   "nombre": "Alas de primer nivel",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "7": {
+   "nombre": "Alas de segundo nivel",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "5": {
+   "nombre": "Dinorant",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "8": {
+   "nombre": "Capa de invisibilidad",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "2": {
+   "nombre": "Invitación a la Plaza del Diablo",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "24": {
+   "nombre": "Capa del Señor",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "25": {
+   "nombre": "fragmento de cuerno Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "26": {
+   "nombre": "Cuerno roto Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "27": {
+   "nombre": "El cuerno de Fenrir Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "28": {
+   "nombre": "El cuerno de Fenrir +Destruir Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "30": {
+   "nombre": "poción SD Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "31": {
+   "nombre": "poción SD Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "32": {
+   "nombre": "poción SD Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "15": {
+   "nombre": "Poción de bendición",
+   "avisos": []
+  },
+  "16": {
+   "nombre": "Poción de alma",
+   "avisos": []
+  },
+  "17": {
+   "nombre": "Piedra de vida",
+   "avisos": []
+  },
+  "37": {
+   "nombre": "Pergamino de sangre Crear",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "38": {
+   "nombre": "Pluma de cóndor",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "39": {
+   "nombre": "Alas de tercer nivel",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  },
+  "46": {
+   "nombre": "Secromicón completo",
+   "avisos": []
+  },
+  "47": {
+   "nombre": "Caja Dorada",
+   "avisos": []
+  }
+ },
+ "goblinChaosItem": {
+  "1": {
+   "nombre": "Arma del caos",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  }
+ },
+ "goblinAdd380": {
+  "36": {
+   "nombre": "Agregar opción de 380 elementos Crear",
+   "avisos": []
+  }
+ },
+ "castleSenior": {
+  "18": {
+   "nombre": "Almacenar",
+   "avisos": []
+  }
+ },
+ "trainer": {
+  "14": {
+   "nombre": "Revivir al Cuervo Oscuro",
+   "avisos": []
+  },
+  "13": {
+   "nombre": "Revivir al Caballo Oscuro",
+   "avisos": []
+  }
+ },
+ "osbourne": {
+  "34": {
+   "nombre": "Refinar",
+   "avisos": []
+  }
+ },
+ "jerridon": {
+  "35": {
+   "nombre": "Mejorar Artículo de equipo Restaurar",
+   "avisos": []
+  }
+ },
+ "elpis": {
+  "33": {
+   "nombre": "Refinar piedras preciosas",
+   "avisos": []
+  }
+ },
+ "chaosCard": {
+  "40": {
+   "nombre": "Combinación de cartas del caos",
+   "avisos": [
+    "Si la mezcla falla, los objetos",
+    "pueden perderse."
+   ]
+  }
+ },
+ "cherryBlossom": {
+  "41": {
+   "nombre": "Montaje de ramas de cerezos en flor",
+   "avisos": []
+  }
+ },
+ "extractSeed": {
+  "42": {
+   "nombre": "Extracción de semillas",
+   "avisos": []
+  }
+ },
+ "seedSphere": {
+  "43": {
+   "nombre": "Asamblea de esfera de semillas",
+   "avisos": []
+  }
+ },
+ "attachSocket": {
+  "44": {
+   "nombre": "Aplicación de esfera de semillas.",
+   "avisos": []
+  }
+ },
+ "detachSocket": {
+  "45": {
+   "nombre": "Destrucción de la esfera de semillas",
+   "avisos": []
+  }
+ }
+}

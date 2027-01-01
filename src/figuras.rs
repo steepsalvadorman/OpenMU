@@ -5,7 +5,7 @@
 use crate::ejes::*;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
-    camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers}},
+    camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers, VisibilitySystems}},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -14,7 +14,7 @@ use bevy::{
     shader::ShaderRef,
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Estilo, Malla, Mallas, Numero, Tipo}, figura::Postura, textura::Marcas};
+use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Malla, Mallas, Numero, Tipo}, figura::Postura, textura::Marcas};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -137,6 +137,32 @@ impl Huesos {
     }
 }
 
+/// Un destello: mira a la camara y su tamano late.
+#[derive(Component, Clone)]
+struct Chispa {
+    escala: Numero,
+    giro: Numero,
+    /// Lado de su imagen, en unidades del MU.
+    lado: f32,
+    /// De una figura que se dibuja aparte del mapa, en unidades del MU.
+    aparte: bool,
+}
+
+/// Despues de mover los huesos: cada destello se queda en su sitio, de cara a la camara y con su tamano.
+fn mirar(tiempo: Res<Time>, camara: Query<&GlobalTransform, (With<crate::camara::CamaraMapa>, Without<Chispa>)>, mut chispas: Query<(&Chispa, &mut GlobalTransform)>) {
+    let t = tiempo.elapsed_secs();
+    let giro = camara.single().map_or(Quat::IDENTITY, GlobalTransform::rotation);
+    for (c, mut g) in &mut chispas {
+        let (giro, unidad) = if c.aparte { (Quat::IDENTITY, 1.0) } else { (giro, U) };
+        *g = Transform {
+            translation: g.translation(),
+            rotation: giro * Quat::from_rotation_z(c.giro.en(t).to_radians()),
+            scale: Vec3::splat((c.escala.en(t) * c.lado * unidad).max(1e-4)),
+        }
+        .into();
+    }
+}
+
 /// Lo que monta [`Figurante`]: cuelga de la entidad y se cambia entero.
 #[derive(Component)]
 struct Montaje;
@@ -235,6 +261,11 @@ pub struct Figuras {
     archivos: HashMap<String, Estado>,
     texturas: HashMap<PathBuf, Handle<Image>>,
     estilos: HashMap<String, Arc<Estilo>>,
+    /// Las luces que lleva cada archivo sobre sus huesos.
+    destellos: HashMap<String, Arc<Vec<Destello>>>,
+    /// El cuadrado de todos los destellos, y el material de cada uno.
+    cuadrado: Option<Handle<Mesh>>,
+    luces: HashMap<(String, usize), Handle<StandardMaterial>>,
     /// Las partes de cada archivo con cada brillo.
     con_brillo: HashMap<(String, Lustre), Arc<Vec<Parte>>>,
 }
@@ -269,6 +300,30 @@ impl Figuras {
         let h = imagenes.add(crate::preparar::imagen(t));
         self.texturas.insert(ruta.to_owned(), h.clone());
         Some(h)
+    }
+
+    /// Lo que hace falta para encender cada destello de un archivo: donde van, su componente y su dibujo.
+    fn encender(&mut self, archivo: &str, imagenes: &mut Assets<Image>, mallas: &mut Assets<Mesh>, taller: &mut Taller) -> Vec<(Vec<Donde>, Chispa, Handle<Mesh>, Handle<StandardMaterial>)> {
+        let Some(l) = self.destellos.get(archivo).cloned() else { return vec![] };
+        let malla = self.cuadrado.get_or_insert_with(|| mallas.add(Rectangle::new(1.0, 1.0))).clone();
+        let uno = |(i, d): (usize, &Destello)| {
+            let clave = (archivo.to_owned(), i);
+            let material = match self.luces.get(&clave) {
+                Some(m) => m.clone(),
+                None => {
+                    let imagen = self.textura(&self.datos.join(&d.imagen), imagenes)?;
+                    let mut m = StandardMaterial { base_color_texture: Some(imagen), ..crate::mapas::mate() };
+                    crate::mapas::sumar_luz(&mut m);
+                    let Materia::Normal(h) = taller.capa(m, Some(&Capa { suma: true, luz: d.color, ..Capa::simple(Tipo::Textura) })) else { return None };
+                    self.luces.insert(clave, h.clone());
+                    h
+                }
+            };
+            // Su imagen da el tamano: todas miden 64 pixeles de lado menos las chispas, que miden 32.
+            let lado = if d.imagen.to_lowercase().contains("spark") { 32.0 } else { 64.0 };
+            Some((d.donde.clone(), Chispa { escala: d.escala, giro: d.giro, lado, aparte: false }, malla.clone(), material))
+        };
+        l.iter().enumerate().filter_map(uno).collect()
     }
 
     /// Las partes de un archivo con el brillo de un objeto encima.
@@ -511,6 +566,7 @@ fn montar(
     padres: Query<&ChildOf>,
     catalogos: Res<crate::actores::Catalogos>,
     mut imagenes: ResMut<Assets<Image>>,
+    mut mallas: ResMut<Assets<Mesh>>,
     (mut materiales, mut reflejos, mut vivos): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<MaterialReflejo>>, ResMut<Vivos>),
 ) {
     // Lo que se desmonta en esta pasada, con todo lo que cuelga de ello.
@@ -542,6 +598,23 @@ fn montar(
             let padre = h.padre.and_then(|p| juntas.get(p)).copied().unwrap_or(raiz);
             juntas.push(commands.spawn((a_transform(h.reposo), Visibility::default(), ChildOf(padre))).id());
         }
+        let luces = figuras.encender(&f.esqueleto, &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos });
+        for (donde, chispa, malla, material) in luces {
+            for d in donde {
+                let hueso = match &d {
+                    Donde::Origen => Some(raiz),
+                    Donde::Numero(n) => juntas.get(*n).copied(),
+                    Donde::Nombre(n) => cuerpo.figura.huesos.iter().position(|h| h.nombre.eq_ignore_ascii_case(n)).and_then(|i| juntas.get(i)).copied(),
+                };
+                let Some(hueso) = hueso else { continue };
+                let mut e = commands.spawn((Chispa { aparte: f.capa.is_some(), ..chispa.clone() }, Mesh3d(malla.clone()), MeshMaterial3d(material.clone()), NotShadowCaster, ChildOf(hueso)));
+                if let Some(c) = f.capa {
+                    e.insert(RenderLayers::layer(c));
+                }
+            }
+        }
+        // Algunos objetos esconden una malla, segun su nivel.
+        let oculta = f.oculta.as_deref().or_else(|| catalogos.objetos.oculta(f.lustre?));
         for (i, l) in std::iter::once(Some(&cuerpo)).chain(piezas.iter().map(Option::as_ref)).enumerate() {
             let Some(l) = l else { continue };
             let ultima = juntas.last().copied().unwrap_or(raiz);
@@ -559,7 +632,7 @@ fn montar(
                 },
             );
             for p in partes.iter() {
-                if i == 0 && f.oculta.as_ref().is_some_and(|o| o.eq_ignore_ascii_case(&p.textura)) {
+                if i == 0 && oculta.is_some_and(|o| o.eq_ignore_ascii_case(&p.textura)) {
                     continue;
                 }
                 let mut m = commands.spawn((
@@ -683,12 +756,16 @@ impl Plugin for FigurasPlugin {
             ("Skill/fenril_black.glb", brillan(&[1], [1.0; 3])),
         ];
         let monturas = monturas.map(|(a, e)| (a.to_owned(), e));
-        let estilos = de_monstruos.chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
-        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, con_brillo: HashMap::new() })
+        // Un estilo manda sobre un efecto: va despues.
+        let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
+        let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
+        let estilos = de_efectos.chain(de_monstruos).chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
+        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
             .add_plugins(MaterialPlugin::<MaterialReflejo>::default())
             .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)
             .add_systems(Update, latir)
+            .add_systems(PostUpdate, mirar.after(TransformSystems::Propagate).before(VisibilitySystems::CheckVisibility))
             .add_systems(PostUpdate, (montar, animar).chain().before(TransformSystems::Propagate));
     }
 }

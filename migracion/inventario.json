@@ -4545,14 +4545,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/guild_info.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original, probada con dos clientes: crear, entrar, miembros y disolver. Faltan alianzas, avisos y probar rangos y expulsar."
   },
   "pantalla:guild_make": {
    "nombre": "guild_make",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/guild_make.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original: nombre, editor del escudo y creacion, probada contra el servidor."
   },
   "pantalla:help_window": {
    "nombre": "help_window",
@@ -4755,7 +4755,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/mix_inventory.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original; el servidor da la receta, la probabilidad y el precio. Probada haciendo una pocion. Faltan engarces y probar las demas ventanas de mezcla."
   },
   "pantalla:move_command": {
    "nombre": "move_command",
@@ -5021,7 +5021,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/window_menu.rml",
    "estado": "parcial",
-   "nota": "Su pantalla original. Sistema, party, viajar y mapa; faltan ayuda, gremio y Gens."
+   "nota": "Su pantalla original. Sistema, gremio, party, viajar y mapa; faltan ayuda y Gens."
   },
   "pantalla:window_shell": {
    "nombre": "window_shell",

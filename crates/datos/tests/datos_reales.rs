@@ -139,6 +139,7 @@ fn las_reglas_van_dentro_del_programa() {
     assert_eq!(fuente.suma_textura, [3]);
     assert!(reglas::de(1, 130).oculto);
     assert_eq!(reglas::de(200, 0), reglas::Regla::default());
+    assert_eq!(reglas::mezclas()["goblinNormal"][&3].nombre, "Objeto +10");
 }
 
 #[test]

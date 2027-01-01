@@ -11885,7 +11885,7 @@
  },
  "pantalla:mix_inventory": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original; el servidor da la receta, la probabilidad y el precio. Probada haciendo una pocion. Faltan engarces y probar las demas ventanas de mezcla."
  },
  "pantalla:msg_win": {
   "estado": "parcial",

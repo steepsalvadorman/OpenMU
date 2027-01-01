@@ -81,6 +81,8 @@ pub struct ModeloObjeto {
     pub render_style: Option<String>,
     /// Los valores que pone el objeto en su estilo.
     pub render_style_values: serde_json::Map<String, serde_json::Value>,
+    pub effect: Option<String>,
+    pub effect_values: serde_json::Map<String, serde_json::Value>,
     pub inventory: Colocacion,
     pub ground: Colocacion,
     glow: Brillo,
@@ -139,6 +141,17 @@ impl Objetos {
 
     pub fn modelo(&self, grupo: u8, numero: u16) -> Option<&ModeloObjeto> {
         self.modelos.get(&(grupo, numero))
+    }
+
+    /// La malla que no se dibuja, que en algunos objetos depende del nivel.
+    pub fn oculta(&self, l: Lustre) -> Option<&str> {
+        let v = &self.modelo(l.grupo, l.numero)?.effect_values;
+        v.get("hiddenMesh").or_else(|| v.get(&format!("hiddenMeshAtLevel{}", l.nivel)))?.as_str()
+    }
+
+    /// Cada archivo de modelo con efecto propio.
+    pub fn con_efecto(&self) -> impl Iterator<Item = (&str, &str, &ModeloObjeto)> {
+        self.modelos.values().filter_map(|m| Some((m.archivo()?, m.effect.as_deref()?, m)))
     }
 
     /// Lo que cambia en su dibujo por su nivel y sus opciones. `None` si se dibuja tal cual.

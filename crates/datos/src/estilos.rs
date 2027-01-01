@@ -184,7 +184,8 @@ fn se_dibuja(c: Option<&Value>) -> bool {
         "place" => v == "worn",
         "withoutBuff" | "notAnimation" | "opacityAbove" => true,
         "level" => v.get(0).and_then(Value::as_u64) == Some(0),
-        "hiddenMesh" => v == "none",
+        // Con una malla escondida por el nivel, la capa se pide igual: la esconde quien la monta.
+        "hiddenMesh" => v.is_string(),
         "cycleHalf" => v.get("half").is_some_and(|h| h == "first"),
         _ => false,
     })
@@ -209,7 +210,41 @@ fn luz(v: &Value) -> Option<[Numero; 3]> {
 
 /// Todos los estilos, sin los valores que pone cada objeto.
 #[derive(Debug, Default)]
-pub struct Estilos(HashMap<String, Vec<Map<String, Value>>>);
+pub struct Estilos {
+    estilos: HashMap<String, Vec<Map<String, Value>>>,
+    efectos: HashMap<String, Efecto>,
+    /// La imagen de cada destello, respecto a la carpeta de datos.
+    imagenes: HashMap<String, String>,
+}
+
+/// Lo que hace un objeto ademas de dibujarse: cambia su brillo y enciende luces sobre sus huesos.
+#[derive(Deserialize, Debug, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct Efecto {
+    name: String,
+    values_before: Vec<Map<String, Value>>,
+    on_bones: Vec<Map<String, Value>>,
+}
+
+/// Un hueso, por su nombre o su numero.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Donde {
+    Origen,
+    Nombre(String),
+    Numero(usize),
+}
+
+/// Una luz que mira a la camara y se suma a lo de detras.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Destello {
+    pub imagen: String,
+    pub donde: Vec<Donde>,
+    /// Respecto al tamano de la imagen, en unidades del MU por pixel.
+    pub escala: Numero,
+    pub color: [Numero; 3],
+    /// En grados.
+    pub giro: Numero,
+}
 
 impl Estilos {
     pub fn cargar(datos: &Path) -> Result<Self, Error> {
@@ -223,11 +258,58 @@ impl Estilos {
             layers: Vec<Map<String, Value>>,
         }
         let a: Archivo = tabla(&datos.join("Effects/RenderStyles.json"))?;
-        Ok(Self(a.looks.into_iter().map(|l| (l.name, l.layers)).collect()))
+        #[derive(Deserialize)]
+        struct Efectos {
+            looks: Vec<Efecto>,
+        }
+        let e: Efectos = tabla(&datos.join("Effects/Effects.json"))?;
+        Ok(Self {
+            estilos: a.looks.into_iter().map(|l| (l.name, l.layers)).collect(),
+            efectos: e.looks.into_iter().map(|e| (e.name.clone(), e)).collect(),
+            imagenes: serde_json::from_str(include_str!("../reglas/sprites.json")).unwrap_or_default(),
+        })
     }
 
     pub fn nombres(&self) -> impl Iterator<Item = &str> {
-        self.0.keys().map(String::as_str)
+        self.estilos.keys().map(String::as_str)
+    }
+
+    /// El estilo de un objeto que no tiene uno, pero cuyo efecto hace brillar una malla.
+    pub fn de_efecto(&self, efecto: &str, valores: &Map<String, Value>) -> Option<Estilo> {
+        let cero = Numero::Fijo(0.0);
+        let (mut malla, mut fuerza, mut corre) = (None, Numero::Fijo(1.0), [cero; 2]);
+        for v in self.efectos.get(efecto)?.values_before.iter().filter(|v| se_dibuja(v.get("onlyWhen"))) {
+            let numero = |k, sin| campo(v, valores, k).and_then(Numero::leer).unwrap_or(sin);
+            malla = campo(v, valores, "glowMesh").and_then(Malla::leer).or(malla);
+            fuerza = numero("glowStrength", fuerza);
+            corre = [numero("scrollU", corre[0]), numero("scrollV", corre[1])];
+        }
+        let m = vec![malla?];
+        Some(Estilo {
+            capas: vec![
+                Capa { mallas: Mallas::Menos(m.clone()), ..Capa::simple(Tipo::Textura) },
+                Capa { mallas: Mallas::Solo(m), suma: true, fuerza, corre, ..Capa::simple(Tipo::Textura) },
+            ],
+        })
+    }
+
+    /// Las luces que enciende un efecto sobre los huesos del modelo.
+    pub fn destellos(&self, efecto: &str) -> Vec<Destello> {
+        let Some(e) = self.efectos.get(efecto) else { return vec![] };
+        let uno = |d: &Map<String, Value>| {
+            // Las particulas y las que oscurecen lo de detras aun no se dibujan.
+            let imagen = self.imagenes.get(d.get("sprite")?.as_str()?).filter(|_| !d.contains_key("subType"))?.clone();
+            let hueso = |v: &Value| v.as_str().map(|n| Donde::Nombre(n.to_owned())).or_else(|| v.as_u64().and_then(|n| usize::try_from(n).ok()).map(Donde::Numero));
+            let donde = d.get("bones").and_then(Value::as_array).map_or_else(|| vec![Donde::Origen], |l| l.iter().filter_map(hueso).collect());
+            Some(Destello {
+                imagen,
+                donde,
+                escala: d.get("scale").and_then(Numero::leer)?,
+                color: d.get("color").and_then(luz)?,
+                giro: d.get("rotation").and_then(Numero::leer).unwrap_or(Numero::Fijo(0.0)),
+            })
+        };
+        e.on_bones.iter().filter_map(uno).collect()
     }
 
     /// El estilo de un modelo, con sus valores propios (`renderStyleValues`).
@@ -235,7 +317,7 @@ impl Estilos {
         let uno = Numero::Fijo(1.0);
         let mut antes = [uno; 3];
         let mut capas = vec![];
-        for c in self.0.get(nombre)? {
+        for c in self.estilos.get(nombre)? {
             let campo = |k| campo(c, valores, k);
             if let Some(l) = campo("light").and_then(luz) {
                 antes = l;
