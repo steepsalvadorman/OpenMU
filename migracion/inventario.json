@@ -4503,14 +4503,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/generic_confirm_dialog.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original: preguntas y cantidades de zen. Faltan el teclado de clave y el progreso."
   },
   "pantalla:generic_menu_dialog": {
    "nombre": "generic_menu_dialog",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/generic_menu_dialog.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original, con el menu del juego: salir, servidor y personaje. Faltan los menus de los NPC."
   },
   "pantalla:gens_ranking": {
    "nombre": "gens_ranking",
@@ -4748,7 +4748,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/mini_map.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original con la imagen girada y las marcas. Falta el nombre de la marca bajo el raton."
   },
   "pantalla:mix_inventory": {
    "nombre": "mix_inventory",
@@ -4804,7 +4804,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/my_inventory.rml",
    "estado": "parcial",
-   "nota": "Su pantalla original con objetos en 3D; coger, dejar, ponerse, tirar y usar con el raton. Faltan reparar, tienda personal y ampliaciones."
+   "nota": "Su pantalla original con objetos en 3D; coger, dejar, ponerse, tirar, usar y reparar. Faltan tienda personal y ampliaciones."
   },
   "pantalla:my_quest_info": {
    "nombre": "my_quest_info",
@@ -4846,7 +4846,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/npc_shop.rml",
    "estado": "parcial",
-   "nota": "Su pantalla original; compra y vende. Falta reparar e impuestos."
+   "nota": "Su pantalla original; compra, vende y manda reparar. Falta ensenar el precio e impuestos."
   },
   "pantalla:option_window": {
    "nombre": "option_window",
@@ -4860,14 +4860,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/party_info.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original con datos del servidor, probada con dos clientes: invitar, aceptar, expulsar y salir."
   },
   "pantalla:party_list": {
    "nombre": "party_list",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/party_list.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original con datos del servidor, probada con dos clientes. Falta elegir a quien va una habilidad."
   },
   "pantalla:pet_info": {
    "nombre": "pet_info",
@@ -4965,7 +4965,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/storage.rml",
    "estado": "parcial",
-   "nota": "Su pantalla original; guarda y saca objetos. Falta el zen, la clave y la ampliacion."
+   "nota": "Su pantalla original; guarda y saca objetos y zen. Falta la clave y la ampliacion."
   },
   "pantalla:storage_ext": {
    "nombre": "storage_ext",
@@ -5007,7 +5007,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/trade.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original, probada con dos clientes: objetos, zen, aceptar y cancelar. Falta el aviso de objetos cambiados y el gremio."
   },
   "pantalla:united_market_place": {
    "nombre": "united_market_place",
@@ -5021,14 +5021,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/window_menu.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original. Sistema, party, viajar y mapa; faltan ayuda, gremio y Gens."
   },
   "pantalla:window_shell": {
    "nombre": "window_shell",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/window_shell.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Es el marco de los menus."
   },
   "pantalla:workspace": {
    "nombre": "workspace",

@@ -2,7 +2,7 @@
 
 use crate::{
     actores::{Actor, Heroe},
-    charla::{Entrada, Panel},
+    charla::Panel,
     mapas::Terreno,
     mundo::Fase,
     pantallas::{Abierta, Suceso},
@@ -100,7 +100,7 @@ fn lados() -> Vec<Valor> {
 
 fn abrir(
     teclas: Res<ButtonInput<KeyCode>>,
-    escribe: Query<(), With<Entrada>>,
+    escribe: Query<(), With<crate::ventanas::Cuadro>>,
     mut sucesos: MessageReader<Suceso>,
     terreno: Res<Terreno>,
     datos: Res<crate::Datos>,

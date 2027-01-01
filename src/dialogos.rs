@@ -6,8 +6,9 @@ use crate::{
     guion::Orden,
     mundo::{Fase, Red},
     pantallas::{Abierta, Suceso},
+    ventanas::Cuadro,
 };
-use bevy::prelude::*;
+use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText};
 use mu_red::paquetes::envio;
 use mu_rml::Valor;
 use std::collections::VecDeque;
@@ -25,6 +26,8 @@ pub enum Accion {
 enum Dialogo {
     Pregunta { lineas: Vec<String>, si: Accion, no: Accion },
     Menu(Vec<(&'static str, Accion)>),
+    /// Pide una cantidad y envia el mensaje que sale de ella.
+    Cantidad { linea: &'static str, mensaje: fn(u32) -> Vec<u8> },
 }
 
 #[derive(Resource, Default)]
@@ -36,6 +39,10 @@ impl Dialogos {
         if self.0.len() < 8 {
             self.0.push_back(Dialogo::Pregunta { lineas, si, no });
         }
+    }
+
+    pub fn pedir(&mut self, linea: &'static str, mensaje: fn(u32) -> Vec<u8>) {
+        self.0.push_back(Dialogo::Cantidad { linea, mensaje });
     }
 
     pub fn menu_del_juego(&mut self) {
@@ -63,11 +70,15 @@ impl Plugin for DialogosPlugin {
             // Antes que las demas ventanas, que tambien se cierran con Escape en este fotograma.
             .add_systems(PreUpdate, escape.after(bevy::input::InputSystems).run_if(in_state(Fase::Mundo)))
             .add_systems(OnExit(Fase::Mundo), |mut d: ResMut<Dialogos>| d.0.clear())
-            .add_systems(Update, (atender.run_if(resource_exists::<Red>), pintar.run_if(resource_changed::<Dialogos>)).chain());
+            .add_systems(Update, (atender.run_if(resource_exists::<Red>), pintar.run_if(resource_changed::<Dialogos>), enfocar).chain());
     }
 }
 
 fn escape(mut teclas: ResMut<ButtonInput<KeyCode>>, mut dialogos: ResMut<Dialogos>, panel: Res<Panel>, bolsa: Res<Bolsa>, escribe: Query<(), With<Entrada>>, mut respuestas: MessageWriter<Suceso>) {
+    if dialogos.hay() && teclas.just_pressed(KeyCode::Enter) {
+        teclas.clear_just_pressed(KeyCode::Enter);
+        respuestas.write(Suceso { pantalla: "generic_confirm_dialog", nombre: "gcd_primary_click".into(), argumentos: vec![] });
+    }
     if !teclas.just_pressed(KeyCode::Escape) {
         return;
     }
@@ -80,7 +91,16 @@ fn escape(mut teclas: ResMut<ButtonInput<KeyCode>>, mut dialogos: ResMut<Dialogo
     }
 }
 
-fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>) {
+/// El cuadro de la cantidad recibe las teclas nada mas abrirse.
+fn enfocar(nuevos: Query<Entity, Added<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>) {
+    for e in &nuevos {
+        if padres.iter_ancestors(e).any(|p| ventanas.contains(p)) {
+            foco.set(e, FocusCause::Navigated);
+        }
+    }
+}
+
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut bolsa: ResMut<Bolsa>, mut foco: ResMut<InputFocus>) {
     let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
         "gcd_primary_click" => Some(Some(0)),
         "gcd_cancel_click" => Some(None),
@@ -92,6 +112,22 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
     for cual in pulsados.chain(escritos) {
         let Some(d) = dialogos.0.pop_front() else { return };
         let accion = match (d, cual) {
+            (Dialogo::Cantidad { mensaje, .. }, Some(0)) => {
+                let escrito = campos.iter().find(|(e, _)| padres.iter_ancestors(*e).any(|p| ventanas.contains(p)));
+                let cifras: String = escrito.map(|(_, t)| t.value().into_iter().flat_map(str::chars).filter(char::is_ascii_digit).collect()).unwrap_or_default();
+                foco.clear();
+                match cifras.parse() {
+                    Ok(n) => {
+                        bolsa.poner_zen(n);
+                        Accion::Enviar(mensaje(n))
+                    }
+                    Err(_) => Accion::Nada,
+                }
+            }
+            (Dialogo::Cantidad { .. }, _) => {
+                foco.clear();
+                Accion::Nada
+            }
             (Dialogo::Pregunta { si, .. }, Some(0)) => si,
             (Dialogo::Pregunta { no, .. }, _) => no,
             (Dialogo::Menu(b), Some(n)) => b.into_iter().nth(n).map_or(Accion::Nada, |(_, a)| a),
@@ -119,6 +155,17 @@ fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity,
             "generic_confirm_dialog",
             Valor::mapa([
                 ("lines", lineas.iter().map(|l| linea(l)).collect::<Vec<_>>().into()),
+                ("show_cancel", true.into()),
+                ("primary_is_stock_ok", true.into()),
+                ("cancel_is_stock_cancel", true.into()),
+                ("canvas_top", Valor::Numero(0.0)),
+            ]),
+        ),
+        Dialogo::Cantidad { linea: t, .. } => (
+            "generic_confirm_dialog",
+            Valor::mapa([
+                ("lines", vec![linea(t)].into()),
+                ("has_input", true.into()),
                 ("show_cancel", true.into()),
                 ("primary_is_stock_ok", true.into()),
                 ("cancel_is_stock_cancel", true.into()),

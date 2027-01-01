@@ -32,9 +32,30 @@ pub struct Miembro {
 #[derive(Resource, Default)]
 pub struct Grupo(pub Vec<Miembro>);
 
-/// `/party`: invita a quien este bajo el raton.
-#[derive(Message)]
-pub struct Invitar;
+/// `/party` y `/trade`: se dirigen a quien este bajo el raton.
+#[derive(Message, Clone, Copy)]
+pub enum Invitar {
+    Party,
+    Comercio,
+}
+
+impl Invitar {
+    /// La invitacion que pide una linea del chat.
+    pub fn de(linea: &str) -> Option<Self> {
+        match linea.trim().to_lowercase().as_str() {
+            "/party" => Some(Self::Party),
+            "/trade" => Some(Self::Comercio),
+            _ => None,
+        }
+    }
+
+    fn mensaje(self, id: u16) -> Vec<u8> {
+        match self {
+            Self::Party => envio::party_invite_request(id),
+            Self::Comercio => envio::trade_request(id),
+        }
+    }
+}
 
 #[derive(Component)]
 struct Tarjetas;
@@ -120,13 +141,11 @@ fn invitar(
     mut charla: ResMut<Charla>,
     red: Res<Red>,
 ) {
-    if pedidos.read().last().is_none() {
-        return;
-    }
+    let Some(pedido) = pedidos.read().last() else { return };
     let otros = jugadores.iter().filter(|(a, _)| a.id != red.yo());
     match bajo_el_raton(&ventana, *camara, otros) {
-        Some(id) => red.enviar(envio::party_invite_request(id)),
-        None => charla.decir("Pon el ratón sobre un jugador para invitarlo", "error"),
+        Some(id) => red.enviar(pedido.mensaje(id)),
+        None => charla.decir("Pon el ratón sobre un jugador", "error"),
     }
 }
 
@@ -222,8 +241,8 @@ pub fn ventana(g: &Grupo, lugares: &Lugares, yo: &str) -> Valor {
 fn ordenes(mut recibidas: MessageReader<Orden>, red: Res<Red>, grupo: Res<Grupo>, jugadores: Query<(&Actor, &Jugador)>) {
     for o in recibidas.read() {
         match o.nombre.as_str() {
-            "invitar" => match jugadores.iter().find(|(_, j)| j.nombre == o.resto.trim()) {
-                Some((a, _)) => red.enviar(envio::party_invite_request(a.id)),
+            "invitar" | "comerciar" => match jugadores.iter().find(|(_, j)| j.nombre == o.resto.trim()) {
+                Some((a, _)) => red.enviar(if o.nombre == "invitar" { Invitar::Party } else { Invitar::Comercio }.mensaje(a.id)),
                 None => warn!("No se ve a {}", o.resto),
             },
             "expulsar" => red.enviar(envio::party_player_kick_request(o.resto.trim().parse().unwrap_or_default())),

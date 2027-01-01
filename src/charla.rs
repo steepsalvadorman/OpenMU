@@ -252,8 +252,8 @@ fn escribir(
     if envia {
         let de = |n: u8| campos.iter().find(|(_, c, _)| c.orden == n).map(|(_, _, t)| t.value().into_iter().collect::<String>()).unwrap_or_default();
         let (quien, que) = (de(0), de(1));
-        if que.trim().eq_ignore_ascii_case("/party") {
-            invitar.write(crate::comunidad::Invitar);
+        if let Some(i) = crate::comunidad::Invitar::de(&que) {
+            invitar.write(i);
         } else {
             hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
         }
@@ -275,7 +275,7 @@ fn hablar(red: &Red, t: &str) {
     }
 }
 
-fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<Entrada>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, red: Res<Red>) {
+fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::ventanas::Cuadro>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, red: Res<Red>) {
     // Mientras se escribe, las letras son letras.
     if !escribe.is_empty() {
         return;

@@ -5,6 +5,7 @@ use crate::{
     combate::Ficha,
     ejes::*,
     figuras::{Figurante, Gesto},
+    dialogos::{Accion, Dialogos},
     guion::{Orden, decir},
     iconos::Iconos,
     mapas::{Llegada, Terreno},
@@ -30,6 +31,9 @@ pub enum Almacen {
     Mochila,
     Baul,
     Tienda,
+    /// Lo que se ofrece a otro jugador, y lo que ofrece el.
+    Trato,
+    Ajeno,
 }
 
 impl Almacen {
@@ -39,6 +43,7 @@ impl Almacen {
             Self::Mochila => 0,
             Self::Baul => 2,
             Self::Tienda => 5,
+            Self::Trato | Self::Ajeno => 1,
         }
     }
 }
@@ -55,7 +60,30 @@ pub struct Bolsa {
     /// El movimiento que espera respuesta.
     moviendo: Option<(Almacen, u8)>,
     zen_baul: u32,
+    /// El comercio abierto con otro jugador.
+    pub trato: Option<Trato>,
+    ofrecido: BTreeMap<u8, Objeto>,
+    ajeno: BTreeMap<u8, Objeto>,
+    /// El martillo esta en la mano: el siguiente clic repara. Dice si lo hace uno mismo o el herrero.
+    repara: Option<bool>,
 }
+
+/// Lo que se sabe de un comercio.
+#[derive(Clone, Debug, Default)]
+pub struct Trato {
+    pub quien: String,
+    nivel: u16,
+    /// El zen que ofrece cada uno, y el que se acaba de pedir poner.
+    zen: (u32, u32),
+    pedido: u32,
+    /// Quien esta conforme: uno mismo y el otro.
+    conformes: (bool, bool),
+    /// Tras un cambio en la oferta hay que esperar para aceptar, y asi dar tiempo a verlo.
+    espera: f32,
+}
+
+/// Lo que espera el original, en segundos.
+const ESPERA_TRATO: f32 = 1.5;
 
 impl Bolsa {
     fn de(&mut self, a: Almacen) -> &mut BTreeMap<u8, Objeto> {
@@ -63,6 +91,8 @@ impl Bolsa {
             Almacen::Mochila => &mut self.mochila,
             Almacen::Baul => &mut self.baul,
             Almacen::Tienda => &mut self.tienda,
+            Almacen::Trato => &mut self.ofrecido,
+            Almacen::Ajeno => &mut self.ajeno,
         }
     }
 
@@ -71,6 +101,24 @@ impl Bolsa {
             Almacen::Mochila => &self.mochila,
             Almacen::Baul => &self.baul,
             Almacen::Tienda => &self.tienda,
+            Almacen::Trato => &self.ofrecido,
+            Almacen::Ajeno => &self.ajeno,
+        }
+    }
+
+    pub fn poner_zen(&mut self, n: u32) {
+        if let Some(t) = &mut self.trato {
+            t.pedido = n;
+        }
+    }
+
+    /// Cambio lo que se ofrece: uno deja de estar conforme.
+    fn reofrecer(&mut self, red: &Red) {
+        if let Some(t) = &mut self.trato {
+            t.espera = ESPERA_TRATO;
+            if std::mem::take(&mut t.conformes.0) {
+                red.enviar(envio::trade_button_state_change(0));
+            }
         }
     }
 }
@@ -115,7 +163,7 @@ impl Plugin for BolsaPlugin {
                 Update,
                 (
                     (teclas, pintar.run_if(hay_que_pintar), vestir_heroe.run_if(resource_changed::<Bolsa>), ordenes).chain(),
-                    (en_la_mano, botones),
+                    (en_la_mano, botones, esperar_trato),
                     senalar.before(crate::actores::elegir_destino),
                     (ir_a_recoger, carteles, limpiar_suelo),
                 )
@@ -149,6 +197,9 @@ fn recibir(
     catalogos: Res<Catalogos>,
     terreno: Option<Res<Terreno>>,
     suelo: Query<(Entity, &EnSuelo)>,
+    red: Res<Red>,
+    mut dialogos: ResMut<Dialogos>,
+    mut charla: ResMut<crate::charla::Charla>,
 ) {
     let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), nombre: String, modelo: Option<&str>, lustre: Option<Lustre>, giro: [f32; 3]| {
         for (e, _) in suelo.iter().filter(|(_, s)| s.id == id) {
@@ -185,11 +236,15 @@ fn recibir(
             bolsa.moviendo = None;
         } else if let Some(a) = juego::ItemMoved::leer(m) {
             let destino = match a.target_storage_type() {
+                1 => Almacen::Trato,
                 2 => Almacen::Baul,
                 _ => Almacen::Mochila,
             };
             if let Some((de, hueco)) = bolsa.moviendo.take() {
                 bolsa.de(de).remove(&hueco);
+                if de == Almacen::Trato || destino == Almacen::Trato {
+                    bolsa.reofrecer(&red);
+                }
             }
             if let Some((o, _)) = Objeto::leer(a.item_data()) {
                 bolsa.de(destino).insert(a.target_slot(), o);
@@ -224,6 +279,57 @@ fn recibir(
                     bolsa.de(de).remove(&hueco);
                 }
             }
+        } else if let Some(p) = juego::TradeRequest::leer(m) {
+            dialogos.preguntar(
+                vec![p.name(), "quiere comerciar contigo".into()],
+                Accion::Enviar(envio::trade_request_response(true)),
+                Accion::Enviar(envio::trade_request_response(false)),
+            );
+        } else if let Some(r) = juego::TradeRequestAnswer::leer(m) {
+            if r.accepted() {
+                let t = Trato { quien: r.name(), nivel: r.trade_partner_level(), ..default() };
+                *bolsa = Bolsa { mochila: std::mem::take(&mut bolsa.mochila), visible: true, abierto: Some(Almacen::Trato), trato: Some(t), ..default() };
+            } else {
+                charla.decir("El otro jugador no quiere comerciar ahora", "error");
+            }
+        } else if let Some(a) = juego::TradeItemAdded::leer(m) {
+            if let Some((o, _)) = Objeto::leer(a.item_data()) {
+                bolsa.ajeno.insert(a.to_slot(), o);
+                bolsa.reofrecer(&red);
+            }
+        } else if let Some(r) = juego::TradeItemRemoved::leer(m) {
+            bolsa.ajeno.remove(&r.slot());
+            bolsa.reofrecer(&red);
+        } else if juego::TradeMoneySetResponse::leer(m).is_some() {
+            if let Some(t) = &mut bolsa.trato {
+                t.zen.0 = t.pedido;
+            }
+            bolsa.reofrecer(&red);
+        } else if let Some(z) = juego::TradeMoneyUpdate::leer(m) {
+            if let Some(t) = &mut bolsa.trato {
+                t.zen.1 = z.money_amount();
+            }
+            bolsa.reofrecer(&red);
+        } else if let Some(s) = juego::TradeButtonStateChanged::leer(m) {
+            if let Some(t) = &mut bolsa.trato {
+                t.conformes = match s.state() {
+                    0 => (t.conformes.0, false),
+                    1 => (t.conformes.0, true),
+                    2 => (false, false),
+                    _ => t.conformes,
+                };
+            }
+        } else if let Some(f) = juego::TradeFinished::leer(m) {
+            if bolsa.trato.is_some() {
+                *bolsa = Bolsa { mochila: std::mem::take(&mut bolsa.mochila), ..default() };
+            }
+            charla.decir(match f.result() {
+                1 => "Comercio terminado",
+                2 => "Comercio cancelado: no hay sitio en la mochila",
+                3 => "El comercio se canceló por tardar demasiado",
+                4 => "Alguno de esos objetos no se puede comerciar",
+                _ => "Comercio cancelado",
+            }, if f.result() == 1 { "system" } else { "error" });
         } else if let Some(d) = juego::ItemsDropped::leer(m) {
             for (id, _, casilla, o) in Objeto::suelo(d.items(), d.item_count()) {
                 let modelo = catalogos.objetos.modelo(o.grupo, o.numero);
@@ -259,10 +365,10 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, foco: Res<bevy::input_focus::InputF
     }
     let cerrar = teclas.just_pressed(KeyCode::Escape) && b.visible;
     if cerrar || teclas.any_just_pressed([KeyCode::KeyI, KeyCode::KeyV]) {
-        b.visible = !b.visible && !cerrar;
-        b.en_mano = None;
-        if !b.visible && b.abierto.take().is_some() {
-            red.enviar(envio::close_npc_request());
+        if b.visible {
+            self::cerrar(&mut b, &red);
+        } else {
+            b.visible = true;
         }
     }
     // Q, W, E y R beben lo primero que haya de su clase: vida, mana, escudo y antidoto.
@@ -355,7 +461,48 @@ fn rejilla(b: &Bolsa, a: Almacen, primero: u8, filas: u8, c: &Catalogos) -> Valo
     celdas.collect::<Vec<_>>().into()
 }
 
-fn pintar(mut commands: Commands, b: Res<Bolsa>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
+/// Los datos de la ventana de comercio.
+fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
+    let t = b.trato.clone().unwrap_or_default();
+    let tramo = [400, 300, 200, 100, 50].into_iter().find(|n| t.nivel >= *n).unwrap_or(10);
+    Valor::mapa([
+        ("text_px", Valor::Numero(8.0)),
+        ("big_text_px", Valor::Numero(9.0)),
+        ("title", "Comercio".into()),
+        ("partner_cells", rejilla(b, Almacen::Ajeno, 0, 4, c)),
+        ("grid_cells", rejilla(b, Almacen::Trato, 0, 4, c)),
+        ("your_guild_visible", false.into()),
+        ("your_id_text", t.quien.as_str().into()),
+        ("your_level_text", format!("Nivel {}", t.nivel).into()),
+        ("your_level_bucket", Valor::Numero(tramo.into())),
+        ("your_gold_text", dinero(t.zen.1).0.into()),
+        ("your_gold_tier", dinero(t.zen.1).1.into()),
+        ("your_confirm_checked", t.conformes.1.into()),
+        ("my_id_text", yo.into()),
+        ("my_gold_text", dinero(t.zen.0).0.into()),
+        ("my_gold_tier", dinero(t.zen.0).1.into()),
+        ("my_confirm_checked", t.conformes.0.into()),
+        ("my_confirm_waiting", (t.espera > 0.0).into()),
+        ("warning_label", "Atención".into()),
+        ("warning_opacity", Valor::Numero(1.0)),
+        ("notice_line1", "Revisa el nivel del jugador".into()),
+        ("notice_line2", "y los objetos antes".into()),
+        ("notice_line3", "de aceptar.".into()),
+    ])
+}
+
+/// Cuenta la espera para poder aceptar.
+fn esperar_trato(tiempo: Res<Time>, mut b: ResMut<Bolsa>) {
+    let Some(t) = &mut b.bypass_change_detection().trato else { return };
+    if t.espera > 0.0 {
+        t.espera -= tiempo.delta_secs();
+        if t.espera <= 0.0 {
+            b.set_changed();
+        }
+    }
+}
+
+fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
     let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
     if b.visible {
         let (zen, tono) = dinero(ficha.zen);
@@ -378,9 +525,12 @@ fn pintar(mut commands: Commands, b: Res<Bolsa>, ficha: Res<Ficha>, catalogos: R
                 ("zen_tier".into(), dinero(b.zen_baul).1.into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Baul, 0, 15, &catalogos)),
             ]))),
+            Some(Almacen::Trato | Almacen::Ajeno) => quiero.push(("trade", 190.0, trato_rml(&b, &catalogos, yo.single().map_or("", |j| &j.nombre)))),
             Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
                 letra,
                 ("title".into(), "Tienda".into()),
+                ("repair_visible".into(), true.into()),
+                ("repair_all_label".into(), "Reparar todo".into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 0, 15, &catalogos)),
             ]))),
             None => {}
@@ -426,6 +576,9 @@ fn decorar(
             "my_inventory" => Almacen::Mochila,
             "storage" => Almacen::Baul,
             "npc_shop" => Almacen::Tienda,
+            // Primero van las casillas del otro jugador y despues las propias.
+            "trade" if p.id == "partner_grid" || (p.id == "celda" && p.numero < 32) => Almacen::Ajeno,
+            "trade" => Almacen::Trato,
             _ => continue,
         };
         let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
@@ -434,7 +587,7 @@ fn decorar(
             let imagen = iconos.de(lustre(o), b.en_mano == Some((a, h)));
             commands.spawn((imagen, n, Pickable::IGNORE, ChildOf(e)));
         };
-        if p.id == "item_grid" {
+        if matches!(p.id.as_str(), "item_grid" | "partner_grid") {
             for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero) {
                 let i = h - primero;
                 let t = catalogos.objetos.objeto(o.grupo, o.numero);
@@ -449,7 +602,8 @@ fn decorar(
                 });
             }
         } else if p.id == "celda" {
-            if let Ok(n) = u8::try_from(p.numero) {
+            let n = if a == Almacen::Trato { p.numero.saturating_sub(32) } else { p.numero };
+            if let Ok(n) = u8::try_from(n) {
                 commands.entity(e).try_insert(Hueco(a, primero + n)).try_remove::<Pickable>();
             }
         } else if let Some((_, h)) = SITIOS.iter().find(|(id, _)| *id == p.id) {
@@ -498,19 +652,36 @@ fn en_la_mano(
 struct Llevado;
 
 /// Los botones de estas pantallas.
-fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Red>) {
-    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop")) {
-        if matches!(s.nombre.as_str(), "window_close" | "my_inventory_exit_click") {
-            cerrar(&mut b, &red);
+fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Red>, mut dialogos: ResMut<Dialogos>) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop" | "trade")) {
+        match s.nombre.as_str() {
+            "window_close" | "my_inventory_exit_click" | "trade_exit_click" => cerrar(&mut b, &red),
+            "my_inventory_repair_click" => b.repara = if b.repara.is_none() { Some(true) } else { None },
+            "npc_shop_repair_click" => b.repara = if b.repara.is_none() { Some(false) } else { None },
+            // 255 es todo lo que se lleva puesto.
+            "npc_shop_repair_all_click" => red.enviar(envio::repair_item_request(0xFF, false)),
+            "storage_insert_click" => dialogos.pedir("¿Cuánto zen quieres guardar?", |n| envio::vault_move_money_request(0, n)),
+            "storage_take_click" => dialogos.pedir("¿Cuánto zen quieres sacar?", |n| envio::vault_move_money_request(1, n)),
+            "trade_zen_click" => dialogos.pedir("¿Cuánto zen quieres ofrecer?", envio::set_trade_money),
+            "trade_my_confirm_click" => {
+                if let Some(t) = b.trato.as_mut().filter(|t| t.espera <= 0.0) {
+                    t.conformes.0 = !t.conformes.0;
+                    red.enviar(envio::trade_button_state_change(t.conformes.0.into()));
+                }
+            }
+            _ => {}
         }
     }
 }
 
 fn cerrar(b: &mut Bolsa, red: &Red) {
     b.visible = false;
-    b.en_mano = None;
-    if b.abierto.take().is_some() {
-        red.enviar(envio::close_npc_request());
+    (b.en_mano, b.repara) = (None, None);
+    match b.abierto.take() {
+        None => {}
+        // Lo ofrecido vuelve cuando el servidor lo confirma.
+        Some(Almacen::Trato | Almacen::Ajeno) => red.enviar(envio::trade_cancel()),
+        Some(_) => red.enviar(envio::close_npc_request()),
     }
 }
 
@@ -563,7 +734,16 @@ fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c
     let Ok(&hueco) = huecos.get(clic.entity) else { return };
     let hay = objeto_en(&b, hueco, &c);
     let derecho = clic.button == PointerButton::Secondary;
+    if let Some(propio) = b.repara {
+        // El martillo se guarda solo al pulsar fuera de un objeto.
+        match hay.filter(|_| hueco.0 == Almacen::Mochila) {
+            Some(h) => red.enviar(envio::repair_item_request(h, propio)),
+            None => b.repara = None,
+        }
+        return;
+    }
     match (hueco.0, hay, b.en_mano) {
+        (Almacen::Ajeno, ..) => {}
         (Almacen::Tienda, Some(h), None) => red.enviar(envio::buy_item_from_npc_request(h)),
         (Almacen::Tienda, _, Some((Almacen::Mochila, h))) => {
             (b.moviendo, b.en_mano) = (Some((Almacen::Mochila, h)), None);
@@ -771,6 +951,12 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
                     mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Mochila, a));
                 }
             }
+            "ofrecer" => {
+                if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
+                    mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Trato, a));
+                }
+            }
+            "trato" => decir(&serde_json::json!({"trato": b.trato.as_ref().map(|t| format!("{t:?}")), "ofrecido": b.ofrecido.len(), "ajeno": b.ajeno.values().map(|o| nombre(o, &c)).collect::<Vec<_>>(), "mochila": b.mochila.len()})),
             "guardar" | "sacar" => {
                 if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
                     let (x, y) = if o.nombre == "guardar" { (Almacen::Mochila, Almacen::Baul) } else { (Almacen::Baul, Almacen::Mochila) };
