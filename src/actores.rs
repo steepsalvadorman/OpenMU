@@ -174,16 +174,21 @@ pub fn casilla_del_raton(ventana: &Window, camara: (&Camera, &GlobalTransform), 
 }
 
 /// Clic o boton mantenido: camina hasta la casilla que hay bajo el raton.
-fn elegir_destino(
+pub fn elegir_destino(
     botones: Res<ButtonInput<MouseButton>>,
     encima: Res<RatonEnVentana>,
     ventana: Single<&Window, With<PrimaryWindow>>,
-    camara: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camara: Single<(&Camera, &GlobalTransform), With<crate::camara::CamaraMapa>>,
     terreno: Res<Terreno>,
     mut heroe: Query<&mut Actor, With<Heroe>>,
     mut ultimo: Local<Option<(i32, i32)>>,
     mut andar: MessageWriter<Andar>,
+    objetivo: Option<Res<crate::combate::Objetivo>>,
 ) {
+    // El combate lleva al heroe hasta su objetivo.
+    if objetivo.is_some_and(|o| o.0.is_some()) {
+        return;
+    }
     if !botones.pressed(MouseButton::Left) || (encima.0 && ultimo.is_none()) {
         *ultimo = None;
         return;

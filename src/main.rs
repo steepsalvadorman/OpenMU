@@ -4,13 +4,16 @@
 
 mod acciones;
 mod actores;
+mod bolsa;
 mod camara;
+mod combate;
 mod efectos;
 mod ejes;
 mod entrada;
 mod figuras;
 mod guion;
 mod hud;
+mod iconos;
 mod mapas;
 mod medir;
 mod mundo;
@@ -145,6 +148,8 @@ fn main() -> AppExit {
             hud::HudPlugin,
             medir::MedirPlugin,
             guion::GuionPlugin,
+            combate::CombatePlugin,
+            (bolsa::BolsaPlugin, iconos::IconosPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

@@ -13,6 +13,10 @@ use bevy::{
 #[derive(Resource)]
 struct Zoom(f32);
 
+/// La camara que mira el mapa; hay otra para los iconos.
+#[derive(Component)]
+pub struct CamaraMapa;
+
 pub struct CamaraPlugin;
 
 impl Plugin for CamaraPlugin {
@@ -29,6 +33,7 @@ impl Plugin for CamaraPlugin {
 
 fn crear(mut commands: Commands) {
     commands.spawn((
+        CamaraMapa,
         Camera3d::default(),
         Projection::from(PerspectiveProjection {
             // 40 grados en horizontal sobre una pantalla 4:3, como el original.
@@ -98,9 +103,9 @@ fn ambientar(
 fn seguir(
     mut rueda: MessageReader<MouseWheel>,
     mut zoom: ResMut<Zoom>,
-    heroe: Query<&Transform, (With<Heroe>, Without<Camera3d>)>,
+    heroe: Query<&Transform, (With<Heroe>, Without<CamaraMapa>)>,
     terreno: Option<Res<Terreno>>,
-    mut camara: Single<&mut Transform, With<Camera3d>>,
+    mut camara: Single<&mut Transform, With<CamaraMapa>>,
 ) {
     for r in rueda.read() {
         zoom.0 = (zoom.0 - r.y.signum() * 100.0).clamp(1000.0, 1700.0);

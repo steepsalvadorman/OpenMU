@@ -5,7 +5,7 @@
 use crate::ejes::*;
 use bevy::{
     asset::RenderAssetUsages,
-    camera::primitives::Aabb,
+    camera::{primitives::Aabb, visibility::RenderLayers},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
     prelude::*,
@@ -39,6 +39,8 @@ pub struct Figurante {
     pub colgados: Vec<Colgado>,
     /// Textura, sin extension, de una malla que no se dibuja.
     pub oculta: Option<String>,
+    /// Capa propia, para dibujarlo aparte del mapa.
+    pub capa: Option<usize>,
 }
 
 /// La accion que se reproduce.
@@ -75,8 +77,9 @@ impl Huesos {
         self.fuente.figura.acciones.get(self.accion).is_none_or(|a| self.cuadro >= (a.claves - 1) as f32)
     }
 
-    pub fn hueso(&self, i: usize) -> Option<Entity> {
-        self.juntas.get(i).copied()
+    /// Los fotogramas de una accion.
+    pub fn claves(&self, accion: usize) -> f32 {
+        self.fuente.figura.acciones.get(accion).map_or(1.0, |a| a.claves as f32)
     }
 
     /// Repite desde el principio la accion actual, por ejemplo otro golpe igual.
@@ -102,6 +105,8 @@ pub struct Lista {
     partes: Vec<Parte>,
     inversas: Handle<SkinnedMeshInverseBindposes>,
     caja: Aabb,
+    /// Las esquinas de su postura de reposo.
+    pub limites: (Vec3, Vec3),
 }
 
 struct Cruda {
@@ -112,6 +117,7 @@ struct Cruda {
     estilo: Option<Arc<Estilo>>,
     texturas: Vec<(PathBuf, Textura)>,
     caja: Aabb,
+    limites: (Vec3, Vec3),
 }
 
 enum Estado {
@@ -222,6 +228,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
     }
     // Las acciones salen bastante de la postura de reposo.
     let (centro, medio) = if minimo.x <= maximo.x { ((minimo + maximo) / 2.0, (maximo - minimo) / 2.0) } else { (Vec3::ZERO, Vec3::splat(100.0)) };
+    let limites = (centro - medio, centro + medio);
     let medio = medio + Vec3::splat(medio.max_element() * 0.8);
     let caja = Aabb::from_min_max(centro - medio, centro + medio);
     let de_capa = estilo.iter().flat_map(|e| &e.capas).map(|c| {
@@ -232,7 +239,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
         Some(t)
     });
     let de_capa = de_capa.collect();
-    Ok(Cruda { figura, mallas, de_capa, estilo, texturas: texturas.into_iter().collect(), caja })
+    Ok(Cruda { figura, mallas, de_capa, estilo, texturas: texturas.into_iter().collect(), caja, limites })
 }
 
 fn terminar(
@@ -294,7 +301,7 @@ fn terminar(
                 let inversas = inversas.add(SkinnedMeshInverseBindposes::from(
                     c.figura.huesos.iter().map(|h| h.inversa).collect::<Vec<_>>(),
                 ));
-                Estado::Lista(Arc::new(Lista { figura: c.figura, partes, inversas, caja: c.caja }))
+                Estado::Lista(Arc::new(Lista { figura: c.figura, partes, inversas, caja: c.caja, limites: c.limites }))
             }
             Err(e) => {
                 warn!("{archivo}: {e}");
@@ -377,6 +384,9 @@ fn montar(
                     l.caja,
                     ChildOf(e),
                 ));
+                if let Some(c) = f.capa {
+                    m.insert(RenderLayers::layer(c));
+                }
                 if p.suma_luz {
                     m.insert(NotShadowCaster);
                 }

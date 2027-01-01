@@ -7,8 +7,10 @@ pub mod aspecto;
 mod campos;
 pub mod cifrado;
 pub mod conexion;
+pub mod objeto;
 pub mod paquetes;
 pub mod sesion;
 
 pub use aspecto::{Aspecto, Puesto};
+pub use objeto::Objeto;
 pub use conexion::{Conexion, Error};

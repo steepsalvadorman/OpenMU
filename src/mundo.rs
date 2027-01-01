@@ -35,6 +35,25 @@ pub struct Red {
 }
 
 impl Red {
+    pub fn yo(&self) -> u16 {
+        self.yo
+    }
+
+    pub fn elegido(&self) -> Option<&Ficha> {
+        self.elegido.as_ref()
+    }
+
+    pub fn actor(&self, id: u16) -> Option<Entity> {
+        self.actores.get(&id).copied()
+    }
+
+    /// Quita a un actor, si su numero no es ya de otro.
+    pub fn olvidar(&mut self, id: u16, e: Entity) {
+        if self.actores.get(&id) == Some(&e) {
+            self.actores.remove(&id);
+        }
+    }
+
     pub fn enviar(&self, p: Vec<u8>) {
         // Un fallo aqui llega despues como conexion cerrada.
         if let Ok(c) = self.conexion.lock()

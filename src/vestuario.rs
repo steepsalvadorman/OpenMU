@@ -174,7 +174,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
         colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS });
     }
-    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, oculta: None }
+    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, ..default() }
 }
 
 /// La postura y su velocidad, segun lo que lleva y lo que hace.
@@ -331,7 +331,7 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
                     .map(|(p, parte)| objeto(p).unwrap_or_else(|| cuerpo(parte, Clase::Caballero, 0)))
                     .collect(),
             };
-            Figurante { esqueleto: JUGADOR.into(), piezas, colgados: armas.map(|(a, h)| colgar(a, h)).collect(), oculta: None }
+            Figurante { esqueleto: JUGADOR.into(), piezas, colgados: armas.map(|(a, h)| colgar(a, h)).collect(), ..default() }
         }
     })
 }
