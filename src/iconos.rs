@@ -14,7 +14,19 @@ use bevy::{
 use std::collections::{HashMap, HashSet, VecDeque};
 
 const CAPA: usize = 5;
-const LADO: u32 = 96;
+/// Lo que se sale un objeto de su hueco por cada lado: las espadas y las alas no caben, y el original no las corta.
+const MARGEN: f32 = 20.0;
+/// Pixeles de la imagen por cada punto de la interfaz.
+const DETALLE: f32 = 3.0;
+/// Puntos de la pantalla de 480 por cada unidad: el original mira a 200 de distancia con un angulo de un grado.
+const PUNTOS: f32 = 137.506;
+/// Donde va y como se ve un objeto que no dice otra cosa.
+const SITIO: [f32; 2] = [0.5, 0.6];
+const GIRO: [f32; 3] = [270.0, -10.0, 0.0];
+const ESCALA: f32 = 0.0025;
+
+/// Un objeto en un hueco de este tamano, en puntos.
+type Cual = (Lustre, (u16, u16));
 
 /// Dibuja la imagen de un objeto en la interfaz, tambien lo que solo suma luz.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
@@ -40,13 +52,13 @@ struct Hecho {
 
 #[derive(Resource, Default)]
 struct Hechos {
-    hechos: HashMap<Lustre, Hecho>,
-    cola: VecDeque<Lustre>,
+    hechos: HashMap<Cual, Hecho>,
+    cola: VecDeque<Cual>,
     /// El que se esta dibujando: sus entidades y los fotogramas que le quedan.
     ahora: Option<(Vec<Entity>, u8)>,
     /// Lo dibujado mientras se preparaban los sombreadores puede salir vacio: se repasa una vez.
-    repaso: VecDeque<(Lustre, f32)>,
-    repetidos: HashSet<Lustre>,
+    repaso: VecDeque<(Cual, f32)>,
+    repetidos: HashSet<Cual>,
 }
 
 /// Para pedir dibujos de objetos.
@@ -58,19 +70,25 @@ pub struct Iconos<'w> {
 }
 
 impl Iconos<'_> {
-    /// El dibujo de un objeto; aparece vacio y se rellena en unos fotogramas.
-    pub fn de(&mut self, lustre: Lustre, sombra: bool) -> MaterialNode<Dibujo> {
+    /// El dibujo de un objeto para un hueco de ese tamano, colocado encima; aparece vacio y se rellena en unos fotogramas.
+    pub fn de(&mut self, lustre: Lustre, sombra: bool, (x, y): (f32, f32), (ancho, alto): (f32, f32)) -> impl Bundle + use<> {
         let Hechos { hechos, cola, .. } = &mut *self.hechos;
-        let h = hechos.entry(lustre).or_insert_with(|| {
-            cola.push_back(lustre);
-            let tamano = Extent3d { width: LADO, height: LADO, depth_or_array_layers: 1 };
+        let cual = (lustre, (ancho.round() as u16, alto.round() as u16));
+        let (w, h) = (ancho + 2.0 * MARGEN, alto + 2.0 * MARGEN);
+        let hecho = hechos.entry(cual).or_insert_with(|| {
+            cola.push_back(cual);
+            let tamano = Extent3d { width: (w * DETALLE) as u32, height: (h * DETALLE) as u32, depth_or_array_layers: 1 };
             let mut i = Image::new_fill(tamano, TextureDimension::D2, &[0; 4], TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::all());
             i.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
             let imagen = self.imagenes.add(i);
             let mut dibujo = |opacidad| self.dibujos.add(Dibujo { imagen: imagen.clone(), opacidad });
             Hecho { entero: dibujo(1.0), sombra: dibujo(0.35), imagen }
         });
-        MaterialNode(if sombra { h.sombra.clone() } else { h.entero.clone() })
+        (
+            MaterialNode(if sombra { hecho.sombra.clone() } else { hecho.entero.clone() }),
+            Node { position_type: PositionType::Absolute, left: px(x - MARGEN), top: px(y - MARGEN), width: px(w), height: px(h), ..default() },
+            Pickable::IGNORE,
+        )
     }
 }
 
@@ -109,7 +127,8 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
         }
         return;
     }
-    let Some(&lustre) = iconos.cola.front() else { return };
+    let Some(&cual) = iconos.cola.front() else { return };
+    let (lustre, (ancho, alto)) = cual;
     let (g, n) = (lustre.grupo, lustre.numero);
     let modelo = catalogos.objetos.modelo(g, n);
     let Some(archivo) = modelo.and_then(|m| m.archivo()) else {
@@ -119,24 +138,20 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
     // Con el modelo ya leido, el dibujo sale completo.
     let Some(lista) = figuras.bypass_change_detection().pedir(archivo) else { return };
     iconos.cola.pop_front();
-    let (Some(l), Some(destino)) = (lista, iconos.hechos.get(&lustre).map(|h| h.imagen.clone())) else { return };
-    let giro = modelo.and_then(|m| m.inventory.rotation).unwrap_or([270.0, 0.0, 0.0]);
+    let (Some(_), Some(destino)) = (lista, iconos.hechos.get(&cual).map(|h| h.imagen.clone())) else { return };
+    let c = modelo.map(|m| m.inventory.clone()).unwrap_or_default();
     // En el inventario el original mira los ejes del MU de frente: x a la derecha, y hacia arriba.
-    let giro = rot_mu(giro) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
-    let (a, b) = l.limites;
-    let esquinas = (0..8).map(|i| giro * Vec3::new(if i & 1 == 0 { a.x } else { b.x }, if i & 2 == 0 { a.y } else { b.y }, if i & 4 == 0 { a.z } else { b.z }));
-    let (minimo, maximo) = esquinas.fold((Vec3::MAX, Vec3::MIN), |(a, b), p| (a.min(p), b.max(p)));
-    let centro = (minimo + maximo) / 2.0;
-    // El hueco tiene la forma del objeto: se ajusta a los dos lados.
-    let o = catalogos.objetos.objeto(g, n);
-    let (w, h) = o.map_or((1.0, 1.0), |o| (f32::from(o.width.max(1)), f32::from(o.height.max(1))));
-    let tamano = maximo - minimo;
-    let alto = (tamano.y.max(tamano.x * h / w) * 1.1).max(0.01);
+    let giro = rot_mu(c.rotation.unwrap_or(GIRO)) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    let escala = c.scale.unwrap_or(ESCALA) * PUNTOS;
+    let [ax, ay] = c.anchor.unwrap_or(SITIO);
+    let (ancho, alto) = (f32::from(ancho), f32::from(alto));
+    let d = |i: usize| c.offset.get(i).copied().unwrap_or_default() * PUNTOS;
+    let lugar = Vec3::new(ancho * (ax - 0.5) + d(0), alto * (0.5 - ay) + d(1), d(2)) + giro * Vec3::Y * c.body_height * escala;
     let figura = commands
         .spawn((
             Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(CAPA), ..default() },
             Gesto { velocidad: 0.0, ..default() },
-            Transform { translation: -centro, rotation: giro, ..default() },
+            Transform { translation: lugar, rotation: giro, scale: Vec3::splat(escala) },
             Visibility::default(),
         ))
         .id();
@@ -146,7 +161,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
             Camera { order: -1, clear_color: ClearColorConfig::Custom(Color::NONE), ..default() },
             RenderTarget::from(destino),
             Projection::from(OrthographicProjection {
-                scaling_mode: ScalingMode::Fixed { width: alto * w / h, height: alto },
+                scaling_mode: ScalingMode::Fixed { width: ancho + 2.0 * MARGEN, height: alto + 2.0 * MARGEN },
                 near: -5000.0,
                 far: 5000.0,
                 ..OrthographicProjection::default_3d()
@@ -158,7 +173,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
         ))
         .id();
     iconos.ahora = Some((vec![figura, camara], 6));
-    if !iconos.repetidos.contains(&lustre) {
-        iconos.repaso.push_back((lustre, ahora + 1.5));
+    if !iconos.repetidos.contains(&cual) {
+        iconos.repaso.push_back((cual, ahora + 1.5));
     }
 }

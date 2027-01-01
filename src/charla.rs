@@ -275,7 +275,7 @@ fn hablar(red: &Red, t: &str) {
     }
 }
 
-fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::ventanas::Cuadro>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, saberes: Res<Saberes>, red: Res<Red>) {
+fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::ventanas::Cuadro>>, mut p: ResMut<Panel>, red: Res<Red>) {
     // Mientras se escribe, las letras son letras.
     if !escribe.is_empty() {
         return;
@@ -292,12 +292,6 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::vent
         *p = Panel::Ninguno;
     } else if let Some(n) = pedido {
         *p = if *p == n { Panel::Ninguno } else { n };
-    }
-    for (i, t) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5].into_iter().enumerate() {
-        if teclas.just_pressed(t) {
-            let cual = lanzables(&mias, &saberes).nth(i);
-            mias.elegida = cual.or(mias.elegida);
-        }
     }
 }
 
@@ -464,7 +458,7 @@ fn pintar_panel(
 }
 
 /// El recorte del icono de una habilidad en las hojas del original (`ResolveSkillIcon`).
-pub fn icono(n: u16) -> String {
+pub fn icono(n: u16, se_puede: bool) -> String {
     let (hoja, columna, fila) = match n {
         76 => ("command", 4, 0),
         214..=217 => ("skill2", (n - 214) % 8, 3),
@@ -482,7 +476,8 @@ pub fn icono(n: u16) -> String {
         57.. => ("skill2", (n - 57) % 8, (n - 57) / 8),
         _ => ("skill1", n.saturating_sub(1) % 8, n.saturating_sub(1) / 8),
     };
-    format!("image(skill-icon-{hoja}-lit-{columna}-{fila})")
+    let tono = if se_puede { "lit" } else { "grey" };
+    format!("image(skill-icon-{hoja}-{tono}-{columna}-{fila})")
 }
 
 /// Las habilidades que se lanzan, en el orden de las teclas.
@@ -495,7 +490,7 @@ fn elegir(mut sucesos: MessageReader<Suceso>, saberes: Res<Saberes>, mut mias: R
     for s in sucesos.read().filter(|s| s.pantalla == "main_frame") {
         let n = s.argumentos.first().map_or(0, |a| a.numero() as usize);
         match s.nombre.as_str() {
-            "skill_hotkey_click" | "skill_grid_click" => {
+            "skill_grid_click" => {
                 let cual = lanzables(&mias, &saberes).nth(n);
                 mias.elegida = cual.or(mias.elegida);
                 mias.abierta = false;
@@ -742,7 +737,7 @@ mod pruebas {
         let saberes = Habilidades::cargar(&datos).unwrap_or_default();
         // Las de eventos y monstruos tampoco tienen dibujo en el original.
         let normales = || saberes.todas().filter(|h| h.number < 300);
-        let sin: std::collections::BTreeSet<u16> = normales().map(|h| h.number).filter(|n| !recortes.contains_key(icono(*n).trim_start_matches("image(").trim_end_matches(')'))).collect();
+        let sin: std::collections::BTreeSet<u16> = normales().map(|h| h.number).filter(|n| !recortes.contains_key(icono(*n, true).trim_start_matches("image(").trim_end_matches(')'))).collect();
         assert_eq!(sin, [200, 201, 202, 203, 204, 210, 211, 212, 213, 239].into());
         assert!(normales().count() > 100);
     }

@@ -135,6 +135,8 @@ pub struct Colocacion {
     pub offset: Vec<f32>,
     pub rotation: Option<[f32; 3]>,
     pub scale: Option<f32>,
+    /// Lo que sube el modelo: las ropas estan a la altura del cuerpo que las lleva.
+    pub body_height: f32,
 }
 
 #[derive(Deserialize, Debug, Clone, Default)]

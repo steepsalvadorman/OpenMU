@@ -23,8 +23,6 @@ use std::collections::BTreeMap;
 
 /// Los huecos de lo que se lleva puesto van antes que los de la mochila.
 pub const PUESTOS: u8 = 12;
-/// Lo que bebe cada tecla: vida, mana, escudo y antidoto, por su numero en el grupo de las pociones.
-pub const POCIONES: [std::ops::RangeInclusive<u16>; 4] = [0..=3, 4..=6, 35..=40, 8..=8];
 /// La tienda personal va detras de la mochila y sus ampliaciones.
 pub const PUESTO: u8 = 204;
 const COLUMNAS: u8 = 8;
@@ -492,14 +490,6 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, foco: Res<bevy::input_focus::InputF
             b.visible = true;
         }
     }
-    // Q, W, E y R beben lo primero que haya de su clase: vida, mana, escudo y antidoto.
-    for (t, numeros) in [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR].into_iter().zip(POCIONES) {
-        if teclas.just_pressed(t)
-            && let Some((h, _)) = b.mochila.iter().filter(|(h, _)| **h >= PUESTOS).find(|(_, o)| o.grupo == 14 && numeros.contains(&o.numero))
-        {
-            red.enviar(envio::consume_item_request(*h, 0, 0));
-        }
-    }
 }
 
 /// Lo que se lleva puesto se ve en el heroe.
@@ -544,15 +534,17 @@ const SITIOS: [(&str, u8); 12] = [
     ("slot_ring_right", 10),
     ("slot_ring_left", 11),
 ];
+/// Las ventanas acopladas asoman tres puntos por arriba, como en el original.
+const ARRIBA: f32 = -3.0;
 /// Lado de una casilla de la rejilla.
 const CASILLA_UI: f32 = 20.0;
 
-/// El zen con puntos, y el color que le da el original segun cuanto es.
+/// El zen con comas, y el color que le da el original segun cuanto es.
 fn dinero(zen: u32) -> (String, &'static str) {
     let n = zen.to_string();
-    let con_puntos = n.chars().enumerate().fold(String::new(), |mut s, (i, c)| {
+    let con_comas = n.chars().enumerate().fold(String::new(), |mut s, (i, c)| {
         if i > 0 && (n.len() - i).is_multiple_of(3) {
-            s.push('.');
+            s.push(',');
         }
         s.push(c);
         s
@@ -563,7 +555,7 @@ fn dinero(zen: u32) -> (String, &'static str) {
         100_000.. => "hundred-thousand",
         _ => "base",
     };
-    (con_puntos, tono)
+    (con_comas, tono)
 }
 
 /// Las casillas de una rejilla: el color de las ocupadas y cuantos hay en cada monton.
@@ -706,6 +698,9 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             ("myshop_tooltip".into(), di("Tienda personal", "Personal store").into()),
             ("repair_visible".into(), true.into()),
             ("myshop_visible".into(), true.into()),
+            ("myshop_mode_open".into(), true.into()),
+            ("set_option_label".into(), format!("[{}]", di("Establecer opción", "Set option")).into()),
+            ("socket_option_label".into(), format!("[{}]", di("Opción de enchufe", "Socket option")).into()),
             ("grid_cells".into(), rejilla(&b, Almacen::Mochila, FILAS, &catalogos)),
         ])));
         match b.abierto {
@@ -747,7 +742,7 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
         commands.spawn((
             Ventana,
             Abierta { nombre, datos },
-            Node { position_type: PositionType::Absolute, right: px(derecha), top: px(0), width: px(190), height: px(429), ..default() }, Tapa,
+            Node { position_type: PositionType::Absolute, right: px(derecha), top: px(ARRIBA), width: px(190), height: px(429), ..default() }, Tapa,
         ));
     }
     commands.spawn((Ventana, crate::detalle::cuadro()));
@@ -775,24 +770,17 @@ fn decorar(
             _ => continue,
         };
         let primero = a.primero();
-        let mut poner = |h: u8, o: &Objeto, n: Node| {
+        let mut poner = |h: u8, o: &Objeto, sitio: (f32, f32), medida: (f32, f32)| {
             // Lo que se lleva en la mano queda como una sombra en su sitio.
-            let imagen = iconos.de(lustre(o), b.en_mano == Some((a, h)));
-            commands.spawn((imagen, n, Pickable::IGNORE, ChildOf(e)));
+            let imagen = iconos.de(lustre(o), b.en_mano == Some((a, h)), sitio, medida);
+            commands.spawn((imagen, ChildOf(e)));
         };
         if matches!(p.id.as_str(), "item_grid" | "partner_grid") {
             for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero && (a != Almacen::Mochila || **h < PUESTOS + COLUMNAS * FILAS)) {
                 let i = h - primero;
                 let t = catalogos.objetos.objeto(o.grupo, o.numero);
                 let (w, al) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
-                poner(*h, o, Node {
-                    position_type: PositionType::Absolute,
-                    left: px(CASILLA_UI * f32::from(i % COLUMNAS)),
-                    top: px(CASILLA_UI * f32::from(i / COLUMNAS)),
-                    width: px(CASILLA_UI * w),
-                    height: px(CASILLA_UI * al),
-                    ..default()
-                });
+                poner(*h, o, (CASILLA_UI * f32::from(i % COLUMNAS), CASILLA_UI * f32::from(i / COLUMNAS)), (CASILLA_UI * w, CASILLA_UI * al));
             }
         } else if p.id == "celda" {
             let n = if a == Almacen::Trato { p.numero.saturating_sub(32) } else { p.numero };
@@ -801,7 +789,14 @@ fn decorar(
             }
         } else if let Some((_, h)) = SITIOS.iter().find(|(id, _)| *id == p.id) {
             if let Some(o) = b.mochila.get(h) {
-                poner(*h, o, Node { position_type: PositionType::Absolute, left: percent(6), top: percent(6), width: percent(88), height: percent(88), ..default() });
+                // La caja del objeto dentro de cada hueco del original; la armadura va un poco mas arriba.
+                let (w, al) = match *h {
+                    7 => (61.0, 46.0),
+                    0 | 1 | 3 => (46.0, 66.0),
+                    9..=11 => (28.0, 28.0),
+                    _ => (46.0, 46.0),
+                };
+                poner(*h, o, (1.0, if *h == 3 { -10.0 } else { 0.0 }), (w - 4.0, al - 4.0));
             }
             commands.entity(e).try_insert((Hueco(a, *h), Tapa)).try_remove::<Pickable>();
         }
@@ -834,10 +829,10 @@ fn en_la_mano(
     let (w, h) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
     commands.spawn((
         Llevado,
-        iconos.de(lustre(o), false),
         Node { position_type: PositionType::Absolute, left: x, top: y, width: px(CASILLA_UI * w), height: px(CASILLA_UI * h), ..default() },
         GlobalZIndex(20),
         Pickable::IGNORE,
+        children![iconos.de(lustre(o), false, (0.0, 0.0), (CASILLA_UI * w, CASILLA_UI * h))],
     ));
 }
 

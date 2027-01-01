@@ -1,7 +1,7 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
 use crate::idioma::{di, frase};
-use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, charla::{MisHabilidades, Saberes, icono, lanzables}, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
+use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, atajos::{Atajos, disponible}, actores::Catalogos, charla::{MisHabilidades, Saberes, icono, lanzables}, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
 use mu_rml::Valor;
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
@@ -40,12 +40,12 @@ struct Lugar;
 #[derive(Component)]
 struct Fps;
 
-fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>) {
+fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>) {
     let texto = |t: &str| (Text::new(t), TextFont::from_font_size(FontSize::Px(9.0)));
     // La barra del juego, de su pantalla original.
     commands.spawn((
         Barra,
-        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default(), (&mias, &saberes)) },
+        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default(), (&mias, &saberes, &atajos, &catalogos)) },
         Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() },
         Pickable::IGNORE,
         GlobalZIndex(-1),
@@ -63,7 +63,8 @@ pub fn experiencia_de(nivel: u16) -> u64 {
 }
 
 /// Lo que ensena la barra.
-fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valor {
+fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes, &Atajos, &Catalogos)) -> Valor {
+    let (mias, saberes, atajos, catalogos) = habilidades;
     let base = experiencia_de(f.nivel.saturating_sub(1));
     let tramo = f.siguiente.saturating_sub(base).max(1);
     let exp = (f.experiencia.saturating_sub(base) as f64 / tramo as f64).clamp(0.0, 1.0);
@@ -77,8 +78,8 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valo
         m.push((format!("{k}_current_text"), if tope == 0 { String::new() } else { hay.to_string() }.into()));
         m.push((format!("{k}_text"), format!("{hay}/{tope}").into()));
     }
-    for (i, numeros) in crate::bolsa::POCIONES.iter().enumerate() {
-        let cuantas: u32 = b.mochila.iter().filter(|(h, o)| **h >= crate::bolsa::PUESTOS && o.grupo == 14 && numeros.contains(&o.numero)).map(|(_, o)| u32::from(o.durabilidad)).sum();
+    for i in 0..4 {
+        let cuantas = atajos.cuantas(i, b);
         m.push((format!("item_slot_{i}_count"), if cuantas == 0 { String::new() } else { cuantas.to_string() }.into()));
     }
     for (k, t) in [
@@ -93,16 +94,18 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valo
         m.push((format!("{k}_tooltip"), format!("{t}: {hay} / {tope}").into()));
     }
     m.push(("exp_tooltip".into(), frase!("Experiencia: {} / {}", "Experience: {} / {}", f.experiencia, f.siguiente).into()));
-    let (mias, saberes) = habilidades;
     let elegida = mias.elegida.or_else(|| lanzables(mias, saberes).next());
-    let imagen = |n: Option<u16>| n.map_or(String::new(), |n| icono(saberes.0.base(n)));
-    for i in 0..5 {
-        let n = lanzables(mias, saberes).nth(i);
+    let imagen = |n: Option<u16>| n.map_or(String::new(), |n| icono(saberes.0.base(n), disponible(saberes.0.base(n), b, catalogos)));
+    let sabida = |n: &u16| mias.lista.iter().any(|l| l.1 == *n);
+    for (i, tecla) in atajos.fila().into_iter().enumerate() {
+        let n = atajos.de(tecla).filter(sabida);
         m.push((format!("skill_slot_{i}_icon"), imagen(n).into()));
-        m.push((format!("skill_slot_{i}_hotkey"), if n.is_some() { (i + 1).to_string() } else { String::new() }.into()));
+        m.push((format!("skill_slot_{i}_hotkey"), if n.is_some() { tecla.to_string() } else { String::new() }.into()));
         m.push((format!("skill_slot_{i}_selected"), (n.is_some() && n == elegida).into()));
         m.push((format!("skill_slot_{i}_cooldown"), 0.0.into()));
     }
+    m.push(("skill_list_up".into(), atajos.arriba.into()));
+    let tecla_de = |n: u16| atajos.habilidades.iter().position(|h| *h == Some(n)).map_or(String::new(), |i| i.to_string());
     m.push(("current_skill_icon".into(), imagen(elegida).into()));
     m.push(("current_skill_cooldown".into(), 0.0.into()));
     m.push(("skill_grid_open".into(), mias.abierta.into()));
@@ -111,7 +114,7 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valo
             ("skill_index", Valor::from(i as u32)),
             ("icon", imagen(Some(n)).into()),
             ("is_current", (Some(n) == elegida).into()),
-            ("hotkey", if i < 5 { (i + 1).to_string() } else { String::new() }.into()),
+            ("hotkey", tecla_de(n).into()),
             ("cooldown_fraction", 0.0.into()),
         ])
     });
@@ -119,9 +122,10 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valo
     Valor::mapa(m)
 }
 
-fn medir(f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<Saberes>, mut barra: Single<&mut Abierta, With<Barra>>) {
-    if f.is_changed() || b.is_changed() || mias.is_changed() {
-        let nuevos = datos(&f, &b, (&mias, &saberes));
+#[allow(clippy::too_many_arguments)]
+fn medir(f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>, mut barra: Single<&mut Abierta, With<Barra>>) {
+    if f.is_changed() || b.is_changed() || mias.is_changed() || atajos.is_changed() {
+        let nuevos = datos(&f, &b, (&mias, &saberes, &atajos, &catalogos));
         if barra.datos != nuevos {
             barra.datos = nuevos;
         }
@@ -132,15 +136,16 @@ fn medir(f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<S
 fn iconos_de_la_barra(
     mut commands: Commands,
     b: Res<Bolsa>,
+    atajos: Res<Atajos>,
     huecos: Query<(Entity, Ref<HuecoIcono>)>,
     mut iconos: Iconos,
 ) {
-    for (e, h) in huecos.iter().filter(|(_, h)| h.0 == "main_frame" && (h.is_added() || b.is_changed())) {
-        let hay = crate::bolsa::POCIONES.get(h.1).and_then(|n| b.mochila.iter().find(|(p, o)| **p >= crate::bolsa::PUESTOS && o.grupo == 14 && n.contains(&o.numero)));
-        match hay {
-            Some((_, o)) => commands.entity(e).try_insert(iconos.de(crate::bolsa::lustre(o), false)),
-            None => commands.entity(e).try_remove::<MaterialNode<crate::iconos::Dibujo>>(),
-        };
+    for (e, h) in huecos.iter().filter(|(_, h)| h.0 == "main_frame" && (h.is_added() || b.is_changed() || atajos.is_changed())) {
+        let hay = atajos.bebida(h.1, &b);
+        commands.entity(e).despawn_related::<Children>();
+        if let Some((_, o)) = hay {
+            commands.spawn((iconos.de(crate::bolsa::lustre(o), false, (0.0, 0.0), (20.0, 20.0)), ChildOf(e)));
+        }
     }
 }
 
