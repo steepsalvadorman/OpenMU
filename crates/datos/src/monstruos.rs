@@ -68,6 +68,10 @@ pub struct Monstruo {
     /// Sus mallas solo dejan ver los efectos.
     pub invisible: bool,
     pub equipo: Equipo,
+    /// Los archivos de las piezas que forman su cuerpo.
+    pub piezas: Vec<String>,
+    /// Hasta donde llega su caja, en unidades del MU: su nombre va por encima.
+    pub caja: f32,
     /// El aspecto de esqueleto que sustituye al cuerpo de un jugador.
     pub disfraz: Option<String>,
     /// El conjunto de sonidos que le toca.
@@ -126,6 +130,23 @@ struct ModeloMonstruo {
     animations: BTreeMap<String, serde_json::Value>,
     #[serde(rename = "renderStyle")]
     estilo: Option<String>,
+    /// Las cabezas, torsos y piernas que se le pueden poner.
+    #[serde(default)]
+    parts: Vec<ParteModelo>,
+    #[serde(rename = "boundingBox")]
+    caja: Option<Caja>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ParteModelo {
+    slot: String,
+    file: String,
+}
+
+#[derive(Deserialize)]
+struct Caja {
+    max: [f32; 3],
 }
 
 #[derive(Debug, Default)]
@@ -152,6 +173,7 @@ impl Monstruos {
         let modelos: Modelos = tabla(&datos.join("Monsters/Models.json"))?;
         let modelos: HashMap<String, ModeloMonstruo> = modelos.models.into_iter().map(|m| (m.slot.clone(), m)).collect();
         let lista: Lista = tabla(&datos.join("Monsters/Monsters.json"))?;
+        let partes: HashMap<&str, &str> = modelos.values().flat_map(|m| &m.parts).map(|p| (p.slot.as_str(), p.file.as_str())).collect();
         let mut t = HashMap::new();
         for e in lista.monsters {
             let modelo = e.model.as_ref().and_then(|m| modelos.get(m));
@@ -167,6 +189,14 @@ impl Monstruos {
                 *v = propia.or_else(|| VELOCIDADES.get(i).copied()).unwrap_or(0.25).clamp(0.0, 10.0);
             }
             for n in e.numbers {
+                let equipo = n.equipment.unwrap_or_else(|| e.equipment.clone());
+                let piezas = [&equipo.helm, &equipo.armor, &equipo.pants, &equipo.gloves, &equipo.boots]
+                    .into_iter()
+                    .filter_map(|p| match p {
+                        Some(Equipado::Parte { part }) => partes.get(part.as_str()).map(|f| sin_data(f).to_owned()),
+                        _ => None,
+                    })
+                    .collect();
                 let escala = numero(n.scale.as_ref()).or_else(|| numero(e.scale.as_ref())).unwrap_or(0.9);
                 t.insert(n.number, Monstruo {
                     nombres: e.name.clone(),
@@ -175,7 +205,9 @@ impl Monstruos {
                     escala: escala.clamp(0.01, 20.0),
                     malla_oculta: texto(e.hidden_mesh.as_ref()),
                     invisible: e.hidden_mesh.as_ref().and_then(serde_json::Value::as_i64) == Some(-2),
-                    equipo: n.equipment.unwrap_or_else(|| e.equipment.clone()),
+                    equipo,
+                    piezas,
+                    caja: modelo.and_then(|m| m.caja.as_ref()).map_or(if cuerpo == Cuerpo::Jugador { 120.0 } else { 150.0 }, |c| c.max[2]),
                     disfraz: texto(e.sub_type.as_ref()),
                     estilo: texto(e.render_style.as_ref()),
                     sonidos: e.sound_set.clone(),

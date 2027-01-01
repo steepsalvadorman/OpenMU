@@ -12,7 +12,7 @@ use crate::{
     mapas::{Llegada, Terreno},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Pieza, Suceso},
-    ventanas::{ORO, Tapa, letra},
+    ventanas::Tapa,
 };
 use bevy::{prelude::*, window::PrimaryWindow};
 use mu_datos::{brillo::Lustre, mapa::CASILLA};
@@ -218,6 +218,9 @@ pub struct EnSuelo {
     pub id: u16,
     pub casilla: (i32, i32),
     pub nombre: String,
+    /// Lo que es, o el zen que hay.
+    pub objeto: Option<Objeto>,
+    pub zen: u32,
 }
 
 /// Lo que el heroe va a recoger al llegar.
@@ -229,9 +232,6 @@ struct Ventana;
 
 #[derive(Component, Clone, Copy)]
 pub struct Hueco(pub Almacen, pub u8);
-
-#[derive(Component)]
-struct Cartel(Entity);
 
 pub struct BolsaPlugin;
 
@@ -251,7 +251,7 @@ impl Plugin for BolsaPlugin {
                     (teclas, pintar.run_if(hay_que_pintar), vestir_heroe.run_if(resource_changed::<Bolsa>), ordenes).chain(),
                     (en_la_mano, botones, esperar_trato),
                     senalar.before(crate::actores::elegir_destino),
-                    (ir_a_recoger, carteles, limpiar_suelo),
+                    (ir_a_recoger, limpiar_suelo),
                 )
                     .run_if(in_state(Fase::Mundo))
                     .run_if(resource_exists::<Terreno>),
@@ -287,7 +287,7 @@ fn recibir(
     mut dialogos: ResMut<Dialogos>,
     mut charla: ResMut<crate::charla::Charla>,
 ) {
-    let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), nombre: String, modelo: Option<&str>, lustre: Option<Lustre>, giro: [f32; 3]| {
+    let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), (nombre, objeto, zen): (String, Option<Objeto>, u32), modelo: Option<&str>, lustre: Option<Lustre>, giro: [f32; 3]| {
         for (e, _) in suelo.iter().filter(|(_, s)| s.id == id) {
             commands.entity(e).try_despawn();
         }
@@ -295,7 +295,7 @@ fn recibir(
         let Some(t) = &terreno else { return };
         let lugar = pos(c.x, c.y, t.mapa.altura(c.x, c.y) + 8.0);
         let mut e = commands.spawn((
-            EnSuelo { id, casilla: (x.into(), y.into()), nombre },
+            EnSuelo { id, casilla: (x.into(), y.into()), nombre, objeto, zen },
             Transform { translation: lugar, rotation: rot(giro), scale: Vec3::splat(0.9 * U) },
             Visibility::default(),
         ));
@@ -456,11 +456,11 @@ fn recibir(
             for (id, _, casilla, o) in Objeto::suelo(d.items(), d.item_count()) {
                 let modelo = catalogos.objetos.modelo(o.grupo, o.numero);
                 let giro = modelo.and_then(|m| m.ground.rotation).unwrap_or([0.0, 0.0, 45.0]);
-                poner(&mut commands, id, casilla, nombre(&o, &catalogos), modelo.and_then(|m| m.archivo()), Some(lustre(&o)), giro);
+                poner(&mut commands, id, casilla, (nombre(&o, &catalogos), Some(o.clone()), 0), modelo.and_then(|m| m.archivo()), Some(lustre(&o)), giro);
             }
         } else if let Some(d) = juego::MoneyDroppedExtended::leer(m) {
             let modelo = catalogos.objetos.modelo(14, 15).and_then(|m| m.archivo());
-            poner(&mut commands, d.id() & 0x7FFF, (d.position_x(), d.position_y()), format!("{} Zen", d.amount()), modelo, None, [0.0; 3]);
+            poner(&mut commands, d.id() & 0x7FFF, (d.position_x(), d.position_y()), (format!("{} Zen", d.amount()), None, d.amount()), modelo, None, [0.0; 3]);
         } else if let Some(r) = juego::ItemDropRemoved::leer(m) {
             for i in r.item_data() {
                 for (e, _) in suelo.iter().filter(|(_, s)| s.id == i.id() & 0x7FFF) {
@@ -1098,29 +1098,6 @@ fn ir_a_recoger(
         }
         h.caminar_a(&terreno, s.casilla);
         andar.write(Andar);
-    }
-}
-
-/// El nombre de cada cosa que hay en el suelo.
-fn carteles(
-    mut commands: Commands,
-    escala: Res<UiScale>,
-    camara: Single<(&Camera, &GlobalTransform), With<crate::camara::CamaraMapa>>,
-    nuevos: Query<(Entity, &EnSuelo), Added<EnSuelo>>,
-    lugares: Query<&GlobalTransform, With<EnSuelo>>,
-    mut carteles: Query<(Entity, &Cartel, &mut Node)>,
-) {
-    for (e, s) in &nuevos {
-        commands.spawn((Cartel(e), letra(&s.nombre, 7.5, ORO), Node { position_type: PositionType::Absolute, left: px(-500), ..default() }, BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.55)), Pickable::IGNORE));
-    }
-    for (e, c, mut n) in &mut carteles {
-        let Ok(t) = lugares.get(c.0) else {
-            commands.entity(e).try_despawn();
-            continue;
-        };
-        if let Ok(p) = camara.0.world_to_viewport(camara.1, t.translation() + Vec3::Y * 0.4) {
-            (n.left, n.top) = (px(p.x / escala.0 - 25.0), px(p.y / escala.0 - 8.0));
-        }
     }
 }
 

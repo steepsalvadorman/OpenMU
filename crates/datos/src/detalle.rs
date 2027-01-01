@@ -8,8 +8,10 @@ use crate::{
 };
 mod calculo;
 mod mascota;
+mod etiqueta;
 mod precio;
 pub use calculo::{Calculo, Equipo};
+pub use etiqueta::Etiqueta;
 pub use mascota::Mascota;
 pub use precio::{Trato, con_comas};
 
@@ -278,6 +280,7 @@ pub struct Detalles {
     bonos: Vec<Mejora>,
     armonia: Vec<Mejora>,
     nivel_380: Vec<[(u8, u16); 2]>,
+    etiquetas: etiqueta::Estilos,
 }
 
 fn descifrar(b: &[u8]) -> Vec<u8> {
@@ -501,6 +504,7 @@ impl Detalles {
             avisos: tabla(&items.join("Tooltips/Tooltip.json"))?,
             textos: textos.texts,
             formulas: tabla(&items.join("Stats/ItemStats.json"))?,
+            etiquetas: tabla(&items.join("Tooltips/GroundLabels.json"))?,
             ..Self::default()
         };
         for f in ["Ancient", "Excellent", "Luck", "Option", "Wings"] {
@@ -604,17 +608,23 @@ impl Detalles {
     /// El nombre del objeto, con su conjunto, sus excelentes y su nivel, y su color.
     pub fn nombre(&self, e: &Ejemplar, c: Consulta) -> Option<(String, Tono)> {
         let t = c.objetos.objeto(e.grupo, e.numero)?;
-        Some(self.nombrar(e, t, &self.cuentas(e, t, c), c))
+        Some(self.nombrar(e, t, &self.cuentas(e, t, c), c, true))
     }
 
-    fn nombrar(&self, e: &Ejemplar, t: &Objeto, v: &Cuentas, c: Consulta) -> (String, Tono) {
+    /// El nombre de su conjunto antiguo.
+    fn nombre_de_conjunto(&self, e: &Ejemplar, idioma: &str) -> Option<&str> {
+        let (_, s) = e.antiguo.and_then(|a| self.conjunto(e.grupo, e.numero, a.0))?;
+        s.nombre.get(idioma).or_else(|| s.nombre.get("en")).map(String::as_str)
+    }
+
+    /// Sin `entero`, solo su nombre y su nivel.
+    fn nombrar(&self, e: &Ejemplar, t: &Objeto, v: &Cuentas, c: Consulta, entero: bool) -> (String, Tono) {
         let excelente = self.excelente(e, t);
         let mut n = t.nombre(c.idioma).to_owned();
-        if let Some((_, s)) = e.antiguo.and_then(|a| self.conjunto(e.grupo, e.numero, a.0)) {
-            let s = s.nombre.get(c.idioma).or_else(|| s.nombre.get("en")).map_or("", String::as_str);
+        if let Some(s) = self.nombre_de_conjunto(e, c.idioma).filter(|_| entero) {
             n = format!("{s} {n}");
         }
-        if excelente {
+        if excelente && entero {
             n = format!("{} {n}", frase("Excellent", c.idioma));
         }
         if e.nivel > 0 {
@@ -654,7 +664,7 @@ impl Detalles {
             }
             match r.section.as_str() {
                 "name" => {
-                    let (n, tono) = self.nombrar(e, t, &v, c);
+                    let (n, tono) = self.nombrar(e, t, &v, c, true);
                     l.pon(n, tono, true);
                 }
                 "itemCases" => {

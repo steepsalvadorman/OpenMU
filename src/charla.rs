@@ -9,7 +9,7 @@ use crate::{
     guion::{Orden, decir},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
-    ventanas::{Cuadro, ORO, Tapa, letra},
+    ventanas::{Cuadro, Tapa},
     vestuario::CUADROS,
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
@@ -29,8 +29,6 @@ pub struct Charla {
     /// Texto, clase de la linea en la pantalla original y su edad.
     lineas: VecDeque<(String, &'static str, f32)>,
     pub avisos: VecDeque<(String, &'static str)>,
-    /// El aviso dorado del centro.
-    centro: Option<(String, f32)>,
 }
 
 impl Charla {
@@ -83,8 +81,8 @@ struct Destinos(Vec<(u16, std::collections::BTreeMap<String, String>)>);
 impl Destinos {
     fn cargar(datos: &std::path::Path) -> Self {
         let l = std::fs::read_to_string(datos.join("Maps/Warps.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok());
-        let uno = |v: &serde_json::Value| Some((u16::try_from(v["index"].as_u64()?).ok()?, serde_json::from_value(v["name"].clone()).ok()?));
-        Self(l.and_then(|l| Some(l["warps"].as_array()?.iter().filter_map(uno).collect())).unwrap_or_default())
+        let uno = |v: &serde_json::Value| Some((u16::try_from(v.get("index")?.as_u64()?).ok()?, serde_json::from_value(v.get("name")?.clone()).ok()?));
+        Self(l.and_then(|l| Some(l.get("warps")?.as_array()?.iter().filter_map(uno).collect())).unwrap_or_default())
     }
 
     /// Los que ofrece el servidor: primero los del archivo, y detras los que solo conoce el.
@@ -122,8 +120,6 @@ pub enum Panel {
 
 #[derive(Component)]
 struct Registro;
-#[derive(Component)]
-struct Centro;
 #[derive(Component)]
 pub struct Entrada;
 #[derive(Component)]
@@ -182,7 +178,6 @@ fn crear(mut commands: Commands, viejos: Query<(), With<Registro>>) {
         Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
         Pickable::IGNORE,
     ));
-    commands.spawn((DespawnOnExit(Fase::Mundo), Centro, letra("", 11.0, ORO), TextShadow::default(), Node { position_type: PositionType::Absolute, top: px(90), justify_self: JustifySelf::Center, ..default() }, Pickable::IGNORE));
 }
 
 fn recibir(
@@ -193,6 +188,7 @@ fn recibir(
     mut commands: Commands,
     red: Res<Red>,
     mut actores: Query<(&Jugador, &mut Gesto, Option<&mut Huesos>)>,
+    mut centro: ResMut<crate::rotulos::Avisos>,
 ) {
     for Recibido(m) in recibidos.read() {
         if let Some(c) = juego::ChatMessage::leer(m).filter(|_| matches!(m.get(2), Some(0 | 2))) {
@@ -202,8 +198,8 @@ fn recibir(
             let t = s.message();
             let t = t.strip_prefix("000000000").unwrap_or(&t).to_owned();
             match s.type_() {
-                0 => charla.centro = Some((t, 0.0)),
-                2 => charla.decir(t, "guild"),
+                0 => centro.decir(&t, false),
+                2 => centro.decir(&t, true),
                 _ => charla.decir(t, "system"),
             }
         } else if let Some(s) = juego::SkillAdded::leer(m).filter(|s| s.flag() == 0xFE) {
@@ -343,22 +339,11 @@ fn mostrar(
     tiempo: Res<Time>,
     mut charla: ResMut<Charla>,
     mut registro: Query<&mut Abierta, With<Registro>>,
-    mut centro: Query<&mut Text, With<Centro>>,
 ) {
     let dt = tiempo.delta_secs();
     let c = charla.bypass_change_detection();
     for l in &mut c.lineas {
         l.2 += dt;
-    }
-    if let Some((_, edad)) = &mut c.centro {
-        *edad += dt;
-    }
-    c.centro.take_if(|c| c.1 > 6.0);
-    for mut t in &mut centro {
-        let nuevo = c.centro.as_ref().map_or("", |c| &c.0);
-        if t.0 != nuevo {
-            nuevo.clone_into(&mut t.0);
-        }
     }
     let vivas: Vec<_> = c.lineas.iter().filter(|l| l.2 < 25.0).collect();
     let ultimas = vivas.get(vivas.len().saturating_sub(LINEAS)..).unwrap_or_default();

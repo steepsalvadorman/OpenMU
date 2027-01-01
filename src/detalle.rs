@@ -187,6 +187,14 @@ impl Contador<'_, '_> {
         f(c)
     }
 
+    /// El nombre de lo que hay en el suelo.
+    pub fn etiqueta(&self, s: &crate::bolsa::EnSuelo) -> Option<mu_datos::detalle::Etiqueta> {
+        match &s.objeto {
+            Some(o) => self.con_consulta(false, |c| self.tablas.0.etiqueta(&ejemplar(o), c)),
+            None => Some(self.tablas.0.etiqueta_de_zen(s.zen)),
+        }
+    }
+
     /// Lo que costaria repararlo todo, lo puesto y lo guardado.
     pub fn todo_el_arreglo(&self, propio: bool) -> i64 {
         let b = &self.bolsa;

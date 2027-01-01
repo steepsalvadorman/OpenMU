@@ -463,7 +463,7 @@ fn atender(
                 a.caminar_a(t, (j.target_position_x().into(), j.target_position_y().into()));
             }
             let (c, _) = vestuario::clase(jugador.aspecto.clase);
-            let e = commands.spawn((a, jugador, escalado(vestuario::escala(c)), Visibility::default())).id();
+            let e = commands.spawn((a, jugador, crate::nombres::Fama(j.hero_state()), escalado(vestuario::escala(c)), Visibility::default())).id();
             if let Some(viejo) = red.actores.insert(id, e) {
                 commands.entity(viejo).try_despawn();
             }

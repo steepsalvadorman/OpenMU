@@ -186,10 +186,17 @@ tiempo de espera y las órdenes de la mascota.
   frases salen del original. Se compara con su orden `tooltip-snapshot`: 438.240 descripciones por personaje, con `test0Dk` y `test0Dl`, y 0
   diferencias en inglés (`cargo run -p mu-datos --example volcado` y `migracion/comparar.py`). En español hay 9.888 distintas, porque
   el original muestra rotas las tildes de los engarces y de la armonía, y porque dos frases se parten una palabra antes.
-  Faltan el precio, las mascotas del Señor Oscuro y la fecha de caducidad.
+  Con una tienda abierta en el original, el volcado lleva el precio: `volcado ... tienda` da también 0 diferencias. Falta la fecha de caducidad.
 - **Luz** (`src/luz_mu.wesl`, `src/cuerpo.wesl`, `src/sombra.wesl`): se quitaron el sol, la luz ambiente, la niebla y el resplandor, que el modo
   Classic no tiene. El suelo lleva la luz pintada, que baja en las cuestas; los cuerpos y los objetos, esa luz por `0,8 · (normal · luz) + 0,4`;
-  y las sombras son la figura tumbada en negro. Comparado en Lorencia. Las antorchas y las habilidades aún no aclaran el suelo.
+  y las sombras son la figura tumbada en negro. Comparado en Lorencia. Fuegos, farolas y velas
+  se suman a esa luz en cada fotograma (`iluminar_suelo`, en `src/efectos.rs`); las habilidades, aún no.
 - **Interfaz comparada con el original** a 1024x768: inventario, barra, cartel del mapa, montura, avisos del sistema y nombre del mapa.
   Los iconos usan su cámara, su escala y su anclaje (`src/iconos.rs`). Las teclas rápidas las guarda el servidor (`src/atajos.rs`).
+- **Ficha del personaje** (`crates/datos/src/detalle/calculo.rs`, `src/personaje.rs`): el servidor no manda el daño ni la defensa, y el original
+  los calcula con lo que se lleva puesto. Se copian sus cuentas, también las que fallan: las opciones de conjunto que suben atributos no cuentan.
+- **Color de la interfaz** (`src/motor/`, `src/camara.rs`): el motor mezcla en lineal y el original, con los colores guardados. Dos sombreadores
+  del motor van copiados con ese cambio, y la corrección se hace después de dibujar la interfaz. Al subir de versión de Bevy hay que volver a copiarlos.
+- **Nombres, cursor y rótulos** (`src/nombres.rs`, `src/rotulos.rs`): lo que hay bajo el ratón se calcula una vez (`Senalado`) y lo usan el cursor,
+  el borde y los nombres.
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

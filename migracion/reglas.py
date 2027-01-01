@@ -258,6 +258,9 @@ class Lector:
         elif m := re.search(r"->BlendMesh\s*=\s*(-?\d+)$", s):
             if int(m[1]) >= 0:
                 pon("suma_textura", int(m[1]))
+        elif m := re.search(r"BlendMeshLight\s*=\s*(.*)$", s, re.S):
+            if v := brillo(m[1], r):
+                r["brillo"] = [v]
         elif m := re.search(r"StreamMesh\s*=\s*(\d+)$", s):
             pon("corre_malla", int(m[1]))
         elif m := re.search(r"BlendMeshTexCoord([UV])\s*(\+?-?=)\s*(.*)$", s, re.S):
@@ -301,6 +304,18 @@ class Lector:
         elif re.search(r"Create(Particle|Sprite|Effect|Joint)", s):
             m = re.search(r"Create\w+\(\s*(\w+(?:\s*\+\s*\d+)?)", s)
             pon("particulas_pendientes", m[1] if m else "?")
+
+
+def brillo(e, r):
+    """Como cambia lo que suma luz: entre dos valores al azar, [a, b, 0], o en una onda, [amplitud, centro, vueltas]."""
+    e = re.sub(r"([\d.])f\b", r"\1", " ".join(e.split()))
+    if m := re.match(r"\(float\)\(Random::Rand\(\)\s*%\s*(\d+)\s*\+\s*(\d+)\)\s*\*\s*([\d.]+)$", e):
+        return [round(int(m[2]) * float(m[3]), 3), round((int(m[2]) + int(m[1]) - 1) * float(m[3]), 3), 0.0]
+    if m := re.match(r"(?:\(float\))?\s*sinf\(WorldTime \* ([\d.]+)\)(?:\s*\*\s*([\d.]+))?\s*\+\s*([\d.]+)$", e):
+        return [float(m[2] or 1), float(m[3]), round(float(m[1]) * 1000, 3)]
+    if e == "sine":
+        return [0.35, 0.65, 2.0]
+    return None
 
 
 def velocidad(op, e):
@@ -373,7 +388,7 @@ for carpeta, tipos in sorted(reglas.items()):
                 x["corre_" + eje] = r["corre_" + eje][0]
         if r["corre_malla"]:
             x["corre_malla"] = r["corre_malla"][-1]
-        for k in ("fuegos", "luz", "velocidad", "particulas_pendientes"):
+        for k in ("fuegos", "luz", "brillo", "velocidad", "particulas_pendientes"):
             if r[k]:
                 x[k] = r[k] if k in ("fuegos", "particulas_pendientes") else r[k][0]
         if x:

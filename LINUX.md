@@ -44,6 +44,9 @@ cd ../MuMain && git submodule update --init --depth 1
 cmake --preset linux-x64 -DENABLE_CONTROL_SOCKET=ON -DBUILD_TESTING=OFF
 cmake --build out/build/linux-x64 --config Release --target Main
 cd ../mu-rust                                       # con el servidor de prueba encendido:
+linux/ventanas.sh test0 test0Dk c f t u       # ventanas por su tecla, en capturas/ventanas_N.png
+linux/fichas.sh test0 test0Dw test0Elf         # la ficha de varias clases, en capturas/fichas.png
+linux/npc.py test0 test0Dk 251 118,141         # la ventana de un vendedor, en capturas/npc_par.png
 linux/comparar.sh test0 test0Dk "andar 136,130; esperar 8" '{"cmd":"move","x":136,"y":130}'
 ```
 

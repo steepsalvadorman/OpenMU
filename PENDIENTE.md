@@ -13,11 +13,21 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Detalle de los objetos: 438.240 descripciones en inglés sin ninguna diferencia, con dos clases de personaje
 - [x] Inventario, barra de abajo, cartel del mapa, barra de la montura, avisos, nombre del mapa y teclas rápidas
 - [x] Luz del mundo y de los cuerpos sin sol, como el modo Classic, y sombras planas
-- [ ] El equipo +15: rayos, destellos y la fuerza del brillo, en el personaje y en los iconos
-- [ ] Hojas y vallas recortadas, luz de antorchas y habilidades sobre el suelo, el cursor y la tira de ayuda de arriba
-- [ ] Precio de compra y venta en el detalle, y el cuadro de las mascotas del Señor Oscuro
-- [ ] Ventanas que aún no se compararon: personaje, tienda, baúl, comercio, gremio, grupo, misiones, mapa, chat, entrada y selección
+- [x] El equipo +15 en el personaje: rayos, destellos, chispas y la fuerza del brillo
+- [x] Hojas y vallas recortadas, la luz de fuegos, farolas y velas sobre el suelo, el cursor, la tira de ayuda de arriba y los avisos del centro
+- [x] Precio de compra, de venta y de reparar: los 438.240 cuadros con una tienda abierta, sin ninguna diferencia. El cuadro del caballo y del cuervo
+- [x] La ficha del personaje: daño, acierto, defensa, magia y críticos iguales con las cinco clases de `test0` (`linux/fichas.sh`)
+- [x] Ventanas comparadas: personaje, misiones, amigos, menú, grupo, gremio, mapa, viajes, inventario y tienda (`linux/ventanas.sh`, `linux/npc.py`)
+- [x] Las frases de las ventanas y de los mensajes son las del original (`txt` y `con`, en `src/idioma.rs`), también las mal traducidas
+- [x] La interfaz mezcla los colores como el original: la letra pesa lo mismo y los velos oscurecen igual
+- [x] Nombres y bocadillos sobre cada uno, borde del que se señala, nombre del monstruo arriba y de lo que hay en el suelo
+- [x] Los tejados desaparecen al entrar en una casa
+- [ ] Ventanas que faltan por comparar: baúl, comercio, mezclas, tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
 - [ ] Mapas que aún no se compararon: todos menos Lorencia
+- [ ] Los iconos con brillo cambian de tono sin parar en el original, y aquí son una foto
+- [ ] Animales del mapa (pájaros, peces, murciélagos), las chispas del herrero y la luz de las habilidades sobre el suelo
+- [ ] En la ficha, lo que suman las pociones y las mejoras pasajeras, y los avisos al pasar el ratón por el daño, los críticos y el mando
+- [ ] Las alas alrededor del +15 completo y las estelas de sus articulaciones
 
 ## 1. Terminar lo jugable (fase 3)
 

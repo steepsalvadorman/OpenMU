@@ -52,7 +52,9 @@ fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes
     ));
     let fondo = BackgroundColor(Color::BLACK.with_alpha(0.55));
     commands.spawn((Lugar, Visibility::Hidden, texto(""), Node { position_type: PositionType::Absolute, left: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
-    commands.spawn((Fps, texto(""), Node { position_type: PositionType::Absolute, right: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
+    // Solo para quien mide: el original no los ensena.
+    let fps = if std::env::args().any(|a| a == "--fps") { Visibility::Inherited } else { Visibility::Hidden };
+    commands.spawn((Fps, fps, texto(""), Node { position_type: PositionType::Absolute, right: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
 }
 
 /// La experiencia total que pide cada nivel, como la calcula el original.

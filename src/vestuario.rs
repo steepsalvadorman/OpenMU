@@ -461,6 +461,7 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
             esqueleto: a.clone(),
             colgados: armas.map(colgar).collect(),
             oculta: m.malla_oculta.clone(),
+            piezas: m.piezas.clone(),
             ..default()
         },
         Cuerpo::Jugador => {

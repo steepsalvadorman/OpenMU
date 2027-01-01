@@ -15,6 +15,7 @@ use bevy::{
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
 use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Malla, Mallas, Numero, Rayos, Tipo}, figura::Postura, textura::Marcas};
+use std::f32::consts::TAU;
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -317,7 +318,7 @@ fn tronar(mut commands: Commands, tiempo: Res<Time>, mut reloj: Local<f32>, mut 
             if azar() >= t.probable {
                 continue;
             }
-            let giro = Quat::from_euler(EulerRot::XYZ, azar() * 6.28, azar() * 6.28, azar() * 6.28);
+            let giro = Quat::from_euler(EulerRot::XYZ, azar() * TAU, azar() * TAU, azar() * TAU);
             let sitio = Vec3::new(azar(), azar(), azar()) * 40.0 - 20.0;
             commands.spawn((
                 Fugaz(0.18),
@@ -443,6 +444,8 @@ pub struct Lista {
     partes: Arc<Vec<Parte>>,
     bases: Vec<Base>,
     inversas: Handle<SkinnedMeshInverseBindposes>,
+    /// Las mismas con cada hueso hinchado, para el borde del que se senala.
+    hinchadas: [Handle<SkinnedMeshInverseBindposes>; 4],
     caja: Aabb,
 }
 
@@ -737,10 +740,9 @@ fn terminar(
                     let textura = textura.as_ref().and_then(|t| texturas.get(t)).cloned();
                     bases.push(Base { malla, nombre, numero, textura, sin_brillo: marcas.sin_brillo });
                 }
-                let inversas = inversas.add(SkinnedMeshInverseBindposes::from(
-                    c.figura.huesos.iter().map(|h| h.inversa).collect::<Vec<_>>(),
-                ));
-                Estado::Lista(Arc::new(Lista { figura: c.figura, partes: Arc::new(partes), bases, inversas, caja: c.caja }))
+                let mut con = |escala: f32| inversas.add(SkinnedMeshInverseBindposes::from(c.figura.huesos.iter().map(|h| Mat4::from_scale(Vec3::splat(escala)) * h.inversa).collect::<Vec<_>>()));
+                let (hinchadas, inversas) = (HINCHADAS.map(&mut con), con(1.0));
+                Estado::Lista(Arc::new(Lista { figura: c.figura, partes: Arc::new(partes), bases, inversas, hinchadas, caja: c.caja }))
             }
             Err(e) => {
                 warn!("{archivo}: {e}");
@@ -906,6 +908,9 @@ fn montar(
                     m.insert(RenderLayers::layer(c));
                 }
                 m.insert(NotShadowCaster);
+                if f.capa.is_none() && matches!(p.material, Materia::Cuerpo(_)) {
+                    m.insert(Hinchable(l.hinchadas.clone()));
+                }
                 // Las alas dan sombra enteras; de un cuerpo, lo que solo suma luz no la da. Las armas y los iconos, tampoco.
                 let sombra = match f.sombra {
                     Sombra::Ninguna => false,
@@ -955,6 +960,62 @@ fn montar(
         }
         false
     });
+}
+
+/// Cuanto crece cada hueso para el borde: por fuera y por dentro, de un personaje del juego y de los demas.
+const HINCHADAS: [f32; 4] = [1.2, 1.08, 1.11, 1.044];
+
+/// Una malla que puede llevar borde.
+#[derive(Component)]
+struct Hinchable([Handle<SkinnedMeshInverseBindposes>; 4]);
+
+#[derive(Component)]
+struct Borde;
+
+/// El que esta bajo el raton lleva un borde de luz: verde si es un personaje del juego, rojo si no (`RenderPartObjectEdge`).
+fn bordear(
+    mut commands: Commands,
+    senalado: Res<crate::nombres::Senalado>,
+    viejos: Query<Entity, With<Borde>>,
+    hijos: Query<&Children>,
+    mallas: Query<(&Mesh3d, &SkinnedMesh, &Hinchable, &Aabb)>,
+    mut materiales: ResMut<Assets<StandardMaterial>>,
+    mut hechos: Local<Option<[Handle<StandardMaterial>; 4]>>,
+) {
+    use crate::nombres::Que;
+    for e in &viejos {
+        commands.entity(e).try_despawn();
+    }
+    let Some((e, que)) = senalado.0.filter(|s| s.1 != Que::Objeto) else { return };
+    let tintas = hechos.get_or_insert_with(|| {
+        [[0.02, 0.1, 0.0], [0.16, 0.7, 0.0], [0.1, 0.01, 0.0], [0.7, 0.07, 0.0]].map(|[r, g, b]| {
+            materiales.add(StandardMaterial {
+                base_color: Color::linear_rgb(r, g, b),
+                alpha_mode: AlphaMode::Add,
+                // Solo la cara de detras: el cuerpo tapa el resto.
+                cull_mode: Some(bevy::render::render_resource::Face::Front),
+                double_sided: false,
+                ..crate::mapas::mate()
+            })
+        })
+    });
+    let cual = if que == Que::Npc { 0..2 } else { 2..4 };
+    for (malla, piel, h, caja) in hijos.get(e).into_iter().flatten().filter_map(|h| mallas.get(*h).ok()) {
+        for (inversas, tinta) in h.0.iter().zip(tintas.iter()).skip(cual.start).take(2) {
+            commands.spawn((
+                Borde,
+                Montaje,
+                malla.clone(),
+                MeshMaterial3d(tinta.clone()),
+                SkinnedMesh { inverse_bindposes: inversas.clone(), joints: piel.joints.clone() },
+                *caja,
+                NoAutoAabb,
+                NoFrustumCulling,
+                NotShadowCaster,
+                ChildOf(e),
+            ));
+        }
+    }
 }
 
 fn animar(
@@ -1054,6 +1115,7 @@ impl Plugin for FigurasPlugin {
         app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), dibujos: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), rayos, con_brillo: HashMap::new() })
             .insert_resource(Negra(Handle::default()))
             .add_plugins((MaterialPlugin::<MaterialReflejo>::default(), MaterialPlugin::<MaterialCuerpo>::default(), MaterialPlugin::<MaterialSombra>::default()))
+            .add_systems(Update, bordear.run_if(resource_exists_and_changed::<crate::nombres::Senalado>))
             .add_systems(Update, alumbrar.run_if(resource_exists_and_changed::<crate::mapas::LuzSuelo>))
             .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)

@@ -62,6 +62,8 @@ pub struct DatosObjeto {
     pub por_escala: f32,
     pub luz: f32,
     pub ancho: u32,
+    /// Lo de `Regla::brillo`.
+    pub brillo: Vec3,
 }
 
 pub struct Pieza {
@@ -72,6 +74,8 @@ pub struct Pieza {
     pub recorte: bool,
     pub datos: DatosObjeto,
     pub poses: Option<Image>,
+    /// Se quita cuando el heroe entra en la casa.
+    pub tejado: bool,
 }
 
 pub struct Luz {
@@ -394,10 +398,13 @@ fn piezas(m: Modelo, carpeta: u16, tipo: u8, r: &Regla, dir: &Path, imagenes: &m
                     vertices: u32::try_from(n).unwrap_or_default(),
                     velocidad,
                     por_escala: f32::from(u8::from(arbol)),
-                    luz: f32::from(u8::from(!suma_luz)),
+                    // Lo que suma luz tambien depende de la del suelo, mire hacia donde mire.
+                    luz: if suma_luz { 2.0 } else { 1.0 },
                     ancho,
+                    brillo: r.brillo.map_or(Vec3::new(1.0, 1.0, 0.0), Vec3::from),
                 },
                 poses: animada.then(|| imagen_poses(&p.poses, ancho)),
+                tejado: matches!((carpeta, tipo), (1, 125 | 126) | (3, 81 | 82 | 96 | 98 | 99)),
             })
         })
         .collect()

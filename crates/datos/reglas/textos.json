@@ -1027,6 +1027,10 @@
   "es": "No hay suficiente Zen para combinar elementos.",
   "en": "Not enough Zen to combine items"
  },
+ "NoticeForGuildMembersS": {
+  "es": "[Aviso para miembros del gremio] %s",
+  "en": "[Notice for guild members] %s"
+ },
  "NoticePleaseCheckOut": {
   "es": "¡Aviso! Por favor echa un vistazo",
   "en": "Notice! Please check out"

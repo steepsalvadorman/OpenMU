@@ -1,4 +1,4 @@
-import bevy_pbr::render::mesh_functions;
+import bevy_pbr::render::{mesh_functions, mesh_view_bindings::globals};
 
 // Objetos de mapa: animacion con las posiciones ya calculadas, textura que corre y luz del suelo.
 struct DatosObjeto {
@@ -10,9 +10,11 @@ struct DatosObjeto {
     velocidad: f32,
     // 1 si los ejemplares mas grandes se mueven mas despacio.
     por_escala: f32,
-    // Cuanto cuenta la luz pintada en el suelo.
+    // 1 si cuenta hacia donde mira cada punto, y 2 en lo que solo suma luz.
     luz: f32,
     ancho: u32,
+    // Como tiembla lo que suma luz: dos extremos al azar, o amplitud, centro y velocidad de una onda.
+    brillo: vec3<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> objeto: DatosObjeto;
@@ -55,7 +57,13 @@ fn pose_de(vertice: u32, ejemplar: u32, tiempo: f32) -> Pose {
 fn luz_de(ejemplar: u32, normal: vec3<f32>) -> vec3<f32> {
     let p = mesh_functions::get_world_from_local(ejemplar)[3].xyz;
     let l = textureSampleLevel(luz_suelo, luz_muestra, (vec2<f32>(p.x, -p.z) + 0.5) / 256.0, 0.0).rgb;
+    if objeto.luz > 1.5 {
+        let b = objeto.brillo;
+        let azar = fract(sin(dot(p.xz, vec2<f32>(12.9898, 4.1414)) + floor(globals.time * 25.0) * 78.233) * 43758.547);
+        let fuerza = select(mix(b.x, b.y, azar), sin(globals.time * b.z) * b.x + b.y, b.z > 0.0);
+        return clamp(l * fuerza, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
     let n = normalize(normal);
     let brillo = max((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4, 0.2);
-    return mix(vec3<f32>(1.0), min(l * brillo, vec3<f32>(1.0)), objeto.luz);
+    return min(l * brillo, vec3<f32>(1.0));
 }

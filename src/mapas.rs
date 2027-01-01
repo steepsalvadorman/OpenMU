@@ -170,7 +170,8 @@ impl Plugin for MapasPlugin {
             })
             // Antes de `Update`: asi el terreno no aparece ni desaparece mientras los demas sistemas lo usan.
             .add_systems(PreUpdate, (elegir_con_teclas, partir, llegar.run_if(resource_exists::<Viaje>)).chain().after(InputSystems))
-            .add_systems(Update, mover_suelo);
+            .init_resource::<Tejados>()
+            .add_systems(Update, (mover_suelo, quitar_tejados.run_if(resource_exists::<Terreno>)));
     }
 }
 
@@ -322,18 +323,20 @@ fn llegar(
         RenderAssetUsages::RENDER_WORLD,
     ));
     // Las piezas quietas con la misma textura comparten material, y asi se dibujan juntas.
-    let mut compartidos: HashMap<(Option<usize>, bool, bool, [u32; 2]), Handle<MaterialObjeto>> = HashMap::new();
+    let mut tejados = Tejados::default();
+    let mut compartidos: HashMap<(Option<usize>, bool, bool, [u32; 5]), Handle<MaterialObjeto>> = HashMap::new();
     let piezas: Vec<(Mesh3d, MeshMaterial3d<MaterialObjeto>, Aabb, bool)> = p
         .piezas
         .into_iter()
         .map(|z| {
-            let quieta = z.poses.is_none();
-            let clave = (z.textura, z.recorte, z.suma_luz, z.datos.corre.to_array().map(f32::to_bits));
+            // Los tejados van aparte: se apagan solos.
+            let quieta = z.poses.is_none() && !z.tejado;
+            let clave = (z.textura, z.recorte, z.suma_luz, [z.datos.corre.x, z.datos.corre.y, z.datos.brillo.x, z.datos.brillo.y, z.datos.brillo.z].map(f32::to_bits));
             let hecho = compartidos.get(&clave).filter(|_| quieta).cloned();
             let material = hecho.unwrap_or_else(|| {
                 let mut base = StandardMaterial {
                     base_color_texture: z.textura.and_then(textura),
-                    alpha_mode: if z.recorte { AlphaMode::Mask(0.25) } else { AlphaMode::Opaque },
+                    alpha_mode: if z.recorte || z.tejado { AlphaMode::Mask(0.25) } else { AlphaMode::Opaque },
                     ..mate()
                 };
                 if z.suma_luz {
@@ -341,6 +344,9 @@ fn llegar(
                 }
                 let poses = z.poses.map_or_else(|| sin_poses.clone(), |i| imagenes.add(i));
                 let h = objetos.add(MaterialObjeto { base, extension: Objeto { datos: z.datos, poses, luz: luz.clone() } });
+                if z.tejado {
+                    tejados.0.push(h.clone());
+                }
                 if quieta {
                     compartidos.insert(clave, h.clone());
                 }
@@ -349,6 +355,7 @@ fn llegar(
             (Mesh3d(mallas.add(z.malla)), MeshMaterial3d(material), z.caja, z.suma_luz)
         })
         .collect();
+    commands.insert_resource(tejados);
     carga.ejemplares = p.ejemplares.len();
     let (con_sombra, sin_sombra): (Vec<_>, Vec<_>) = p
         .ejemplares
@@ -373,6 +380,46 @@ fn llegar(
     carga.milisegundos = total;
     commands.insert_resource(Terreno { mapa: p.mapa, lugar: viaje.lugar.clone() });
     llegada.write(Llegada);
+}
+
+/// Los tejados del mapa, y cuanto se ven.
+#[derive(Resource)]
+struct Tejados(Vec<Handle<MaterialObjeto>>, f32);
+
+impl Default for Tejados {
+    fn default() -> Self {
+        Self(vec![], 1.0)
+    }
+}
+
+/// Si se pisa el suelo de dentro de una casa, en Lorencia o en Devias.
+pub fn bajo_techo(t: &Terreno, (x, y): (i32, i32)) -> bool {
+    let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else { return false };
+    let suelo = t.mapa.capa1(x, y);
+    match t.lugar.carpeta {
+        1 => suelo == 4,
+        3 => suelo == 3 || (suelo >= 10 && suelo != 255),
+        _ => false,
+    }
+}
+
+/// Dentro de una casa su tejado se desvanece (`Alpha`): una decima parte en cada fotograma del original.
+fn quitar_tejados(tiempo: Res<Time>, t: Res<Terreno>, heroe: Query<&crate::actores::Actor, With<crate::actores::Heroe>>, mut tejados: ResMut<Tejados>, mut materiales: ResMut<Assets<MaterialObjeto>>) {
+    let Ok(h) = heroe.single() else { return };
+    let meta = if bajo_techo(&t, h.casilla()) { 0.0 } else { 1.0 };
+    let tejados = tejados.bypass_change_detection();
+    if (tejados.1 - meta).abs() < 0.001 {
+        return;
+    }
+    tejados.1 = meta + (tejados.1 - meta) * 0.9_f32.powf(tiempo.delta_secs() * 25.0);
+    if (tejados.1 - meta).abs() < 0.01 {
+        tejados.1 = meta;
+    }
+    for h in &tejados.0 {
+        if let Some(mut m) = materiales.get_mut(h) {
+            m.base.base_color.set_alpha(tejados.1);
+        }
+    }
 }
 
 fn mover_suelo(tiempo: Res<Time>, vivo: Res<SueloVivo>, mut materiales: ResMut<Assets<MaterialCuerpo>>) {

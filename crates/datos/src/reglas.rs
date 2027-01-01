@@ -21,6 +21,8 @@ pub struct Regla {
     pub fuegos: Vec<(u8, f32, f32, f32)>,
     /// Color y radio en casillas.
     pub luz: Option<(f32, f32, f32, f32)>,
+    /// Como tiembla lo que suma luz: entre dos valores al azar si el tercero es cero; si no, amplitud, centro y velocidad de una onda.
+    pub brillo: Option<[f32; 3]>,
     /// Velocidad de la animacion.
     pub velocidad: Option<f32>,
 }

@@ -58,12 +58,17 @@ impl Rotulos {
     fn titulo(&self, servidor: u16) -> String {
         let en = |v: &serde_json::Value| v.get(codigo()).or_else(|| v.get("en")).and_then(|t| t.as_str()).unwrap_or_default().to_owned();
         let (grupo, canal) = (servidor / POR_GRUPO, servidor % POR_GRUPO + 1);
-        let g = self.0.pointer("/groups").and_then(|g| g.as_array()).and_then(|g| g.iter().find(|g| g["id"] == grupo));
-        let nombre = g.map_or(String::new(), |g| g["name"].as_str().map_or_else(|| en(&g["name"]), str::to_owned));
-        let c = g.map(|g| &g["channels"][canal.to_string()]);
-        let vip = c.and_then(|c| c["vip"].as_str()).and_then(|v| self.0["vipTypes"].as_array()?.iter().find(|t| t["id"] == v)).map_or(String::new(), |t| en(&t["name"]));
-        let pvp = en(&self.0["names"][if c.and_then(|c| c["pvp"].as_bool()).unwrap_or(true) { "pvp" } else { "nonPvp" }]);
-        let plantilla = en(&self.0["names"]["characterInfo"]);
+        let (nada, canal_s) = (serde_json::Value::Null, canal.to_string());
+        let dentro = |v: &serde_json::Value, k: &str| v.get(k).cloned().unwrap_or_default();
+        let busca = |lista: &str, id: serde_json::Value| self.0.get(lista)?.as_array()?.iter().find(|x| x.get("id") == Some(&id));
+        let g = busca("groups", grupo.into()).unwrap_or(&nada);
+        let n = dentro(g, "name");
+        let nombre = n.as_str().map_or_else(|| en(&n), str::to_owned);
+        let c = dentro(&dentro(g, "channels"), &canal_s);
+        let vip = busca("vipTypes", dentro(&c, "vip")).map_or(String::new(), |t| en(&dentro(t, "name")));
+        let nombres = dentro(&self.0, "names");
+        let pvp = en(&dentro(&nombres, if c.get("pvp").and_then(serde_json::Value::as_bool).unwrap_or(true) { "pvp" } else { "nonPvp" }));
+        let plantilla = en(&dentro(&nombres, "characterInfo"));
         let t = plantilla.replace("{name}", &nombre).replace("{channel}", &canal.to_string()).replace("{pvp}", &pvp).replace("{vip}", &vip);
         // Lo que falta no deja ni su espacio.
         t.replace("( ", "(").replace(" )", ")").replace(" ()", "")

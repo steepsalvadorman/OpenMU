@@ -39,7 +39,7 @@ MagicStoneWillAppearWhenYouThrowItInTheScreen OnlyAboveLevelDCanUse CanCreateLos
 Day Hour Minute Second LessThan1Minutes SellingPriceS PurchasingPriceSS YouAreShortOfZen RightClickForPriceSetting
 ReinforcementOptionError SendScreenshotsWithTheReport
 DarkHorse DarkRaven ExpUU LifeD MinimumLevelRequirementD LackingD CharismaRequirementD IncreaseDPossibleAttackDistance
-DmgRateDDD AttackSpeedD RepairingCostS DurabilityDD SystemEsc HelpF1 GuildG MoveM MapTab GensInfoB""".split()
+DmgRateDDD AttackSpeedD RepairingCostS DurabilityDD Skill Option Luck SystemEsc HelpF1 GuildG MoveM MapTab GensInfoB""".split()
 
 
 def apodo(n):

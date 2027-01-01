@@ -42,7 +42,7 @@ pub struct Gremio {
     mio: Option<(u32, u8)>,
     conocidos: HashMap<u32, Option<Datos>>,
     /// De que gremio es cada jugador a la vista.
-    de_quien: HashMap<u16, u32>,
+    de_quien: HashMap<u16, (u32, u8)>,
     miembros: Vec<Miembro>,
     puntos: u32,
     rival: String,
@@ -52,7 +52,23 @@ pub struct Gremio {
 
 impl Gremio {
     pub fn de(&self, jugador: u16) -> Option<&str> {
-        self.conocidos.get(self.de_quien.get(&jugador)?)?.as_ref().map(|d| d.nombre.as_str())
+        self.conocidos.get(&self.de_quien.get(&jugador)?.0)?.as_ref().map(|d| d.nombre.as_str())
+    }
+
+    /// Como se escribe sobre la cabeza de un jugador: su gremio y su rango.
+    pub fn letrero(&self, jugador: u16) -> Option<String> {
+        let rango = match self.de_quien.get(&jugador)?.1 {
+            128 => "Master",
+            64 => "AssistM",
+            32 => "BattleM",
+            _ => "Members",
+        };
+        Some(format!("[{}] {}", self.de(jugador)?, mu_datos::detalle::frase(rango, crate::idioma::codigo())))
+    }
+
+    /// Si es del mismo gremio, o si ninguno de los dos tiene.
+    pub fn es_de_los_mios(&self, jugador: u16) -> bool {
+        self.de_quien.get(&jugador).map(|g| g.0) == self.mio.map(|m| m.0)
     }
 
     fn propio(&self) -> Option<&Datos> {
@@ -122,7 +138,7 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut g: ResMut<Gremio>, mut ch
                 if id == red.yo() {
                     g.mio = Some((gremio, x.role()));
                 }
-                g.de_quien.insert(id, gremio);
+                g.de_quien.insert(id, (gremio, x.role()));
                 if let std::collections::hash_map::Entry::Vacant(v) = g.conocidos.entry(gremio) {
                     v.insert(None);
                     red.enviar(envio::guild_info_request(gremio));

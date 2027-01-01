@@ -68,6 +68,14 @@ pub struct Cambios {
     pub hide: Vec<String>,
 }
 
+/// Como se ve el nombre de un objeto en el suelo, entre estos niveles.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct Rotulo {
+    pub style: String,
+    pub levels: Option<[u8; 2]>,
+}
+
 /// Un numero de una mascota, segun su nivel y los atributos de quien la lleva.
 #[derive(Deserialize, Debug, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -129,6 +137,8 @@ pub struct Objeto {
     pub excellent_bonus: u16,
     pub excellent_raises_level: Option<bool>,
     pub wing_tier: String,
+    /// El color de su nombre en el suelo, si no sigue la regla comun.
+    pub ground_labels: Vec<Rotulo>,
     /// El precio fijo, y el numero del que sale el de las pociones.
     pub buy_price: u32,
     pub sell_value: u32,
