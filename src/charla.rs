@@ -8,7 +8,7 @@ use crate::{
     guion::{Orden, decir},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
-    ventanas::{CLARO, Cuadro, ORO, Tapa, boton, letra},
+    ventanas::{Cuadro, ORO, Tapa, letra},
     vestuario::{CUADROS, nombre_clase},
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
@@ -45,6 +45,8 @@ impl Charla {
 pub struct MisHabilidades {
     pub lista: Vec<(u8, u16)>,
     pub elegida: Option<u16>,
+    /// La lista entera esta abierta sobre la barra.
+    pub abierta: bool,
     espera: f32,
 }
 
@@ -82,10 +84,6 @@ struct Centro;
 pub struct Entrada;
 #[derive(Component)]
 struct VentanaPanel;
-#[derive(Component)]
-struct BarraHabilidades;
-#[derive(Component)]
-struct ElegirHabilidad(u16);
 
 pub struct CharlaPlugin;
 
@@ -101,7 +99,6 @@ impl Plugin for CharlaPlugin {
             .init_resource::<MisHabilidades>()
             .init_resource::<Viajes>()
             .init_resource::<Panel>()
-            .add_observer(pulsar)
             .add_systems(OnEnter(Fase::Mundo), crear)
             .add_systems(OnExit(Fase::Mundo), |mut p: ResMut<Panel>, mut h: ResMut<MisHabilidades>| {
                 *p = Panel::Ninguno;
@@ -115,7 +112,7 @@ impl Plugin for CharlaPlugin {
                     teclas,
                     mostrar,
                     pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>).or_else(resource_changed::<crate::comunidad::Grupo>).or_else(resource_changed::<crate::gremio::Gremio>).or_else(resource_changed::<crate::misiones::Encargos>)),
-                    pintar_barra.run_if(resource_changed::<MisHabilidades>),
+                    elegir,
                     lanzar,
                     atender_pantallas,
                     ordenes,
@@ -140,7 +137,6 @@ fn crear(mut commands: Commands, viejos: Query<(), With<Registro>>) {
         Pickable::IGNORE,
     ));
     commands.spawn((DespawnOnExit(Fase::Mundo), Centro, letra("", 11.0, ORO), TextShadow::default(), Node { position_type: PositionType::Absolute, top: px(90), justify_self: JustifySelf::Center, ..default() }, Pickable::IGNORE));
-    commands.spawn((DespawnOnExit(Fase::Mundo), BarraHabilidades, Node { position_type: PositionType::Absolute, bottom: px(54), right: px(4), column_gap: px(2), ..default() }));
 }
 
 fn recibir(
@@ -277,7 +273,7 @@ fn hablar(red: &Red, t: &str) {
     }
 }
 
-fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::ventanas::Cuadro>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, red: Res<Red>) {
+fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::ventanas::Cuadro>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, saberes: Res<Saberes>, red: Res<Red>) {
     // Mientras se escribe, las letras son letras.
     if !escribe.is_empty() {
         return;
@@ -296,8 +292,9 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::vent
         *p = if *p == n { Panel::Ninguno } else { n };
     }
     for (i, t) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5].into_iter().enumerate() {
-        if teclas.just_pressed(t) && let Some((_, n)) = mias.lista.get(i).copied() {
-            mias.elegida = Some(n);
+        if teclas.just_pressed(t) {
+            let cual = lanzables(&mias, &saberes).nth(i);
+            mias.elegida = cual.or(mias.elegida);
         }
     }
 }
@@ -462,26 +459,46 @@ fn pintar_panel(
     }
 }
 
-fn pintar_barra(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>, barra: Query<Entity, With<BarraHabilidades>>) {
-    let Ok(b) = barra.single() else { return };
-    commands.entity(b).despawn_related::<Children>();
-    commands.entity(b).with_children(|p| {
-        let activas = mias.lista.iter().filter(|(_, n)| saberes.0.de(*n).is_some_and(|h| h.uso != Some(Uso::Pasiva)));
-        for (i, (_, n)) in activas.take(8).enumerate() {
-            let nombre = saberes.0.de(*n).map_or("", |h| h.nombre("es"));
-            let color = if mias.elegida == Some(*n) { ORO } else { CLARO };
-            p.spawn((ElegirHabilidad(*n), boton(62.0))).with_child((letra(format!("{} {nombre}", i + 1), 6.5, color), Pickable::IGNORE));
-        }
-    });
+/// El recorte del icono de una habilidad en las hojas del original (`ResolveSkillIcon`).
+pub fn icono(n: u16) -> String {
+    let (hoja, columna, fila) = match n {
+        76 => ("command", 4, 0),
+        214..=217 => ("skill2", (n - 214) % 8, 3),
+        219 | 220 => ("skill2", (n - 219 + 4) % 8, 3),
+        218 => ("skill2", 10, 3),
+        221 | 222 => ("skill2", n - 221 + 8, 3),
+        223 | 224 => ("skill2", (n - 223 + 6) % 8, 3),
+        225 => ("skill2", 11, 3),
+        230 => ("skill2", 2, 3),
+        232 => ("skill2", 7, 2),
+        233 => ("skill2", 8, 2),
+        234 => ("skill2", 9, 2),
+        235..=238 => ("skill2", n - 235, 8),
+        260.. => ("skill3", (n - 260) % 12, (n - 260) / 12),
+        57.. => ("skill2", (n - 57) % 8, (n - 57) / 8),
+        _ => ("skill1", n.saturating_sub(1) % 8, n.saturating_sub(1) / 8),
+    };
+    format!("image(skill-icon-{hoja}-lit-{columna}-{fila})")
 }
 
-fn pulsar(
-    clic: On<PointerClick>,
-    habilidades: Query<&ElegirHabilidad>,
-    mut mias: ResMut<MisHabilidades>,
-) {
-    if let Ok(h) = habilidades.get(clic.entity) {
-        mias.elegida = Some(h.0);
+/// Las habilidades que se lanzan, en el orden de las teclas.
+pub fn lanzables<'a>(mias: &'a MisHabilidades, saberes: &'a Saberes) -> impl Iterator<Item = u16> + 'a {
+    mias.lista.iter().map(|l| l.1).filter(|n| saberes.0.de(*n).is_some_and(|h| h.uso != Some(Uso::Pasiva)))
+}
+
+/// Los huecos de la barra y la lista que se abre sobre ella.
+fn elegir(mut sucesos: MessageReader<Suceso>, saberes: Res<Saberes>, mut mias: ResMut<MisHabilidades>) {
+    for s in sucesos.read().filter(|s| s.pantalla == "main_frame") {
+        let n = s.argumentos.first().map_or(0, |a| a.numero() as usize);
+        match s.nombre.as_str() {
+            "skill_hotkey_click" | "skill_grid_click" => {
+                let cual = lanzables(&mias, &saberes).nth(n);
+                mias.elegida = cual.or(mias.elegida);
+                mias.abierta = false;
+            }
+            "skill_current_click" => mias.abierta = !mias.abierta,
+            _ => {}
+        }
     }
 }
 
@@ -554,6 +571,7 @@ fn usar(
         }
         Uso::Pasiva => return None,
     }
+    commands.write_message(crate::hechizos::Hechizo { habilidad: n, de: yo.pos, a: if uso == Uso::Propio { yo.pos } else { hacia }, giro: yo.giro });
     yo.camino.clear();
     Some(gesticular(commands, e, j, g, h, n, ficha.velocidad).clamp(0.15, 1.5))
 }
@@ -700,5 +718,23 @@ fn cuidarse(red: &Red, f: &Ficha, b: &crate::bolsa::Bolsa) {
         let [fuerza, agilidad, vitalidad, ..] = f.atributos;
         let a = if fuerza * 2 <= agilidad * 3 { 0 } else if vitalidad * 2 <= agilidad { 2 } else { 1 };
         red.enviar(envio::increase_character_stat_point(a));
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn cada_habilidad_tiene_su_icono_en_las_hojas() {
+        let datos = std::env::var_os("MU_DATA").map_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../MuMain/src/bin/Data").into(), std::path::PathBuf::from);
+        let p = mu_rml::Pantalla::cargar(&datos.join("Interface/RmlUi"), "main_frame", "legacy");
+        let recortes = p.map(|p| p.hoja.recortes).unwrap_or_default();
+        let saberes = Habilidades::cargar(&datos).unwrap_or_default();
+        // Las de eventos y monstruos tampoco tienen dibujo en el original.
+        let normales = || saberes.todas().filter(|h| h.number < 300);
+        let sin: std::collections::BTreeSet<u16> = normales().map(|h| h.number).filter(|n| !recortes.contains_key(icono(*n).trim_start_matches("image(").trim_end_matches(')'))).collect();
+        assert_eq!(sin, [200, 201, 202, 203, 204, 210, 211, 212, 213, 239].into());
+        assert!(normales().count() > 100);
     }
 }

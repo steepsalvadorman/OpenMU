@@ -139,13 +139,20 @@ impl Huesos {
 
 /// Un destello: mira a la camara y su tamano late.
 #[derive(Component, Clone)]
-struct Chispa {
+pub struct Chispa {
     escala: Numero,
     giro: Numero,
     /// Lado de su imagen, en unidades del MU.
     lado: f32,
     /// De una figura que se dibuja aparte del mapa, en unidades del MU.
     aparte: bool,
+}
+
+impl Chispa {
+    /// Una luz que no cuelga de ningun hueso.
+    pub fn suelta(escala: Numero, lado: f32) -> Self {
+        Self { escala, giro: Numero::Fijo(0.0), lado, aparte: false }
+    }
 }
 
 /// Despues de mover los huesos: cada destello se queda en su sitio, de cara a la camara y con su tamano.
@@ -302,10 +309,20 @@ impl Figuras {
         Some(h)
     }
 
+    /// Un archivo de la carpeta de datos.
+    pub fn ruta(&self, archivo: &str) -> PathBuf {
+        self.datos.join(archivo)
+    }
+
+    /// El cuadrado que comparten todas las luces.
+    pub fn cuadrado(&mut self, mallas: &mut Assets<Mesh>) -> Handle<Mesh> {
+        self.cuadrado.get_or_insert_with(|| mallas.add(Rectangle::new(1.0, 1.0))).clone()
+    }
+
     /// Lo que hace falta para encender cada destello de un archivo: donde van, su componente y su dibujo.
     fn encender(&mut self, archivo: &str, imagenes: &mut Assets<Image>, mallas: &mut Assets<Mesh>, taller: &mut Taller) -> Vec<(Vec<Donde>, Chispa, Handle<Mesh>, Handle<StandardMaterial>)> {
         let Some(l) = self.destellos.get(archivo).cloned() else { return vec![] };
-        let malla = self.cuadrado.get_or_insert_with(|| mallas.add(Rectangle::new(1.0, 1.0))).clone();
+        let malla = self.cuadrado(mallas);
         let uno = |(i, d): (usize, &Destello)| {
             let clave = (archivo.to_owned(), i);
             let material = match self.luces.get(&clave) {
@@ -756,10 +773,17 @@ impl Plugin for FigurasPlugin {
             ("Skill/fenril_black.glb", brillan(&[1], [1.0; 3])),
         ];
         let monturas = monturas.map(|(a, e)| (a.to_owned(), e));
+        // Los modelos de las habilidades: el original dice en su codigo que malla suma luz.
+        let hechizos = crate::hechizos::BRILLANTES.iter().map(|(a, mallas)| {
+            let brillan: Vec<Malla> = mallas.iter().map(|n| Malla::Numero(*n)).collect();
+            let brilla = Capa { suma: true, mallas: if brillan.is_empty() { Mallas::Todas } else { Mallas::Solo(brillan.clone()) }, ..Capa::simple(Tipo::Textura) };
+            let capas = if brillan.is_empty() { vec![brilla] } else { vec![Capa { mallas: Mallas::Menos(brillan), ..Capa::simple(Tipo::Textura) }, brilla] };
+            ((*a).to_owned(), Estilo { capas })
+        });
         // Un estilo manda sobre un efecto: va despues.
         let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
         let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
-        let estilos = de_efectos.chain(de_monstruos).chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
+        let estilos = de_efectos.chain(de_monstruos).chain(de_objetos).chain(monturas).chain(hechizos).map(|(a, e)| (a, Arc::new(e))).collect();
         app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
             .add_plugins(MaterialPlugin::<MaterialReflejo>::default())
             .init_resource::<Vivos>()

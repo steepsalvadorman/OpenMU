@@ -76,6 +76,13 @@ impl Habilidades {
         self.0.get(&numero)
     }
 
+    /// La habilidad de la que sale una mejorada del nivel maestro, que lleva su nombre y algo mas.
+    pub fn base(&self, numero: u16) -> u16 {
+        let Some(nombre) = self.0.get(&numero).filter(|_| numero >= 300).map(|h| h.nombre("en")) else { return numero };
+        let larga = self.0.values().filter(|h| h.number < 300 && !h.nombre("en").is_empty() && nombre.starts_with(h.nombre("en"))).max_by_key(|h| h.nombre("en").len());
+        larga.map_or(numero, |h| h.number)
+    }
+
     pub fn todas(&self) -> impl Iterator<Item = &Habilidad> {
         self.0.values()
     }

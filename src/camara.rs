@@ -36,6 +36,9 @@ pub fn brillo() -> Bloom {
     Bloom { intensity: 0.12, ..Bloom::NATURAL }
 }
 
+/// Hacia donde mira la camara del mapa, que nunca gira: del suelo a ella.
+pub const MIRA: Vec3 = Vec3::new(0.5, std::f32::consts::FRAC_1_SQRT_2, 0.5);
+
 /// La luz del mapa; los iconos tienen la suya.
 #[derive(Component)]
 pub struct Sol;

@@ -107,7 +107,7 @@ llegaba antes que el mapa y se perdía; y el juego se cerraba, en la versión de
 arma.
 
 **Falta de la fase 3:** sockets y opciones detalladas de los objetos, ampliaciones de la mochila, las mezclas con engarces, las misiones de
-cambio de clase, el gesto exacto de cada habilidad y probar las de área.
+cambio de clase y el gesto exacto de cada habilidad. Las de área ya se probaron cazando (41, 42 y 43): dan experiencia y gastan maná.
 
 ## Fase 4: las pantallas originales
 
@@ -149,13 +149,22 @@ reglas de `RenderPartObjectEffect` y los colores de `GlowColors.json`, `Shines.j
 
 Comparado a la vista con el original en la cuenta `test400`: los mismos colores en los conjuntos +15 de las cinco clases.
 
+## Fase 5: efectos de las habilidades
+
+`src/hechizos.rs` tiene una receta por habilidad: piezas que vuelan, caen, brotan, giran o estallan, con las imágenes, los modelos y el
+sonido del original. Es una aproximación con pocas piezas, no una copia de cada partícula. Una prueba comprueba que todos los archivos
+de las recetas existen. Las habilidades master usan la receta de la habilidad que mejoran. `hechizo n` en un guion enseña una.
+
+La barra de abajo y la lista que se abre sobre ella son las de `main_frame`, con los recortes de `SkillIconAtlas.cpp`. Falta pintar el
+tiempo de espera y las órdenes de la mascota.
+
 ## Fases 8 y 9: sonido, ajustes e instalador
 
 - **Textos de misiones:** `QuestWords_spn.bmd` perdió cada letra con acento y la siguiente. `migracion/misiones.py` las reconstruye y guarda
   solo el diccionario de palabras, no los textos.
 - **Sonido** (`src/sonido.rs`): pasos, golpes, monstruos, objetos, ventanas, ruido de fondo y música, con las tablas del original. Los archivos
   (`Data/Sound` y `Data/Music`) no vienen con el código y hay que copiarlos de un cliente de MU; sin ellos el juego va mudo. Probado con
-  pitidos generados. Faltan los sonidos de las habilidades y de los objetos del mapa.
+  pitidos generados. Los de las habilidades salen con sus efectos. Faltan los de los objetos del mapa.
 - **Ajustes** (`src/ajustes.rs`): volumen, tres calidades y pantalla completa, guardados en `%APPDATA%\mu-rust`. La calidad baja quita
   sombras, hierba, suavizado y brillo. Falta medirla en una gráfica integrada.
 - **Instalador:** `empaquetar.ps1` prepara `paquete\MU.zip` con el programa, los datos y `Instalar.cmd`, que instala sin permisos de

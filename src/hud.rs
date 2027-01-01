@@ -1,6 +1,6 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
-use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
+use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, charla::{MisHabilidades, Saberes, icono, lanzables}, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
 use mu_rml::Valor;
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
@@ -35,12 +35,12 @@ struct Lugar;
 #[derive(Component)]
 struct Fps;
 
-fn crear(mut commands: Commands) {
+fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>) {
     let texto = |t: &str| (Text::new(t), TextFont::from_font_size(FontSize::Px(9.0)));
     // La barra del juego, de su pantalla original.
     commands.spawn((
         Barra,
-        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default()) },
+        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default(), (&mias, &saberes)) },
         Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() },
         Pickable::IGNORE,
         GlobalZIndex(-1),
@@ -58,7 +58,7 @@ pub fn experiencia_de(nivel: u16) -> u64 {
 }
 
 /// Lo que ensena la barra.
-fn datos(f: &Ficha, b: &Bolsa) -> Valor {
+fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes)) -> Valor {
     let base = experiencia_de(f.nivel.saturating_sub(1));
     let tramo = f.siguiente.saturating_sub(base).max(1);
     let exp = (f.experiencia.saturating_sub(base) as f64 / tramo as f64).clamp(0.0, 1.0);
@@ -76,12 +76,35 @@ fn datos(f: &Ficha, b: &Bolsa) -> Valor {
         let cuantas: u32 = b.mochila.iter().filter(|(h, o)| **h >= crate::bolsa::PUESTOS && o.grupo == 14 && numeros.contains(&o.numero)).map(|(_, o)| u32::from(o.durabilidad)).sum();
         m.push((format!("item_slot_{i}_count"), if cuantas == 0 { String::new() } else { cuantas.to_string() }.into()));
     }
+    let (mias, saberes) = habilidades;
+    let elegida = mias.elegida.or_else(|| lanzables(mias, saberes).next());
+    let imagen = |n: Option<u16>| n.map_or(String::new(), |n| icono(saberes.0.base(n)));
+    for i in 0..5 {
+        let n = lanzables(mias, saberes).nth(i);
+        m.push((format!("skill_slot_{i}_icon"), imagen(n).into()));
+        m.push((format!("skill_slot_{i}_hotkey"), if n.is_some() { (i + 1).to_string() } else { String::new() }.into()));
+        m.push((format!("skill_slot_{i}_selected"), (n.is_some() && n == elegida).into()));
+        m.push((format!("skill_slot_{i}_cooldown"), 0.0.into()));
+    }
+    m.push(("current_skill_icon".into(), imagen(elegida).into()));
+    m.push(("current_skill_cooldown".into(), 0.0.into()));
+    m.push(("skill_grid_open".into(), mias.abierta.into()));
+    let celdas = lanzables(mias, saberes).enumerate().map(|(i, n)| {
+        Valor::mapa([
+            ("skill_index", Valor::from(i as u32)),
+            ("icon", imagen(Some(n)).into()),
+            ("is_current", (Some(n) == elegida).into()),
+            ("hotkey", if i < 5 { (i + 1).to_string() } else { String::new() }.into()),
+            ("cooldown_fraction", 0.0.into()),
+        ])
+    });
+    m.push(("skill_grid_cells".into(), celdas.collect::<Vec<_>>().into()));
     Valor::mapa(m)
 }
 
-fn medir(f: Res<Ficha>, b: Res<Bolsa>, mut barra: Single<&mut Abierta, With<Barra>>) {
-    if f.is_changed() || b.is_changed() {
-        let nuevos = datos(&f, &b);
+fn medir(f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<Saberes>, mut barra: Single<&mut Abierta, With<Barra>>) {
+    if f.is_changed() || b.is_changed() || mias.is_changed() {
+        let nuevos = datos(&f, &b, (&mias, &saberes));
         if barra.datos != nuevos {
             barra.datos = nuevos;
         }
