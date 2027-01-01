@@ -5,7 +5,7 @@
 use crate::ejes::*;
 use bevy::{
     asset::RenderAssetUsages,
-    camera::{primitives::Aabb, visibility::RenderLayers},
+    camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers}},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
     prelude::*,
@@ -401,6 +401,8 @@ fn montar(
                     MeshMaterial3d(p.material.clone()),
                     SkinnedMesh { inverse_bindposes: l.inversas.clone(), joints: suyas.clone() },
                     l.caja,
+                    // Sin esto Bevy la cambia por la de los vertices sin huesos, que queda en otro lugar.
+                    NoAutoAabb,
                     ChildOf(e),
                 ));
                 if let Some(c) = f.capa {

@@ -47,18 +47,37 @@ pub fn boton(ancho: f32) -> impl Bundle {
     )
 }
 
-/// Un cuadro para escribir. Si es secreto se ven asteriscos.
+/// Un cuadro para escribir.
 #[derive(Component)]
 pub struct Cuadro {
-    pub secreto: bool,
     pub orden: u8,
 }
 
 #[derive(Component)]
 struct Asteriscos(Entity);
 
+/// Convierte un nodo en un cuadro para escribir.
+pub fn campo(e: &mut EntityCommands, orden: u8, maximo: usize, secreto: bool, texto: &str, letra_px: f32, color: Color) {
+    let este = e.id();
+    e.insert((
+        Cuadro { orden },
+        Tapa,
+        TextInput,
+        // Sin esto, el motor quita el foco al pulsarlo.
+        TabIndex(orden.into()),
+        EditableText { max_characters: Some(maximo), ..EditableText::new(texto) },
+        EditableTextFilter::new(|c| !c.is_control()),
+        TextFont::from_font_size(FontSize::Px(letra_px)),
+        TextColor(if secreto { Color::NONE } else { color }),
+    ));
+    if secreto {
+        // Las letras no se ven; encima van los asteriscos.
+        e.with_child((Asteriscos(este), letra("", letra_px, color), Node { position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() }, Pickable::IGNORE));
+    }
+}
+
 pub fn cuadro(padre: &mut ChildSpawnerCommands, orden: u8, maximo: usize, secreto: bool, texto: &str) -> Entity {
-    let mut campo = Entity::PLACEHOLDER;
+    let mut dentro = Entity::PLACEHOLDER;
     padre
         .spawn((
             Tapa,
@@ -67,26 +86,11 @@ pub fn cuadro(padre: &mut ChildSpawnerCommands, orden: u8, maximo: usize, secret
             BorderColor::all(BORDE),
         ))
         .with_children(|c| {
-            let color = if secreto { Color::NONE } else { CLARO };
-            campo = c
-                .spawn((
-                    Cuadro { secreto, orden },
-                    Tapa,
-                    TextInput,
-                    // Sin esto, el motor quita el foco al pulsarlo.
-                    TabIndex(orden.into()),
-                    EditableText { max_characters: Some(maximo), ..EditableText::new(texto) },
-                    EditableTextFilter::new(|c| !c.is_control() && !c.is_whitespace()),
-                    TextFont::from_font_size(FontSize::Px(10.0)),
-                    TextColor(color),
-                    Node { width: percent(100), height: percent(100), ..default() },
-                ))
-                .id();
-            if secreto {
-                c.spawn((Asteriscos(campo), letra("", 10.0, CLARO), Node { position_type: PositionType::Absolute, left: px(5), top: px(3), ..default() }, Pickable::IGNORE));
-            }
+            let mut e = c.spawn(Node { width: percent(100), height: percent(100), ..default() });
+            campo(&mut e, orden, maximo, secreto, texto, 10.0, CLARO);
+            dentro = e.id();
         });
-    campo
+    dentro
 }
 
 pub struct VentanasPlugin;

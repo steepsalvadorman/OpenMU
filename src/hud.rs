@@ -1,6 +1,6 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
-use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, bolsa::Bolsa, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
+use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
 use mu_rml::Valor;
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
@@ -19,7 +19,7 @@ impl Plugin for HudPlugin {
         }
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Startup, crear)
-            .add_systems(Update, (escalar, escribir, medir, iconos_de_la_barra))
+            .add_systems(Update, (escalar, escribir, medir, iconos_de_la_barra, esconder))
             // Antes de que los demas miren las teclas de este fotograma.
             .add_systems(PreUpdate, botones.after(bevy::input::InputSystems));
     }
@@ -102,6 +102,12 @@ fn iconos_de_la_barra(
             None => commands.entity(e).try_remove::<ImageNode>(),
         };
     }
+}
+
+/// La barra es del mundo: en la entrada y al elegir personaje no esta.
+fn esconder(fase: Res<State<Fase>>, mut barra: Single<&mut Visibility, With<Barra>>) {
+    let nueva = if matches!(fase.get(), Fase::Mundo | Fase::SinConexion) { Visibility::Inherited } else { Visibility::Hidden };
+    barra.set_if_neq(nueva);
 }
 
 /// Los botones de la barra hacen lo mismo que sus teclas.

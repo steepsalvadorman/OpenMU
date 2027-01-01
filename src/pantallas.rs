@@ -8,6 +8,19 @@ use std::{collections::HashMap, path::{Path, PathBuf}};
 /// El tamano de letra normal, en unidades de la pantalla de 640x480.
 const LETRA: f32 = 9.0;
 
+/// Lo que vale un `rem` en las ventanas de la entrada, pensadas en pixeles de una pantalla de 1024x768.
+pub const PIXEL: f32 = 0.72;
+
+/// Una pieza con nombre de una pantalla, para que el juego ponga algo suyo en ella.
+#[derive(Component, Clone, Debug)]
+pub struct Pieza {
+    pub pantalla: &'static str,
+    /// Su identificador, o `celda` en las rejillas de objetos.
+    pub id: String,
+    /// Su numero entre las de su clase.
+    pub numero: usize,
+}
+
 /// Una pantalla abierta. Al cambiar sus datos se vuelve a montar.
 #[derive(Component, Clone, PartialEq)]
 pub struct Abierta {
@@ -61,6 +74,52 @@ impl Plugin for PantallasPlugin {
             .add_observer(pulsar)
             .add_systems(Update, (montar, resaltar, ordenes));
     }
+}
+
+/// Cambia las medidas que dependen de la letra por pixeles, en toda la pantalla.
+fn unidades(c: &mut Caja, rem: f32, letra: f32, heredada: &str) {
+    let propia = c.estilo.get("font-size").cloned().unwrap_or_default();
+    // Una letra heredada ya esta calculada: no se vuelve a multiplicar.
+    let letra = if propia.is_empty() || propia == heredada {
+        letra
+    } else {
+        match medida(&sustituir(&sustituir(&propia, "rem", rem), "em", letra)) {
+            Some(Val::Px(n)) if n > 0.0 => n,
+            Some(Val::Percent(p)) => letra * p / 100.0,
+            _ => letra,
+        }
+    };
+    for e in [Some(&mut c.estilo), c.encima.as_mut(), c.pulsado.as_mut()].into_iter().flatten() {
+        e.insert("font-size".into(), format!("{letra}px"));
+        for v in e.values_mut().filter(|v| v.contains("em")) {
+            *v = sustituir(&sustituir(v, "rem", rem), "em", letra);
+        }
+    }
+    for h in &mut c.hijos {
+        if let Contenido::Caja(h) = h {
+            unidades(h, rem, letra, &propia);
+        }
+    }
+}
+
+/// Multiplica los numeros que llevan una unidad y los deja en pixeles.
+fn sustituir(v: &str, unidad: &str, factor: f32) -> String {
+    let mut s = String::new();
+    let mut r = v;
+    while let Some((antes, tras)) = r.split_once(unidad) {
+        let desde = antes.rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |i| i + antes.get(i..).and_then(|a| a.chars().next()).map_or(1, char::len_utf8));
+        let (texto, numero) = antes.split_at(desde);
+        s.push_str(texto);
+        match numero.parse::<f32>() {
+            Ok(n) if !tras.starts_with(|c: char| c.is_alphanumeric()) => s.push_str(&format!("{}px", n * factor)),
+            _ => {
+                s.push_str(numero);
+                s.push_str(unidad);
+            }
+        }
+        r = tras;
+    }
+    s + r
 }
 
 /// Un numero con su unidad. `dp` y `px` son lo mismo a esta escala.
@@ -252,6 +311,8 @@ struct Pintor<'a> {
     nombre: &'static str,
     figuras: &'a mut Figuras,
     imagenes: &'a mut Assets<Image>,
+    celdas: usize,
+    campos: u8,
 }
 
 impl Pintor<'_> {
@@ -295,6 +356,13 @@ impl Pintor<'_> {
             Contenido::Caja(c) => en_linea(c),
         });
         let mut n = nodo(e, solo_texto);
+        // En RCSS lo absoluto se mide desde el antepasado colocado, y aqui desde su padre: un padre sin colocar ni tamano que solo
+        // agrupa cosas absolutas se extiende hasta ocupar el sitio del suyo.
+        let suelta = !e.contains_key("position") && ["width", "height", "decorator", "background-color"].iter().all(|k| !e.contains_key(*k));
+        let absoluto = |h: &Contenido| matches!(h, Contenido::Caja(c) if c.estilo.get("position").is_some_and(|p| p == "absolute") || c.estilo.get("display").is_some_and(|d| d == "none"));
+        if suelta && !c.hijos.is_empty() && c.hijos.iter().all(absoluto) {
+            n = Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() };
+        }
         let borde = e.iter().filter(|(k, _)| k.starts_with("border")).find_map(|(_, v)| v.split_whitespace().find_map(color).or_else(|| color(v)));
         if borde.is_none() {
             n.border = UiRect::ZERO;
@@ -304,6 +372,19 @@ impl Pintor<'_> {
         let mut nuevo = p.spawn((n, BackgroundColor(normal.fondo), BorderColor::all(borde.unwrap_or(Color::NONE))));
         if let Some((image, rect, color)) = &normal.imagen {
             nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode: NodeImageMode::Stretch, ..default() });
+        }
+        if c.clases.iter().any(|x| x == "item-cell") {
+            nuevo.insert((Pieza { pantalla: self.nombre, id: "celda".into(), numero: self.celdas }, Tapa));
+            self.celdas += 1;
+        } else if !c.id.is_empty() {
+            nuevo.insert(Pieza { pantalla: self.nombre, id: c.id.clone(), numero: 0 });
+        }
+        if c.etiqueta == "input" && matches!(c.atributo("type"), Some("text" | "password")) {
+            let secreto = c.atributo("type") == Some("password");
+            let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
+            crate::ventanas::campo(&mut nuevo, self.campos, 80, secreto, c.atributo("value").unwrap_or_default(), LETRA, color);
+            self.campos += 1;
+            return;
         }
         // Los objetos los dibuja el juego en 3D sobre su hueco.
         if let Some(i) = c.id.strip_prefix("item_icon_").and_then(|n| n.parse().ok()) {
@@ -388,11 +469,13 @@ fn montar(
         });
         commands.entity(e).despawn_related::<Children>();
         let Some(p) = p else { continue };
-        let (caja, avisos) = p.montar(&a.datos);
+        let (mut caja, avisos) = p.montar(&a.datos);
+        let rem = if caja.clases.iter().any(|c| c.starts_with("scene-")) { PIXEL } else { LETRA };
+        unidades(&mut caja, rem, LETRA, "");
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
-        let mut pintor = Pintor { pantalla: p, nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes };
+        let mut pintor = Pintor { pantalla: p, nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0 };
         commands.entity(e).with_children(|h| caja.cajas().for_each(|c| pintor.caja(h, c)));
     }
 }
@@ -446,6 +529,8 @@ mod pruebas {
         assert_eq!(medida("calc(50% * 1)"), Some(Val::Percent(50.0)));
         assert_eq!(medida("calc(100% - 14px)"), Some(Val::Percent(100.0)));
         assert_eq!(medida("auto"), None);
+        assert_eq!(sustituir("calc(59px - 2em) 3rem", "rem", 2.0), "calc(59px - 2em) 6px");
+        assert_eq!(sustituir("calc(59px - 2em)", "em", 10.0), "calc(59px - 20px)");
         assert_eq!(palabras("1px calc(2px + 3px) auto"), ["1px", "calc(2px + 3px)", "auto"]);
         assert_eq!(color("#fff"), Some(Color::srgb_u8(255, 255, 255)));
         assert_eq!(color("rgba(0, 0, 0, 255)"), Some(Color::srgba(0.0, 0.0, 0.0, 1.0)));

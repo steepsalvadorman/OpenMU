@@ -8,7 +8,7 @@ use crate::{
     guion::{Orden, decir},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
-    ventanas::{CLARO, ORO, boton, cuadro, letra},
+    ventanas::{CLARO, Cuadro, ORO, boton, letra},
     vestuario::{CUADROS, nombre_clase},
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
@@ -25,14 +25,15 @@ pub struct Saberes(pub Habilidades);
 
 #[derive(Resource, Default)]
 pub struct Charla {
-    lineas: VecDeque<(String, Color, f32)>,
+    /// Texto, clase de la linea en la pantalla original y su edad.
+    lineas: VecDeque<(String, &'static str, f32)>,
     /// El aviso dorado del centro.
     centro: Option<(String, f32)>,
 }
 
 impl Charla {
-    pub fn decir(&mut self, t: impl Into<String>, color: Color) {
-        self.lineas.push_back((t.into(), color, 0.0));
+    pub fn decir(&mut self, t: impl Into<String>, clase: &'static str) {
+        self.lineas.push_back((t.into(), clase, 0.0));
         while self.lineas.len() > 60 {
             self.lineas.pop_front();
         }
@@ -123,12 +124,14 @@ fn crear(mut commands: Commands, viejos: Query<(), With<Registro>>) {
     if !viejos.is_empty() {
         return;
     }
-    let en = |l: f32, b: f32, w: f32| Node { position_type: PositionType::Absolute, left: px(l), bottom: px(b), width: px(w), flex_direction: FlexDirection::Column, ..default() };
-    commands.spawn((DespawnOnExit(Fase::Mundo), Registro, en(4.0, 76.0, 270.0), Pickable::IGNORE)).with_children(|p| {
-        for _ in 0..LINEAS {
-            p.spawn((letra("", 7.5, CLARO), TextShadow::default(), Pickable::IGNORE));
-        }
-    });
+    commands.spawn((
+        DespawnOnExit(Fase::Mundo),
+        Registro,
+        Abierta { nombre: "chat_log", datos: Valor::Nulo },
+        // Con el cuadro de escribir cerrado, el registro baja hasta la barra.
+        Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
+        Pickable::IGNORE,
+    ));
     commands.spawn((DespawnOnExit(Fase::Mundo), Centro, letra("", 11.0, ORO), TextShadow::default(), Node { position_type: PositionType::Absolute, top: px(90), justify_self: JustifySelf::Center, ..default() }, Pickable::IGNORE));
     commands.spawn((DespawnOnExit(Fase::Mundo), BarraHabilidades, Node { position_type: PositionType::Absolute, bottom: px(54), right: px(4), column_gap: px(2), ..default() }));
 }
@@ -144,16 +147,15 @@ fn recibir(
 ) {
     for Recibido(m) in recibidos.read() {
         if let Some(c) = juego::ChatMessage::leer(m).filter(|_| matches!(m.get(2), Some(0 | 2))) {
-            let color = if m.get(2) == Some(&2) { Color::srgb(1.0, 0.75, 0.3) } else { CLARO };
-            charla.decir(format!("{}: {}", c.sender(), c.message()), color);
+            charla.decir(format!("{}: {}", c.sender(), c.message()), if m.get(2) == Some(&2) { "whisper" } else { "chat" });
         } else if let Some(s) = juego::ServerMessage::leer(m) {
             // Algunos avisos empiezan con nueve ceros, que el original tampoco muestra.
             let t = s.message();
             let t = t.strip_prefix("000000000").unwrap_or(&t).to_owned();
             match s.type_() {
                 0 => charla.centro = Some((t, 0.0)),
-                2 => charla.decir(t, Color::srgb(0.5, 1.0, 0.6)),
-                _ => charla.decir(t, Color::srgb(0.45, 0.65, 1.0)),
+                2 => charla.decir(t, "guild"),
+                _ => charla.decir(t, "system"),
             }
         } else if let Some(s) = juego::SkillAdded::leer(m).filter(|s| s.flag() == 0xFE) {
             mias.lista.retain(|(i, _)| *i != s.skill_index());
@@ -214,41 +216,41 @@ fn gesticular(commands: &mut Commands, e: Entity, j: &Jugador, g: &mut Gesto, h:
     claves / v
 }
 
-/// Enter abre el cuadro y envia; los mensajes que empiezan por `@` van a una persona.
+/// Enter abre el cuadro y envia. El hueco de la izquierda es a quien se susurra; tambien vale `@nombre texto`.
 fn escribir(
     mut commands: Commands,
     teclas: Res<ButtonInput<KeyCode>>,
-    cuadros: Query<(Entity, &Children), With<Entrada>>,
-    textos: Query<&EditableText>,
-    nietos: Query<&Children>,
+    entradas: Query<Entity, With<Entrada>>,
+    campos: Query<(Entity, &Cuadro, &EditableText)>,
+    nuevos: Query<(Entity, &Cuadro), Added<Cuadro>>,
     red: Res<Red>,
     mut foco: ResMut<InputFocus>,
 ) {
-    if teclas.just_pressed(KeyCode::Escape) {
-        for (e, _) in &cuadros {
-            commands.entity(e).try_despawn();
+    let Ok(abierta) = entradas.single() else {
+        if teclas.just_pressed(KeyCode::Enter) {
+            let datos = Valor::mapa([("whisper_send", true), ("show_chat_log", true), ("show_system", true)]);
+            commands.spawn((
+                DespawnOnExit(Fase::Mundo),
+                Entrada,
+                Abierta { nombre: "chat_input", datos },
+                Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
+                Pickable::IGNORE,
+            ));
         }
         return;
+    };
+    if let Some((e, _)) = nuevos.iter().find(|(_, c)| c.orden == 1) {
+        foco.set(e, FocusCause::Navigated);
     }
-    if !teclas.just_pressed(KeyCode::Enter) {
-        return;
+    let envia = teclas.just_pressed(KeyCode::Enter);
+    if envia {
+        let de = |n: u8| campos.iter().find(|(_, c, _)| c.orden == n).map(|(_, _, t)| t.value().into_iter().collect::<String>()).unwrap_or_default();
+        let (quien, que) = (de(0), de(1));
+        hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
     }
-    if let Ok((e, hijos)) = cuadros.single() {
-        let campo = hijos.iter().flat_map(|h| nietos.get(h).into_iter().flatten().copied()).find_map(|c| textos.get(c).ok());
-        if let Some(t) = campo {
-            hablar(&red, &t.value().into_iter().collect::<String>());
-        }
-        commands.entity(e).try_despawn();
+    if envia || teclas.just_pressed(KeyCode::Escape) {
+        commands.entity(abierta).despawn();
         foco.clear();
-        return;
-    }
-    let mut campo = None;
-    commands
-        .spawn((DespawnOnExit(Fase::Mundo), Entrada, Node { position_type: PositionType::Absolute, left: px(4), bottom: px(54), ..default() }))
-        .with_children(|p| campo = Some(cuadro(p, 0, 80, false, "")));
-    if let Some(c) = campo {
-        commands.entity(c).insert(bevy::text::EditableTextFilter::new(|c| !c.is_control()));
-        foco.set(c, FocusCause::Navigated);
     }
 }
 
@@ -284,8 +286,7 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<Entrada>>, 
 fn mostrar(
     tiempo: Res<Time>,
     mut charla: ResMut<Charla>,
-    registro: Query<&Children, With<Registro>>,
-    mut textos: Query<(&mut Text, &mut TextColor), Without<Centro>>,
+    mut registro: Query<&mut Abierta, With<Registro>>,
     mut centro: Query<&mut Text, With<Centro>>,
 ) {
     let dt = tiempo.delta_secs();
@@ -305,16 +306,18 @@ fn mostrar(
     }
     let vivas: Vec<_> = c.lineas.iter().filter(|l| l.2 < 25.0).collect();
     let ultimas = vivas.get(vivas.len().saturating_sub(LINEAS)..).unwrap_or_default();
-    for hijos in &registro {
-        for (i, h) in hijos.iter().enumerate() {
-            let Ok((mut t, mut color)) = textos.get_mut(h) else { continue };
-            // Las ultimas quedan abajo.
-            let linea = (i + ultimas.len()).checked_sub(LINEAS).and_then(|i| ultimas.get(i));
-            let (nuevo, tono) = linea.map_or(("", CLARO), |l| (l.0.as_str(), l.1));
-            if t.0 != nuevo {
-                nuevo.clone_into(&mut t.0);
-                color.0 = tono;
-            }
+    let lineas = ultimas.iter().map(|(t, clase, _)| Valor::mapa([("text", Valor::from(t.as_str())), ("kind", (*clase).into()), ("has_id", false.into())]));
+    let alto = 15.0 * ultimas.len() as f64;
+    let datos = Valor::mapa([
+        ("lines", lineas.collect::<Vec<_>>().into()),
+        ("text_px", Valor::Numero(8.0)),
+        ("panel_height", (alto + 10.0).into()),
+        ("client_height", alto.into()),
+        ("pointed_index", Valor::Numero(-1.0)),
+    ]);
+    for mut r in &mut registro {
+        if r.datos != datos {
+            r.datos = datos.clone();
         }
     }
 }

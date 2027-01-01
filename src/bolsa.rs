@@ -9,11 +9,13 @@ use crate::{
     iconos::Iconos,
     mapas::{Llegada, Terreno},
     mundo::{Fase, Recibido, Red},
+    pantallas::{Abierta, Pieza, Suceso},
     ventanas::{CLARO, ORO, Tapa, letra},
 };
 use bevy::{prelude::*, window::PrimaryWindow};
 use mu_datos::mapa::CASILLA;
 use mu_red::{Aspecto, Objeto, Puesto, paquetes::{envio, juego}};
+use mu_rml::Valor;
 use std::collections::BTreeMap;
 
 /// Los huecos de lo que se lleva puesto van antes que los de la mochila.
@@ -52,6 +54,7 @@ pub struct Bolsa {
     en_mano: Option<(Almacen, u8)>,
     /// El movimiento que espera respuesta.
     moviendo: Option<(Almacen, u8)>,
+    zen_baul: u32,
 }
 
 impl Bolsa {
@@ -91,9 +94,6 @@ struct Ventana;
 struct Hueco(Almacen, u8);
 
 #[derive(Component)]
-struct Cerrar;
-
-#[derive(Component)]
 struct Detalle;
 
 #[derive(Component)]
@@ -114,6 +114,7 @@ impl Plugin for BolsaPlugin {
                 Update,
                 (
                     (teclas, pintar.run_if(hay_que_pintar), vestir_heroe.run_if(resource_changed::<Bolsa>), ordenes).chain(),
+                    (decorar, en_la_mano, botones),
                     senalar.before(crate::actores::elegir_destino),
                     (ir_a_recoger, carteles, limpiar_suelo),
                 )
@@ -208,6 +209,8 @@ fn recibir(
             if let Some(a) = bolsa.abierto {
                 *bolsa.de(a) = objetos;
             }
+        } else if let Some(v) = juego::VaultMoneyUpdate::leer(m) {
+            (bolsa.zen_baul, ficha.zen) = (v.vault_money(), v.inventory_money());
         } else if let Some(v) = juego::NpcItemSellResult::leer(m) {
             if v.success() {
                 ficha.zen = v.money();
@@ -293,95 +296,105 @@ fn vestir_heroe(b: Res<Bolsa>, mut heroe: Query<&mut Jugador, With<Heroe>>) {
     }
 }
 
-/// El sitio de cada prenda en la ventana, con su imagen.
-const SITIOS: [(u8, f32, f32, f32, f32, &str); 12] = [
-    (8, 15.0, 44.0, 46.0, 46.0, "newui_item_fairy.png"),
-    (2, 75.0, 44.0, 46.0, 46.0, "newui_item_cap.png"),
-    (7, 120.0, 44.0, 61.0, 46.0, "newui_item_wing.png"),
-    (0, 15.0, 87.0, 46.0, 66.0, "newui_item_weapon(R).png"),
-    (3, 75.0, 87.0, 46.0, 66.0, "newui_item_upper.png"),
-    (1, 135.0, 87.0, 46.0, 66.0, "newui_item_weapon(L).png"),
-    (5, 15.0, 150.0, 46.0, 46.0, "newui_item_gloves.png"),
-    (4, 75.0, 150.0, 46.0, 46.0, "newui_item_lower.png"),
-    (6, 135.0, 150.0, 46.0, 46.0, "newui_item_boots.png"),
-    (10, 54.0, 150.0, 28.0, 28.0, "newui_item_ring.png"),
-    (9, 54.0, 87.0, 28.0, 28.0, "newui_item_necklace.png"),
-    (11, 114.0, 150.0, 28.0, 28.0, "newui_item_ring.png"),
+/// Los huecos del cuerpo en la pantalla original.
+const SITIOS: [(&str, u8); 12] = [
+    ("slot_weapon_right", 0),
+    ("slot_weapon_left", 1),
+    ("slot_helm", 2),
+    ("slot_armor", 3),
+    ("slot_pants", 4),
+    ("slot_gloves", 5),
+    ("slot_boots", 6),
+    ("slot_wing", 7),
+    ("slot_helper", 8),
+    ("slot_amulet", 9),
+    ("slot_ring_right", 10),
+    ("slot_ring_left", 11),
 ];
+/// Lado de una casilla de la rejilla.
+const CASILLA_UI: f32 = 20.0;
 
-fn en(x: f32, y: f32, w: f32, h: f32) -> Node {
-    Node { position_type: PositionType::Absolute, left: px(x), top: px(y), width: px(w), height: px(h), ..default() }
+/// El zen con puntos, y el color que le da el original segun cuanto es.
+fn dinero(zen: u32) -> (String, &'static str) {
+    let n = zen.to_string();
+    let con_puntos = n.chars().enumerate().fold(String::new(), |mut s, (i, c)| {
+        if i > 0 && (n.len() - i).is_multiple_of(3) {
+            s.push('.');
+        }
+        s.push(c);
+        s
+    });
+    let tono = match zen {
+        10_000_000.. => "ten-million",
+        1_000_000.. => "million",
+        100_000.. => "hundred-thousand",
+        _ => "base",
+    };
+    (con_puntos, tono)
 }
 
-fn pintar(
-    mut commands: Commands,
-    b: Res<Bolsa>,
-    ficha: Res<Ficha>,
-    catalogos: Res<Catalogos>,
-    assets: Res<AssetServer>,
-    mut iconos: ResMut<Iconos>,
-    mut imagenes: ResMut<Assets<Image>>,
-    viejas: Query<Entity, With<Ventana>>,
-) {
-    for v in &viejas {
-        commands.entity(v).try_despawn();
+/// Las casillas de una rejilla: el color de las ocupadas y cuantos hay en cada monton.
+fn rejilla(b: &Bolsa, a: Almacen, primero: u8, filas: u8, c: &Catalogos) -> Valor {
+    let celdas = (0..COLUMNAS * filas).map(|i| {
+        let h = primero + i;
+        let dueno = objeto_en(b, Hueco(a, h), c);
+        // La cantidad va en la ultima casilla de arriba del objeto.
+        let cuenta = dueno.filter(|d| *d == h).and_then(|d| b.ver(a).get(&d)).filter(|o| o.grupo == 14 && o.durabilidad > 1);
+        Valor::mapa([
+            ("tint", Valor::from(if dueno.is_some() { "tint-normal" } else { "" })),
+            ("drop", "".into()),
+            ("count", cuenta.map_or(String::new(), |o| o.durabilidad.to_string()).into()),
+        ])
+    });
+    celdas.collect::<Vec<_>>().into()
+}
+
+fn pintar(mut commands: Commands, b: Res<Bolsa>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
+    let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
+    if b.visible {
+        let (zen, tono) = dinero(ficha.zen);
+        let letra = ("text_px".to_owned(), Valor::Numero(9.0));
+        quiero.push(("my_inventory", 0.0, Valor::mapa([
+            letra.clone(),
+            ("title".into(), "Inventario".into()),
+            ("gold_text".into(), zen.clone().into()),
+            ("gold_tier".into(), tono.into()),
+            ("slot_states".into(), vec![Valor::from(""); 12].into()),
+            ("repair_visible".into(), true.into()),
+            ("myshop_visible".into(), true.into()),
+            ("grid_cells".into(), rejilla(&b, Almacen::Mochila, PUESTOS, FILAS, &catalogos)),
+        ])));
+        match b.abierto {
+            Some(Almacen::Baul) => quiero.push(("storage", 190.0, Valor::mapa([
+                letra,
+                ("title".into(), "Baúl".into()),
+                ("zen_text".into(), dinero(b.zen_baul).0.into()),
+                ("zen_tier".into(), dinero(b.zen_baul).1.into()),
+                ("grid_cells".into(), rejilla(&b, Almacen::Baul, 0, 15, &catalogos)),
+            ]))),
+            Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
+                letra,
+                ("title".into(), "Tienda".into()),
+                ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 0, 15, &catalogos)),
+            ]))),
+            None => {}
+        }
     }
-    if !b.visible {
+    for e in &mas_viejas {
+        commands.entity(e).try_despawn();
+    }
+    for (e, _) in &viejas {
+        commands.entity(e).try_despawn();
+    }
+    if quiero.is_empty() {
         return;
     }
-    let pedidos = std::cell::RefCell::new((&mut *iconos, &mut *imagenes));
-    let icono = |p: &mut ChildSpawnerCommands, o: &Objeto, n: Node, tomado: bool| {
-        let (iconos, imagenes) = &mut *pedidos.borrow_mut();
-        let color = if tomado { Color::WHITE.with_alpha(0.35) } else { Color::WHITE };
-        p.spawn((ImageNode { image: iconos.de(o.grupo, o.numero, imagenes), color, ..default() }, n, Pickable::IGNORE));
-    };
-    let imagen = |a: &str| ImageNode::new(assets.load(format!("Interface/{a}")));
-    // La rejilla y sus objetos.
-    let rejilla = |p: &mut ChildSpawnerCommands, a: Almacen, y0: f32, primero: u8, filas: u8| {
-        p.spawn((en(15.0, y0, 160.0, 20.0 * f32::from(filas)), BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6))));
-        for i in 0..COLUMNAS * filas {
-            let (x, y) = (15.0 + 20.0 * f32::from(i % COLUMNAS), y0 + 20.0 * f32::from(i / COLUMNAS));
-            p.spawn((Hueco(a, primero + i), Tapa, en(x, y, 20.0, 20.0), BorderColor::all(Color::srgba(0.6, 0.5, 0.3, 0.25)))).entry::<Node>().and_modify(|mut n| n.border = UiRect::all(px(0.5)));
-        }
-        for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero && **h < primero.saturating_add(COLUMNAS * filas)) {
-            let i = h - primero;
-            let t = catalogos.objetos.objeto(o.grupo, o.numero);
-            let (w, al) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
-            let (x, y) = (15.0 + 20.0 * f32::from(i % COLUMNAS), y0 + 20.0 * f32::from(i / COLUMNAS));
-            let tomado = b.en_mano == Some((a, *h));
-            p.spawn((en(x, y, 20.0 * w, 20.0 * al), BackgroundColor(Color::srgba(0.25, 0.45, 0.35, 0.35)), Pickable::IGNORE));
-            icono(p, o, en(x, y, 20.0 * w, 20.0 * al), tomado);
-            if o.grupo == 14 && o.durabilidad > 1 {
-                p.spawn((letra(o.durabilidad.to_string(), 7.0, CLARO), en(x + 20.0 * w - 9.0, y + 1.0, 12.0, 9.0), Pickable::IGNORE));
-            }
-        }
-    };
-    let marco = |x: f32| (Ventana, Tapa, Node { position_type: PositionType::Absolute, right: px(x), top: px(0), width: px(190), height: px(429), ..default() }, BackgroundColor(Color::srgba(0.05, 0.045, 0.04, 0.95)));
-    let orla = |p: &mut ChildSpawnerCommands, titulo: &str| {
-        p.spawn((imagen("newui_msgbox_back.jpg"), en(0.0, 0.0, 190.0, 429.0), Pickable::IGNORE));
-        p.spawn((imagen("newui_item_back01.png"), en(0.0, 0.0, 190.0, 64.0), Pickable::IGNORE));
-        p.spawn((imagen("newui_item_back02-L.png"), en(0.0, 64.0, 21.0, 320.0), Pickable::IGNORE));
-        p.spawn((imagen("newui_item_back02-R.png"), en(169.0, 64.0, 21.0, 320.0), Pickable::IGNORE));
-        p.spawn((imagen("newui_item_back03.png"), en(0.0, 384.0, 190.0, 45.0), Pickable::IGNORE));
-        p.spawn((letra(titulo, 10.0, ORO), Node { justify_self: JustifySelf::Center, ..en(60.0, 11.0, 80.0, 12.0) }, Pickable::IGNORE));
-    };
-    commands.spawn(marco(0.0)).with_children(|p| {
-        orla(p, "Inventario");
-        for (h, x, y, w, al, fondo) in SITIOS {
-            p.spawn((Hueco(Almacen::Mochila, h), Tapa, imagen(fondo), en(x, y, w, al)));
-            if let Some(o) = b.mochila.get(&h) {
-                icono(p, o, en(x + 3.0, y + 3.0, w - 6.0, al - 6.0), b.en_mano == Some((Almacen::Mochila, h)));
-            }
-        }
-        rejilla(p, Almacen::Mochila, 200.0, PUESTOS, FILAS);
-        p.spawn((letra(format!("{} Zen", ficha.zen), 9.0, ORO), en(50.0, 366.0, 120.0, 12.0), Pickable::IGNORE));
-        p.spawn((Cerrar, Tapa, letra("Cerrar", 9.0, CLARO), en(14.0, 396.0, 40.0, 14.0)));
-    });
-    if let Some(a) = b.abierto {
-        commands.spawn(marco(190.0)).with_children(|p| {
-            orla(p, if a == Almacen::Baul { "Baúl" } else { "Tienda" });
-            rejilla(p, a, 50.0, 0, 15);
-        });
+    for (nombre, derecha, datos) in quiero {
+        commands.spawn((
+            Ventana,
+            Abierta { nombre, datos },
+            Node { position_type: PositionType::Absolute, right: px(derecha), top: px(0), width: px(190), height: px(429), ..default() },
+        ));
     }
     commands.spawn((
         Ventana,
@@ -392,6 +405,110 @@ fn pintar(
         Pickable::IGNORE,
         letra("", 8.0, CLARO),
     ));
+}
+
+/// Pone los objetos sobre las pantallas recien montadas.
+fn decorar(
+    mut commands: Commands,
+    b: Res<Bolsa>,
+    catalogos: Res<Catalogos>,
+    piezas: Query<(Entity, &Pieza), Added<Pieza>>,
+    mut iconos: ResMut<Iconos>,
+    mut imagenes: ResMut<Assets<Image>>,
+) {
+    for (e, p) in &piezas {
+        let a = match p.pantalla {
+            "my_inventory" => Almacen::Mochila,
+            "storage" => Almacen::Baul,
+            "npc_shop" => Almacen::Tienda,
+            _ => continue,
+        };
+        let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
+        let mut poner = |h: u8, o: &Objeto, n: Node| {
+            // Lo que se lleva en la mano queda como una sombra en su sitio.
+            let color = if b.en_mano == Some((a, h)) { Color::WHITE.with_alpha(0.35) } else { Color::WHITE };
+            let imagen = ImageNode { image: iconos.de(o.grupo, o.numero, &mut imagenes), color, ..default() };
+            commands.spawn((imagen, n, Pickable::IGNORE, ChildOf(e)));
+        };
+        if p.id == "item_grid" {
+            for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero) {
+                let i = h - primero;
+                let t = catalogos.objetos.objeto(o.grupo, o.numero);
+                let (w, al) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
+                poner(*h, o, Node {
+                    position_type: PositionType::Absolute,
+                    left: px(CASILLA_UI * f32::from(i % COLUMNAS)),
+                    top: px(CASILLA_UI * f32::from(i / COLUMNAS)),
+                    width: px(CASILLA_UI * w),
+                    height: px(CASILLA_UI * al),
+                    ..default()
+                });
+            }
+        } else if p.id == "celda" {
+            if let Ok(n) = u8::try_from(p.numero) {
+                commands.entity(e).try_insert(Hueco(a, primero + n)).try_remove::<Pickable>();
+            }
+        } else if let Some((_, h)) = SITIOS.iter().find(|(id, _)| *id == p.id) {
+            if let Some(o) = b.mochila.get(h) {
+                poner(*h, o, Node { position_type: PositionType::Absolute, left: percent(6), top: percent(6), width: percent(88), height: percent(88), ..default() });
+            }
+            commands.entity(e).try_insert((Hueco(a, *h), Tapa)).try_remove::<Pickable>();
+        }
+    }
+}
+
+/// Lo que se lleva en la mano sigue al raton.
+fn en_la_mano(
+    mut commands: Commands,
+    b: Res<Bolsa>,
+    ventana: Single<&Window, With<PrimaryWindow>>,
+    escala: Res<UiScale>,
+    catalogos: Res<Catalogos>,
+    mut iconos: ResMut<Iconos>,
+    mut imagenes: ResMut<Assets<Image>>,
+    mut llevado: Query<(Entity, &mut Node), With<Llevado>>,
+) {
+    let o = b.en_mano.and_then(|(a, h)| b.ver(a).get(&h));
+    let (Some(o), Some(p)) = (o, ventana.cursor_position()) else {
+        for (e, _) in &llevado {
+            commands.entity(e).try_despawn();
+        }
+        return;
+    };
+    let (x, y) = (px(p.x / escala.0 - 8.0), px(p.y / escala.0 - 8.0));
+    if let Ok((_, mut n)) = llevado.single_mut() {
+        (n.left, n.top) = (x, y);
+        return;
+    }
+    let t = catalogos.objetos.objeto(o.grupo, o.numero);
+    let (w, h) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
+    commands.spawn((
+        Llevado,
+        ImageNode::new(iconos.de(o.grupo, o.numero, &mut imagenes)),
+        Node { position_type: PositionType::Absolute, left: x, top: y, width: px(CASILLA_UI * w), height: px(CASILLA_UI * h), ..default() },
+        GlobalZIndex(20),
+        Pickable::IGNORE,
+    ));
+}
+
+#[derive(Component)]
+struct Llevado;
+
+/// Los botones de estas pantallas.
+fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Red>) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop")) {
+        if matches!(s.nombre.as_str(), "window_close" | "my_inventory_exit_click") {
+            cerrar(&mut b, &red);
+        }
+    }
+}
+
+fn cerrar(b: &mut Bolsa, red: &Red) {
+    b.visible = false;
+    b.en_mano = None;
+    if b.abierto.take().is_some() {
+        red.enviar(envio::close_npc_request());
+    }
 }
 
 /// El objeto que ocupa una casilla, aunque empiece en otra.
@@ -438,16 +555,8 @@ fn mover(b: &mut Bolsa, red: &Red, de: (Almacen, u8), a: (Almacen, u8)) {
 }
 
 /// Clic: coger y dejar. Boton derecho: usar, ponerse o quitarse. En una tienda, comprar y vender.
-fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, cerrar: Query<(), With<Cerrar>>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, red: Option<Res<Red>>) {
+fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, red: Option<Res<Red>>) {
     let Some(red) = red else { return };
-    if cerrar.contains(clic.entity) {
-        b.visible = false;
-        b.en_mano = None;
-        if b.abierto.take().is_some() {
-            red.enviar(envio::close_npc_request());
-        }
-        return;
-    }
     let Ok(&hueco) = huecos.get(clic.entity) else { return };
     let hay = objeto_en(&b, hueco, &c);
     let derecho = clic.button == PointerButton::Secondary;
@@ -553,8 +662,8 @@ fn mirar(sobre: On<PointerOver>, huecos: Query<&Hueco>, b: Res<Bolsa>, c: Res<Ca
         return;
     };
     t.0 = describir(o, &c);
-    n.display = Display::Flex;
     if let Some(p) = ventana.cursor_position() {
+        n.display = Display::Flex;
         // A la izquierda del raton: las ventanas estan a la derecha.
         (n.right, n.top) = (px((ventana.width() - p.x) / escala.0 + 12.0), px((p.y / escala.0 - 10.0).clamp(0.0, 300.0)));
     }
@@ -643,7 +752,7 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
                 let l = |m: &BTreeMap<u8, Objeto>| m.iter().map(|(h, o)| format!("{h}: {} x{}", nombre(o, &c), o.durabilidad)).collect::<Vec<_>>();
                 decir(&serde_json::json!({"mochila": l(&b.mochila), "abierto": b.abierto.map(|a| (format!("{a:?}"), l(b.ver(a))))}));
             }
-            "hueco" => decir(&serde_json::json!({"hueco": n, "hay": b.mochila.get(&n).map(|o| format!("{} x{}", nombre(o, &c), o.durabilidad)), "cuantos": b.mochila.len()})),
+            "hueco" => decir(&serde_json::json!({"hueco": n, "hay": b.mochila.get(&n).map(|o| format!("{} x{}", nombre(o, &c), o.durabilidad)), "cuantos": b.mochila.len(), "en_mano": b.en_mano.map(|(a, h)| format!("{a:?} {h}"))})),
             "suelo" => decir(&serde_json::json!(suelo.iter().map(|s| (s.id, &s.nombre, s.casilla)).collect::<Vec<_>>())),
             "recoger" => recoger.0 = suelo.iter().next().map(|s| s.id),
             "abrir" => b.visible = true,

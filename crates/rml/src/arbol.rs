@@ -248,7 +248,11 @@ impl Montador<'_> {
                 }
             } else if let Some(n) = d.strip_prefix("attr-") {
                 let v = self.evaluar(v).to_string();
-                c.atributos.push((n.to_owned(), v));
+                match n {
+                    "class" => c.clases.extend(v.split_whitespace().map(str::to_owned)),
+                    "id" => c.id = v,
+                    _ => c.atributos.push((n.to_owned(), v)),
+                }
             } else if let Some(n) = d.strip_prefix("event-") {
                 match llamadas(v, &|n| self.dato(n)) {
                     Some(l) => c.sucesos.push((n.to_owned(), l)),

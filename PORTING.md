@@ -66,7 +66,6 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
 - Mascotas y monturas: se lee cuál lleva cada uno y cambia la postura, pero no se dibujan.
 - Capas de tela, que en el original ondean.
 - NPC con piezas propias (`part` en `Monsters.json`), como los mercaderes errantes: salen con ropa de caballero.
-- Pantallas de entrada y de personajes con el aspecto original.
 
 ## Verificación de la fase 2
 
@@ -120,7 +119,12 @@ dibuja: las mismas medidas, imágenes y textos, con los tres temas (`legacy`, `c
 | Barra inferior | Con los mismos datos que el original a la vista |
 | Ventana del personaje | Reparte puntos contra el servidor |
 | Lista de viajes | Pulsar una fila lleva al mapa |
+| Entrada y personajes | Ventana de cuenta original; los personajes, en 3D con su equipo |
+| Chat | Escribir y leer con las dos pantallas originales |
+| Inventario, tienda y baúl | Comprar, vender, guardar, sacar y mover con el ratón contra el servidor |
 
 **Falta:** dar datos y atender los botones de las demás (cada una tiene su propio modelo en el código C++), desplazar listas, los degradados
-y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. El inventario, el chat, la entrada y la selección de personaje
-siguen con una versión propia.
+y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. La ventana de crear personaje sigue con una versión propia.
+
+Van 11 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
+`my_inventory`, `npc_shop` y `storage`.

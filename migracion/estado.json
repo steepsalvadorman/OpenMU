@@ -6313,11 +6313,11 @@
  },
  "pantalla:login_main": {
   "estado": "parcial",
-  "nota": "Entrada sencilla que funciona, sin el aspecto original."
+  "nota": "Funciona dentro de login. Faltan los botones de menu y creditos."
  },
  "pantalla:char_sel_main": {
   "estado": "parcial",
-  "nota": "Lista de personajes que funciona, sin los modelos ni el aspecto original."
+  "nota": "Su pantalla original, con los personajes en 3D. Falta borrar personaje y el menu."
  },
  "pantalla:char_make": {
   "estado": "parcial",
@@ -11613,11 +11613,11 @@
  },
  "pantalla:chat_input": {
   "estado": "parcial",
-  "nota": "Escribe y susurra con @, sin el aspecto original."
+  "nota": "Su pantalla original: escribe y susurra. Faltan los botones de canal y de filtro."
  },
  "pantalla:chat_log": {
   "estado": "parcial",
-  "nota": "Muestra chat y avisos, sin filtros ni pestanas."
+  "nota": "Su pantalla original con chat y avisos. Faltan filtros y desplazar."
  },
  "pantalla:move_command": {
   "estado": "parcial",
@@ -11657,7 +11657,7 @@
  },
  "pantalla:char_info_balloon": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Nombre, nivel y clase sobre cada personaje en 3D."
  },
  "pantalla:chat_command": {
   "estado": "parcial",
@@ -11837,7 +11837,7 @@
  },
  "pantalla:login": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original: cuenta, clave, aceptar y cancelar. Falta recordar la clave."
  },
  "pantalla:login_scene": {
   "estado": "parcial",
@@ -11909,7 +11909,7 @@
  },
  "pantalla:my_inventory": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original con objetos en 3D; coger, dejar, ponerse, tirar y usar con el raton. Faltan reparar, tienda personal y ampliaciones."
  },
  "pantalla:my_quest_info": {
   "estado": "parcial",
@@ -11933,7 +11933,7 @@
  },
  "pantalla:npc_shop": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original; compra y vende. Falta reparar e impuestos."
  },
  "pantalla:option_window": {
   "estado": "parcial",
@@ -11997,7 +11997,7 @@
  },
  "pantalla:storage": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original; guarda y saca objetos. Falta el zen, la clave y la ampliacion."
  },
  "pantalla:storage_ext": {
   "estado": "parcial",
