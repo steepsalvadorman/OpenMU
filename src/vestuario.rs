@@ -84,7 +84,7 @@ fn cuerpo(parte: &str, c: Clase, grado: u8) -> String {
 }
 
 /// Donde va un arma guardada en la espalda.
-fn en_la_espalda(grupo: u8, n: u16, derecha: bool, luchador: bool) -> Transform {
+fn en_la_espalda(grupo: u8, n: u16, derecha: bool, luchador: bool) -> (Transform, Quat) {
     let ballesta = grupo == 4 && matches!(n, 8..=14 | 16 | 18 | 19);
     let mut t = match (grupo, n) {
         _ if ballesta => lugar([0.0, 20.0, 180.0], [-10.0, 8.0, 40.0]),
@@ -106,9 +106,44 @@ fn en_la_espalda(grupo: u8, n: u16, derecha: bool, luchador: bool) -> Transform 
         if luchador {
             t.translation.y += 7.0;
         }
-        t = t * lugar([145.0, 0.0, if luchador { 265.0 } else { 275.0 }], [0.0, 10.0, -30.0]);
+        return pisar(t, lugar([145.0, 0.0, if luchador { 265.0 } else { 275.0 }], [0.0, 10.0, -30.0]));
     }
-    t
+    (t, Quat::IDENTITY)
+}
+
+/// El producto de dos lugares como lo hace el original con el arma izquierda: escribe el resultado encima del primero mientras lo lee,
+/// y el arma queda casi plana. Devuelve un lugar que aplasta y el giro que hay que dar antes.
+fn pisar(a: Transform, b: Transform) -> (Transform, Quat) {
+    let (a, b) = (a.to_matrix().transpose(), b.to_matrix().transpose());
+    let fila = |f: Vec4| {
+        let x = f.x * b.x_axis.x + f.y * b.y_axis.x + f.z * b.z_axis.x;
+        let y = x * b.x_axis.y + f.y * b.y_axis.y + f.z * b.z_axis.y;
+        let z = x * b.x_axis.z + y * b.y_axis.z + f.z * b.z_axis.z;
+        Vec4::new(x, y, z, x * b.x_axis.w + y * b.y_axis.w + z * b.z_axis.w + f.w)
+    };
+    let (x, y, z) = (fila(a.x_axis), fila(a.y_axis), fila(a.z_axis));
+    let m = Mat3::from_cols(x.truncate(), y.truncate(), z.truncate()).transpose();
+    // m = giro * escala * dentro: los ejes de dentro son los que `m` deja perpendiculares (Jacobi).
+    let mut ejes = Mat3::IDENTITY;
+    for (p, q) in [(0, 1), (0, 2), (1, 2)].into_iter().cycle().take(30) {
+        let (u, v) = (m * ejes.col(p), m * ejes.col(q));
+        let angulo = 0.5 * (2.0 * u.dot(v)).atan2(u.length_squared() - v.length_squared());
+        let (s, c) = angulo.sin_cos();
+        let (e, f) = (ejes.col(p), ejes.col(q));
+        *ejes.col_mut(p) = e * c + f * s;
+        *ejes.col_mut(q) = f * c - e * s;
+    }
+    let lado = |i: usize| m * ejes.col(i);
+    let largos = Vec3::new(lado(0).length(), lado(1).length(), lado(2).length());
+    // El mas corto sale de los otros dos: por si solo no da un giro fiable.
+    let corto = largos.min_position();
+    let (i, j) = ((corto + 1) % 3, (corto + 2) % 3);
+    let mut giro = Mat3::IDENTITY;
+    *giro.col_mut(i) = lado(i).normalize_or_zero();
+    *giro.col_mut(j) = lado(j).normalize_or_zero();
+    *giro.col_mut(corto) = giro.col(i).cross(giro.col(j));
+    let escala = largos.max(Vec3::splat(0.001));
+    (Transform { translation: Vec3::new(x.w, y.w, z.w), rotation: Quat::from_mat3(&giro), scale: escala }, Quat::from_mat3(&ejes).inverse())
 }
 
 /// La situacion de un personaje, que decide su postura.
@@ -164,10 +199,16 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
     let de_quince = |p: &Puesto| lustre(p).nivel >= 15;
     for (i, adornos) in ADORNOS {
         if a.ropa.get(i).and_then(Option::as_ref).is_some_and(de_quince) {
-            colgados.extend(adornos.iter().map(|&(archivo, hueso, giro, sitio)| Colgado { archivo: archivo.to_owned(), hueso, lugar: lugar(giro, sitio), accion: 0, velocidad: 0.0, lustre: None }));
+            colgados.extend(adornos.iter().map(|&(archivo, hueso, giro, sitio)| Colgado { archivo: archivo.to_owned(), hueso, dentro: Quat::IDENTITY, lugar: lugar(giro, sitio), accion: 0, velocidad: 0.0, lustre: None }));
         }
     }
     let mut brasas = vec![];
+    // Con las cinco prendas iguales y de nivel 15, dos agujas de luz en los hombros. Al gladiador le basta con cuatro.
+    let prendas: Vec<&Puesto> = a.ropa.iter().skip(usize::from(c == Clase::Gladiador)).flatten().collect();
+    let completo = prendas.len() == 5 - usize::from(c == Clase::Gladiador) && prendas.iter().all(|p| de_quince(p) && Some(p.numero) == prendas.first().map(|p| p.numero));
+    if completo {
+        brasas.extend([("conjunto15:izquierda", 20, [13.0, 10.0, 3.0]), ("conjunto15:derecha", 20, [13.0, 10.0, -3.0])]);
+    }
     for (i, arma) in a.armas.iter().enumerate() {
         let Some(arma) = arma.as_ref().filter(|p| de_quince(p)) else { continue };
         let (mango, filo) = if i == 0 || arma.grupo == 4 { (27, 28) } else { (36, 37) };
@@ -180,12 +221,12 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         if objeto.is_some_and(|o| o.es("summonerBook")) {
             continue;
         }
-        let (hueso, lugar) = if e.segura || (e.nada && e.anda) || objeto.is_some_and(|o| o.es("ammunition")) {
+        let (hueso, (lugar, dentro)) = if e.segura || (e.nada && e.anda) || objeto.is_some_and(|o| o.es("ammunition")) {
             (HUESO_ALAS, en_la_espalda(arma.grupo, arma.numero, i == 0, luchador && arma.grupo < 4))
         } else {
-            (MANOS.get(i).copied().unwrap_or_default(), Transform::IDENTITY)
+            (MANOS.get(i).copied().unwrap_or_default(), (Transform::IDENTITY, Quat::IDENTITY))
         };
-        colgados.push(Colgado { archivo, hueso, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)) });
+        colgados.push(Colgado { archivo, hueso, dentro, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)) });
     }
     if let Some((alas, archivo)) = a.alas.as_ref().and_then(|p| Some((p, modelo(p)?))) {
         let volando = e.anda && vuela(a, e);
@@ -202,7 +243,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         };
         // Las alas de la oscuridad se pliegan en la ciudad.
         let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
-        colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)) });
+        colgados.push(Colgado { archivo, hueso, dentro: Quat::IDENTITY, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)) });
     }
     Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, brasas, ..default() }
 }
@@ -411,7 +452,7 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
         _ => None,
     };
     let armas = m.equipo.weapons.iter().zip(MANOS).filter_map(|(a, hueso)| Some((objeto(a)?, hueso, brillo(a))));
-    let colgar = |(archivo, hueso, lustre)| Colgado { archivo, hueso, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
+    let colgar = |(archivo, hueso, lustre)| Colgado { archivo, hueso, dentro: Quat::IDENTITY, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
     Some(match &m.cuerpo {
         _ if m.invisible => return None,
         Cuerpo::Ninguno => return None,
@@ -435,4 +476,18 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
             Figurante { esqueleto: JUGADOR.into(), piezas, lustres, colgados: armas.map(colgar).collect(), ..default() }
         }
     })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    /// La matriz que sale de ejecutar `R_ConcatTransforms` del original con el mismo destino y origen.
+    #[test]
+    fn el_arma_izquierda_queda_como_la_deja_el_original() {
+        let (t, dentro) = en_la_espalda(0, 26, false, false);
+        let m = t.to_matrix() * Mat4::from_quat(dentro);
+        let debe = Mat4::from_cols_array_2d(&[[0.341, 0.087, -0.936, 0.0], [0.285, -0.071, 0.893, 0.0], [-0.979, -0.046, 0.21, 0.0], [12.215, 5.676, 42.627, 1.0]]);
+        assert!(m.abs_diff_eq(debe, 0.01), "{m:?}");
+    }
 }

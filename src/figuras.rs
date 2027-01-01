@@ -25,6 +25,8 @@ const MEZCLA: f32 = 0.18;
 pub struct Colgado {
     pub archivo: String,
     pub hueso: usize,
+    /// Un giro antes de colocarlo, que solo cuenta si el lugar lo aplasta.
+    pub dentro: Quat,
     /// Lugar en los ejes del hueso, que son los del MU.
     pub lugar: Transform,
     pub accion: usize,
@@ -225,7 +227,7 @@ pub struct Chispa {
     escala: Numero,
     giro: Numero,
     /// Lado de su imagen, en unidades del MU.
-    lado: f32,
+    lado: Vec2,
     /// De una figura que se dibuja aparte del mapa, en unidades del MU.
     aparte: bool,
 }
@@ -233,7 +235,7 @@ pub struct Chispa {
 impl Chispa {
     /// Una luz que no cuelga de ningun hueso.
     pub fn suelta(escala: Numero, lado: f32) -> Self {
-        Self { escala, giro: Numero::Fijo(0.0), lado, aparte: false }
+        Self { escala, giro: Numero::Fijo(0.0), lado: Vec2::splat(lado), aparte: false }
     }
 }
 
@@ -246,7 +248,7 @@ fn mirar(tiempo: Res<Time>, camara: Query<&GlobalTransform, (With<crate::camara:
         *g = Transform {
             translation: g.translation(),
             rotation: giro * Quat::from_rotation_z(c.giro.en(t).to_radians()),
-            scale: Vec3::splat((c.escala.en(t) * c.lado * unidad).max(1e-4)),
+            scale: (c.lado * (c.escala.en(t) * unidad).abs()).max(Vec2::splat(1e-4)).extend(1.0),
         }
         .into();
     }
@@ -322,18 +324,28 @@ fn tronar(mut commands: Commands, tiempo: Res<Time>, mut reloj: Local<f32>, mut 
     }
 }
 
-/// Las luces de un arma de nivel 15 en la mano, por su nombre en `brasas`.
-fn de_las_armas() -> [(&'static str, Vec<Destello>); 2] {
+/// Las luces de un arma o de un conjunto entero de nivel 15, por su nombre en `brasas`.
+fn de_las_armas() -> [(&'static str, Vec<Destello>); 4] {
     let fijo = |c: [f32; 3]| c.map(Numero::Fijo);
     let uno = |imagen: &str, escala: Numero, color: [Numero; 3], giro: Numero| Destello { imagen: format!("Effect/{imagen}.jpg"), donde: vec![], escala, color, giro, oscurece: false };
     let quieto = Numero::Fijo(0.0);
     let late = |de, a| Numero::Rebote { de, a, segundos: std::f32::consts::FRAC_PI_2 };
+    let vaiven = |centro: f32, fuerza: f32| Numero::Onda { de: centro - fuerza, a: centro + fuerza, segundos: std::f32::consts::PI };
+    // Las dos agujas de luz de los hombros, una a cada lado.
+    let hombro = |giro| {
+        vec![
+            uno("shiny05", vaiven(0.0, 0.5), fijo([0.2, 0.4, 0.8]), quieto),
+            uno("pin_lights", vaiven(0.5, 1.3), fijo([0.1, 0.15, 1.0]), Numero::Fijo(giro)),
+        ]
+    };
     let chispa = |n: u32| {
         // Cada imagen salta por su cuenta.
         let n = n as f32;
         uno(&format!("lighting_mega0{}", n + 1.0), Numero::Azar { de: 0.1 + n * 0.05, a: 0.9 - n * 0.1, paso: 0.01 }, fijo([1.0, 0.2, 0.0]), Numero::Azar { de: n * 40.0, a: 360.0 + n * 40.0, paso: 1.0 })
     };
     [
+        ("conjunto15:izquierda", hombro(100.0)),
+        ("conjunto15:derecha", hombro(80.0)),
         ("arma15:mango", vec![uno("flare01", Numero::Fijo(0.6), fijo([1.0, 0.6, 0.0]), quieto)]),
         (
             "arma15:filo",
@@ -523,8 +535,8 @@ impl Figuras {
                     h
                 }
             };
-            // Su imagen da el tamano: todas miden 64 pixeles de lado menos las chispas, que miden 32.
-            let lado = if d.imagen.to_lowercase().contains("spark") { 32.0 } else { 64.0 };
+            // Su imagen da el tamano.
+            let lado = mu_datos::hallar(&self.datos.join(&d.imagen)).and_then(|r| image::image_dimensions(r).ok()).map_or(Vec2::splat(64.0), |(w, h)| Vec2::new(w as f32, h as f32));
             Some((d.donde.clone(), Chispa { escala: d.escala, giro: d.giro, lado, aparte: false }, malla.clone(), material))
         };
         l.iter().enumerate().filter_map(uno).collect()
@@ -912,7 +924,9 @@ fn montar(
         for c in &f.colgados {
             let Some(hueso) = juntas.get(c.hueso) else { continue };
             // El modelo colgado trae su propio giro a los ejes del motor, que aqui sobra.
-            let lugar = c.lugar.with_rotation(c.lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
+            let hueso = if c.dentro == Quat::IDENTITY { hueso } else { &commands.spawn((Montaje, c.lugar, Visibility::default(), ChildOf(*hueso))).id() };
+            let lugar = if c.dentro == Quat::IDENTITY { c.lugar } else { Transform::from_rotation(c.dentro) };
+            let lugar = lugar.with_rotation(lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
             commands.spawn((
                 Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, sombra: if c.lustre.is_some_and(|l| l.grupo == 12) { Sombra::Entera } else { Sombra::Ninguna }, ..default() },
                 Gesto { accion: c.accion, velocidad: c.velocidad, repite: true },
