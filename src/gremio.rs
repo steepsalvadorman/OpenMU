@@ -7,7 +7,7 @@ use crate::{
     guion::{Orden, decir},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Suceso},
-    ventanas::{Cuadro, Tapa},
+    ventanas::{ConEscape, Cuadro, Tapa},
 };
 use bevy::{prelude::*, text::EditableText};
 use mu_red::paquetes::{envio, juego};
@@ -382,7 +382,7 @@ fn pintar(mut commands: Commands, c: Res<Creando>, mut ventana: Query<&mut Abier
         a.datos = datos;
         return;
     }
-    commands.spawn((Ventana, DespawnOnExit(Fase::Mundo), Abierta { nombre: "guild_make", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
+    commands.spawn((Ventana, ConEscape, DespawnOnExit(Fase::Mundo), Abierta { nombre: "guild_make", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
 }
 
 fn cerrar(mut commands: Commands, viejas: Query<Entity, With<Ventana>>) {

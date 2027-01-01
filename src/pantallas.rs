@@ -532,7 +532,7 @@ fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
         _ => Justify::Left,
     };
     let linea = match e.get("line-height").and_then(|l| medida(l)) {
-        Some(Val::Px(n)) if e.get("line-height").is_some_and(|l| l.ends_with("px") || l.ends_with("dp")) => LineHeight::Px(n),
+        Some(Val::Px(n)) if e.get("line-height").is_some_and(|l| l.contains("px") || l.contains("dp")) => LineHeight::Px(n),
         Some(Val::Px(n)) if n > 0.0 && n < 4.0 => LineHeight::RelativeToFont(n),
         _ => LineHeight::RelativeToFont(1.15),
     };

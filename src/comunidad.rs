@@ -190,7 +190,7 @@ fn tarjetas(mut commands: Commands, grupo: Res<Grupo>, red: Res<Red>, jugadores:
         ])
     });
     // Quedan a la izquierda de las ventanas abiertas.
-    let abiertas = [bolsa.visible, bolsa.abierto.is_some(), matches!(*panel, Panel::Party | Panel::Personaje | Panel::Gremio)].into_iter().filter(|a| *a).count();
+    let abiertas = [bolsa.visible, bolsa.abierto.is_some(), matches!(*panel, Panel::Party | Panel::Personaje | Panel::Gremio | Panel::Misiones)].into_iter().filter(|a| *a).count();
     let derecha = ventana.width() / escala.0 - 190.0 * abiertas as f32;
     let datos = Valor::mapa([
         ("cards", Valor::from(cartas.collect::<Vec<_>>())),

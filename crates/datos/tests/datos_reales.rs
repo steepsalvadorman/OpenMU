@@ -163,3 +163,14 @@ fn el_camino_es_continuo_y_pisable() {
     }
     assert!(m.camino((139, 133), (-5, 900)).is_empty() && m.camino((i32::MIN, i32::MAX), (179, 128)).is_empty());
 }
+
+#[test]
+fn las_misiones_tienen_sus_textos() {
+    let m = mu_datos::misiones::Misiones::cargar(&datos()).unwrap();
+    assert_eq!(m.cuantos(), (2288, 58, 915));
+    let saludo = m.texto(1);
+    assert!(saludo.contains("un héroe como tú"), "{saludo}");
+    // El soldado de las sombras ofrece algo nada mas hablarle.
+    let (dice, respuestas) = m.dialogo(257, 0).unwrap();
+    assert!(!dice.is_empty() && !respuestas.is_empty());
+}

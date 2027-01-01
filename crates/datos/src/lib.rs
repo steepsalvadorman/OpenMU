@@ -11,6 +11,7 @@ pub mod figura;
 pub mod habilidades;
 pub mod mapa;
 pub mod minimapa;
+pub mod misiones;
 pub mod modelo;
 pub mod monstruos;
 pub mod objetos;

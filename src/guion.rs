@@ -165,6 +165,7 @@ fn seguir(
                 "i" => manos.tecla(Key::Character("i".into()), KeyCode::KeyI),
                 "p" => manos.tecla(Key::Character("p".into()), KeyCode::KeyP),
                 "g" => manos.tecla(Key::Character("g".into()), KeyCode::KeyG),
+                "t" => manos.tecla(Key::Character("t".into()), KeyCode::KeyT),
                 "u" => manos.tecla(Key::Character("u".into()), KeyCode::KeyU),
                 "m" => manos.tecla(Key::Character("m".into()), KeyCode::KeyM),
                 "esc" => manos.tecla(Key::Escape, KeyCode::Escape),

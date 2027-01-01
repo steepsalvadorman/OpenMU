@@ -136,6 +136,7 @@ fn pintar(mut commands: Commands, p: Res<Plano>, heroe: Single<&Actor, With<Hero
         (Some(c), Err(_)) => {
             commands.spawn((
                 Ventana,
+                crate::ventanas::ConEscape,
                 DespawnOnExit(Fase::Mundo),
                 Abierta { nombre: "mini_map", datos: datos(&p, c) },
                 Node { position_type: PositionType::Absolute, left: percent(50), margin: UiRect::left(px(-320)), top: px(0), width: px(640), height: px(480), ..default() },

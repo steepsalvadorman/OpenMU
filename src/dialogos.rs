@@ -85,7 +85,7 @@ impl Plugin for DialogosPlugin {
     }
 }
 
-fn escape(mut teclas: ResMut<ButtonInput<KeyCode>>, mut dialogos: ResMut<Dialogos>, panel: Res<Panel>, bolsa: Res<Bolsa>, escribe: Query<(), With<Entrada>>, mut respuestas: MessageWriter<Suceso>) {
+fn escape(mut teclas: ResMut<ButtonInput<KeyCode>>, mut dialogos: ResMut<Dialogos>, panel: Res<Panel>, bolsa: Res<Bolsa>, escribe: Query<(), Or<(With<Entrada>, With<crate::ventanas::ConEscape>)>>, mut respuestas: MessageWriter<Suceso>) {
     if dialogos.hay() && teclas.just_pressed(KeyCode::Enter) {
         teclas.clear_just_pressed(KeyCode::Enter);
         respuestas.write(Suceso { pantalla: "generic_confirm_dialog", nombre: "gcd_primary_click".into(), argumentos: vec![] });

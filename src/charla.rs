@@ -67,6 +67,7 @@ pub enum Panel {
     Viajar,
     Party,
     Gremio,
+    Misiones,
     /// El menu corto que abre el ultimo boton de la barra.
     Menu,
     /// El mapa grande, que se abre y se olvida.
@@ -113,7 +114,7 @@ impl Plugin for CharlaPlugin {
                     escribir,
                     teclas,
                     mostrar,
-                    pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>).or_else(resource_changed::<crate::comunidad::Grupo>).or_else(resource_changed::<crate::gremio::Gremio>)),
+                    pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>).or_else(resource_changed::<crate::comunidad::Grupo>).or_else(resource_changed::<crate::gremio::Gremio>).or_else(resource_changed::<crate::misiones::Encargos>)),
                     pintar_barra.run_if(resource_changed::<MisHabilidades>),
                     lanzar,
                     atender_pantallas,
@@ -288,7 +289,7 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::vent
     if teclas.just_pressed(KeyCode::KeyG) {
         red.enviar(envio::guild_list_request());
     }
-    let pedido = [(KeyCode::KeyC, Panel::Personaje), (KeyCode::KeyM, Panel::Viajar), (KeyCode::KeyP, Panel::Party), (KeyCode::KeyG, Panel::Gremio), (KeyCode::KeyU, Panel::Menu)].into_iter().find(|(t, _)| teclas.just_pressed(*t)).map(|t| t.1);
+    let pedido = [(KeyCode::KeyC, Panel::Personaje), (KeyCode::KeyM, Panel::Viajar), (KeyCode::KeyP, Panel::Party), (KeyCode::KeyG, Panel::Gremio), (KeyCode::KeyT, Panel::Misiones), (KeyCode::KeyU, Panel::Menu)].into_iter().find(|(t, _)| teclas.just_pressed(*t)).map(|t| t.1);
     if teclas.just_pressed(KeyCode::Escape) && *p != Panel::Ninguno {
         *p = Panel::Ninguno;
     } else if let Some(n) = pedido {
@@ -370,7 +371,7 @@ fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
 }
 
 /// Las filas del menu corto: las que aun no existen en este cliente no salen.
-const MENU: [(&str, Option<Panel>); 5] = [("Sistema (Esc)", None), ("Gremio (G)", Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), ("Viajar (M)", Some(Panel::Viajar)), ("Mapa (Tab)", Some(Panel::Mapa))];
+const MENU: [(&str, Option<Panel>); 6] = [("Sistema (Esc)", None), ("Gremio (G)", Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), ("Viajar (M)", Some(Panel::Viajar)), ("Mapa (Tab)", Some(Panel::Mapa)), ("Misiones (T)", Some(Panel::Misiones))];
 
 /// Lo que pulsa el jugador en la pantalla del personaje.
 fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>, mut dialogos: ResMut<crate::dialogos::Dialogos>) {
@@ -402,6 +403,7 @@ fn pintar_panel(
     viajes: Res<Viajes>,
     grupo: Res<crate::comunidad::Grupo>,
     gremio: Res<crate::gremio::Gremio>,
+    (encargos, textos): (Res<crate::misiones::Encargos>, Res<crate::misiones::Textos>),
     lugares: Res<crate::mapas::Lugares>,
     red: Res<Red>,
     viejos: Query<Entity, With<VentanaPanel>>,
@@ -422,6 +424,10 @@ fn pintar_panel(
         Panel::Gremio => {
             let datos = crate::gremio::ventana(&gremio);
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "guild_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
+        }
+        Panel::Misiones => {
+            let datos = crate::misiones::ventana(&encargos, &textos);
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "my_quest_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
         }
         Panel::Menu => {
             let filas = MENU.iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", (*t).into())]));

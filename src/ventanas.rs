@@ -6,6 +6,10 @@ use bevy::{input_focus::{InputFocus, tab_navigation::TabIndex}, picking::hover::
 #[derive(Component)]
 pub struct Tapa;
 
+/// Una ventana que se cierra con Escape: mientras este, esa tecla no abre el menu.
+#[derive(Component)]
+pub struct ConEscape;
+
 pub const ORO: Color = Color::srgb(0.93, 0.78, 0.45);
 pub const CLARO: Color = Color::srgb(0.9, 0.88, 0.82);
 const FONDO: Color = Color::srgba(0.04, 0.035, 0.03, 0.88);

@@ -11913,7 +11913,7 @@
  },
  "pantalla:my_quest_info": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original: misiones en curso, detalle y dejarlas. Faltan las pestanas de clase y eventos."
  },
  "pantalla:my_shop": {
   "estado": "parcial",
@@ -11925,7 +11925,7 @@
  },
  "pantalla:npc_dialogue": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original con los textos del juego reparados; probada con el Soldado Fantasma. Faltan las respuestas de Gens."
  },
  "pantalla:npc_quest": {
   "estado": "parcial",
@@ -11961,7 +11961,7 @@
  },
  "pantalla:quest_progress": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original, probada contra el servidor: aceptar, requisitos y recompensa. Falta probar la entrega."
  },
  "pantalla:quest_progress_etc": {
   "estado": "parcial",
