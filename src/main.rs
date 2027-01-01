@@ -9,6 +9,7 @@ mod efectos;
 mod ejes;
 mod entrada;
 mod figuras;
+mod guion;
 mod hud;
 mod mapas;
 mod medir;
@@ -108,6 +109,9 @@ fn main() -> AppExit {
     let elegido = todos.iter().position(|l| l.mapas.iter().any(|&m| usize::from(m) == mapa)).unwrap_or(0);
 
     let mut app = App::new();
+    if let Some(g) = valor("--guion") {
+        app.insert_resource(guion::Guion::nuevo(g));
+    }
     if !cfg!(debug_assertions) {
         // Al jugador, el fallo de un sistema le queda en el registro; al desarrollar, cierra el programa para verlo.
         app.set_error_handler(bevy::ecs::error::error);
@@ -130,16 +134,17 @@ fn main() -> AppExit {
         .insert_resource(opciones)
         .insert_resource(mapas::Lugares { todos, elegido })
         .add_plugins((
-            figuras::FigurasPlugin,
             mundo::MundoPlugin,
             entrada::EntradaPlugin,
             ventanas::VentanasPlugin,
             efectos::EfectosPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
+            figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,
             medir::MedirPlugin,
+            guion::GuionPlugin,
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

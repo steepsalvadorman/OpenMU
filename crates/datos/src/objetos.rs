@@ -79,6 +79,8 @@ pub struct ModeloObjeto {
     model: Option<String>,
     file: Option<String>,
     pub render_style: Option<String>,
+    /// Los valores que pone el objeto en su estilo.
+    pub render_style_values: serde_json::Map<String, serde_json::Value>,
     pub inventory: Colocacion,
     pub ground: Colocacion,
 }
@@ -139,6 +141,13 @@ impl Objetos {
 
     pub fn arma(&self, grupo: u8, numero: u16) -> Arma {
         self.objeto(grupo, numero).map_or(Arma::Otra, |o| o.arma)
+    }
+
+    /// Cada archivo de modelo con estilo propio. Si varios objetos lo comparten, cuenta el de numero mas bajo.
+    pub fn con_estilo(&self) -> impl Iterator<Item = (&str, &ModeloObjeto)> {
+        let mut l: Vec<_> = self.modelos.iter().filter(|(_, m)| m.render_style.is_some()).collect();
+        l.sort_by_key(|(k, _)| std::cmp::Reverse(**k));
+        l.into_iter().filter_map(|(_, m)| Some((m.archivo()?, m)))
     }
 
     pub fn todos(&self) -> impl Iterator<Item = (u8, &Objeto)> {

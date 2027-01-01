@@ -1,0 +1,182 @@
+//! Ordenes en cadena para las pruebas: `--guion "esperar 3; andar 140,120; estado; captura a.png; salir"`.
+//!
+//! Cada respuesta es una linea JSON en la salida, para compararla con la del cliente original.
+
+use crate::{
+    actores::{Actor, Andar, Criatura, Heroe, Jugador},
+    mapas::Terreno,
+    mundo::{Fase, Red},
+};
+use bevy::{
+    ecs::system::SystemParam,
+    input::{ButtonState, keyboard::{Key, KeyboardInput}, mouse::MouseButtonInput},
+    prelude::*,
+    render::view::screenshot::{Screenshot, save_to_disk},
+    window::{CursorMoved, PrimaryWindow, WindowEvent},
+};
+use std::collections::VecDeque;
+
+#[derive(Resource, Default)]
+pub struct Guion {
+    ordenes: VecDeque<String>,
+    espera: f32,
+    /// Fotogramas que le quedan al clic en marcha.
+    clic: u8,
+}
+
+impl Guion {
+    pub fn nuevo(texto: &str) -> Self {
+        Self { ordenes: texto.split(';').map(|o| o.trim().to_owned()).filter(|o| !o.is_empty()).collect(), espera: 0.0, clic: 0 }
+    }
+}
+
+/// Una orden que otro modulo sabe cumplir.
+#[derive(Message, Clone)]
+pub struct Orden {
+    pub nombre: String,
+    pub resto: String,
+}
+
+pub struct GuionPlugin;
+
+impl Plugin for GuionPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<Orden>()
+            .add_systems(Update, seguir.run_if(resource_exists::<Guion>))
+            .add_systems(PreUpdate, soltar.run_if(resource_exists::<Guion>));
+    }
+}
+
+/// Entradas como las que mandaria la ventana.
+#[derive(SystemParam)]
+struct Manos<'w, 's> {
+    ventana: Single<'w, 's, (Entity, &'static mut Window), With<PrimaryWindow>>,
+    sucesos: MessageWriter<'w, WindowEvent>,
+    teclado: MessageWriter<'w, KeyboardInput>,
+    botones: MessageWriter<'w, MouseButtonInput>,
+}
+
+impl Manos<'_, '_> {
+    fn tecla(&mut self, logica: Key, key_code: KeyCode) {
+        let window = self.ventana.0;
+        let text = if let Key::Character(c) = &logica { Some(c.clone()) } else { None };
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            let k = KeyboardInput { key_code, logical_key: logica.clone(), state, text: text.clone(), repeat: false, window };
+            self.teclado.write(k.clone());
+            self.sucesos.write(k.into());
+        }
+    }
+
+    fn boton(&mut self, state: ButtonState) {
+        let b = MouseButtonInput { button: MouseButton::Left, state, window: self.ventana.0 };
+        self.botones.write(b);
+        self.sucesos.write(b.into());
+    }
+
+    fn mover(&mut self, position: Vec2) {
+        let window = self.ventana.0;
+        self.ventana.1.set_cursor_position(Some(position));
+        self.sucesos.write(CursorMoved { window, position, delta: None }.into());
+    }
+}
+
+/// Un clic son tres momentos: llegar, pulsar y soltar.
+fn soltar(mut g: ResMut<Guion>, mut manos: Manos) {
+    match g.clic {
+        3 => manos.boton(ButtonState::Pressed),
+        1 => manos.boton(ButtonState::Released),
+        _ => {}
+    }
+    g.clic = g.clic.saturating_sub(1);
+}
+
+pub fn decir(v: &serde_json::Value) {
+    use std::io::Write;
+    // Si nadie lee la salida no hay a quien avisar.
+    let _ = writeln!(std::io::stdout(), "GUION {v}");
+}
+
+fn seguir(
+    mut commands: Commands,
+    tiempo: Res<Time<Real>>,
+    mut g: ResMut<Guion>,
+    fase: Res<State<Fase>>,
+    red: Option<Res<Red>>,
+    terreno: Option<Res<Terreno>>,
+    mut heroe: Query<&mut Actor, With<Heroe>>,
+    actores: Query<(&Actor, Option<&Jugador>, Option<&Criatura>), Without<Heroe>>,
+    mut andar: MessageWriter<Andar>,
+    mut ordenes: MessageWriter<Orden>,
+    mut salir: MessageWriter<AppExit>,
+    mut manos: Manos,
+) {
+    g.espera -= tiempo.delta_secs();
+    if g.espera > 0.0 {
+        return;
+    }
+    let Some(orden) = g.ordenes.pop_front() else { return };
+    let (nombre, resto) = orden.split_once(' ').unwrap_or((&orden, ""));
+    match nombre {
+        "esperar" => g.espera = resto.parse().unwrap_or(1.0),
+        // Hasta estar en el mundo con el mapa cargado.
+        "mundo" if *fase.get() != Fase::Mundo || terreno.is_none() => g.ordenes.push_front(orden),
+        "mundo" => {}
+        "andar" => {
+            let destino = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
+            if let (Some(d), Ok(mut h), Some(t)) = (destino, heroe.single_mut(), &terreno) {
+                let camino = t.mapa.camino(h.apoyo(), d);
+                decir(&serde_json::json!({"orden": "andar", "pasos": camino.len()}));
+                if !camino.is_empty() {
+                    h.caminar_a(t, d);
+                    andar.write(Andar);
+                }
+            }
+        }
+        "captura" => {
+            commands.spawn(Screenshot::primary_window()).observe(save_to_disk(resto.to_owned()));
+            g.espera = 0.5;
+        }
+        "estado" => {
+            let uno = |(a, j, c): (&Actor, Option<&Jugador>, Option<&Criatura>)| {
+                let (x, y) = a.casilla();
+                serde_json::json!({
+                    "id": a.id, "x": x, "y": y, "anda": !a.camino.is_empty(),
+                    "nombre": j.map(|j| j.nombre.clone()), "clase": j.map(|j| j.aspecto.clase), "monstruo": c.map(|c| c.numero),
+                })
+            };
+            let h = heroe.single().ok().map(|a| uno((a, None, None)));
+            let todos: Vec<_> = actores.iter().map(uno).collect();
+            decir(&serde_json::json!({
+                "fase": format!("{:?}", fase.get()), "red": red.is_some(), "mapa": terreno.as_ref().map(|t| t.lugar.mapas.clone()),
+                "heroe": h, "actores": todos,
+            }));
+        }
+        "teclear" => {
+            for c in resto.chars() {
+                manos.tecla(Key::Character(c.to_string().into()), KeyCode::KeyA);
+            }
+            g.espera = 0.2;
+        }
+        "tecla" => {
+            match resto {
+                "tab" => manos.tecla(Key::Tab, KeyCode::Tab),
+                "enter" => manos.tecla(Key::Enter, KeyCode::Enter),
+                _ => warn!("Tecla desconocida: {resto}"),
+            }
+            g.espera = 0.2;
+        }
+        "clic" => {
+            if let Some((x, y)) = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?))) {
+                manos.mover(Vec2::new(x, y));
+                g.clic = 5;
+                g.espera = 0.4;
+            }
+        }
+        "salir" => {
+            salir.write(AppExit::Success);
+        }
+        _ => {
+            ordenes.write(Orden { nombre: nombre.to_owned(), resto: resto.to_owned() });
+        }
+    }
+}

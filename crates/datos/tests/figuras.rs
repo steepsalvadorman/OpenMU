@@ -117,3 +117,30 @@ fn cada_objeto_y_cada_monstruo_encuentra_su_modelo() {
     assert!(n >= 840 && m >= 500 && ninguno <= 30);
     assert!(objetos.objeto(0, 26).is_some_and(|o| !o.nombre("es").is_empty()));
 }
+
+#[test]
+fn todos_los_estilos_se_entienden() {
+    use mu_datos::{Estilos, Monstruos, Objetos, estilos::Numero};
+    let estilos = Estilos::cargar(&datos()).unwrap();
+    assert!(estilos.nombres().count() >= 228);
+    let vacio = serde_json::Map::new();
+    for n in estilos.nombres() {
+        for c in estilos.de(n, &vacio).unwrap().capas {
+            for v in c.luz.iter().chain(&c.corre).chain([&c.opacidad, &c.fuerza]) {
+                assert!([0.0, 0.3, 17.9, 86_400.0].iter().all(|t| v.en(*t).is_finite()), "{n}");
+            }
+        }
+    }
+    let (o, m) = (Objetos::cargar(&datos()).unwrap(), Monstruos::cargar(&datos()).unwrap());
+    for (a, x) in o.con_estilo() {
+        let n = x.render_style.as_ref().unwrap();
+        // El unico que el original dibuja con codigo propio.
+        assert!(estilos.de(n, &x.render_style_values).is_some() || n == "helperNpcPlate", "{a}");
+    }
+    assert!(m.con_estilo().all(|(_, e)| estilos.de(e, &vacio).is_some()));
+    // La espada de fuego pasa los cuatro cuadros de su llama, y su malla `gra` se suma en rojo.
+    let f = estilos.de("flamberge", &vacio).unwrap();
+    assert_eq!(f.capas.len(), 5);
+    assert!(f.capas[1].suma_malla(1, "gra") && f.capas[1].luz[1] == Numero::Fijo(0.0));
+    assert_eq!([0.0, 0.1, 0.17, 0.25, 0.33].map(|t| f.capas[4].corre[1].en(t)), [0.0, 0.25, 0.5, 0.75, 0.0]);
+}

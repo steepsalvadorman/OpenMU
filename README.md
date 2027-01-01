@@ -1,15 +1,22 @@
 # Cliente de MU en Rust
 
-Todos los mapas con un personaje, sobre los datos de `MuMain/src/bin/Data`. No se conecta al servidor todavia.
+Entra en el servidor OpenMU con una cuenta, elige o crea un personaje y camina por el mapa viendo a otros jugadores, NPC y
+monstruos. Usa los datos de `MuMain/src/bin/Data`. Aun no se puede pelear ni usar objetos.
 
 - `crates/datos`: lectura de mapas, modelos, texturas y reglas. Sin motor, sin `unsafe` y con cada archivo tratado como
   no fiable.
+- `crates/red`: el protocolo: cifrado, mensajes generados desde los XML del servidor y conexion.
 - `src`: el juego, con Bevy.
 - `PORTING.md`: que cuenta como igual que el original, que se comprobo y que falta.
 
 | Que | Como |
 |---|---|
-| Abrir | `..\prototipo-rust.cmd` (clic para caminar, rueda para acercar, AvPag y RePag para cambiar de mapa) |
+| Abrir | `..\servidor.cmd` y despues `..\prototipo-rust.cmd` (clic para caminar, rueda para acercar) |
+| Mirar mapas sin servidor | `mu-rust --sin-red` (AvPag y RePag cambian de mapa) |
+| Otro servidor | `mu-rust --servidor direccion --puerto 44406` |
+| Probar con un guion | `powershell -File guion.ps1 "mundo; andar 134,105; estado; salir" -Cuenta test0 -Personaje test0Dk` |
+| Prueba contra el servidor encendido | `MU_SERVIDOR=localhost cargo test -p mu-red --test servidor` |
+| Regenerar mensajes y acciones | `python migracion/paquetes.py` y `python migracion/acciones.py` |
 | Compilar mientras se trabaja | `cargo build` |
 | Pruebas | `cargo test --workspace` |
 | Analisis estricto | `cargo clippy --workspace --all-targets` y `cargo audit` |

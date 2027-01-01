@@ -1,6 +1,6 @@
 //! Piezas comunes de las ventanas: botones, paneles y cuadros de texto.
 
-use bevy::{input_focus::InputFocus, picking::hover::Hovered, prelude::*, text::{EditableText, EditableTextFilter}};
+use bevy::{input_focus::{InputFocus, tab_navigation::TabIndex}, picking::hover::Hovered, prelude::*, ui_widgets::TextInput, text::{EditableText, EditableTextFilter}};
 
 /// Una ventana que tapa el mapa: un clic sobre ella no hace caminar.
 #[derive(Component)]
@@ -72,6 +72,9 @@ pub fn cuadro(padre: &mut ChildSpawnerCommands, orden: u8, maximo: usize, secret
                 .spawn((
                     Cuadro { secreto, orden },
                     Tapa,
+                    TextInput,
+                    // Sin esto, el motor quita el foco al pulsarlo.
+                    TabIndex(orden.into()),
                     EditableText { max_characters: Some(maximo), ..EditableText::new(texto) },
                     EditableTextFilter::new(|c| !c.is_control() && !c.is_whitespace()),
                     TextFont::from_font_size(FontSize::Px(10.0)),
@@ -90,7 +93,16 @@ pub struct VentanasPlugin;
 
 impl Plugin for VentanasPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (resaltar, tapar_clave, pasar_de_cuadro));
+        app.add_systems(Update, (resaltar, tapar_clave, pasar_de_cuadro)).add_observer(enfocar);
+    }
+}
+
+/// Pulsar un cuadro, o su borde, deja escribir en el.
+fn enfocar(clic: On<PointerPress>, cuadros: Query<(), With<Cuadro>>, hijos: Query<&Children>, mut foco: ResMut<InputFocus>) {
+    let suyo = hijos.get(clic.entity).into_iter().flatten().copied().find(|h| cuadros.contains(*h));
+    let campo = if cuadros.contains(clic.entity) { Some(clic.entity) } else { suyo };
+    if let Some(c) = campo {
+        foco.set(c, bevy::input_focus::FocusCause::Navigated);
     }
 }
 

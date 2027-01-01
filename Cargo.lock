@@ -4001,6 +4001,7 @@ dependencies = [
 name = "mu-red"
 version = "0.1.0"
 dependencies = [
+ "mu-datos",
  "serde_json",
 ]
 

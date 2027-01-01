@@ -62,5 +62,30 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
   brillo late.
 - El agua de Kalima, que en el original es una superficie con olas.
 - Puertas que se abren al acercarse, portales y demás objetos con comportamiento.
-- **Seguridad:** los modelos de personajes todavía pasan por el lector de Bevy, que usa la misma biblioteca `gltf` que se cierra con
-  archivos mal formados. Los de mapas ya no.
+- Reflejos metálicos de los estilos de brillo, y el brillo por nivel (+3 a +15) y de los objetos excelentes.
+- Mascotas y monturas: se lee cuál lleva cada uno y cambia la postura, pero no se dibujan.
+- Capas de tela, que en el original ondean.
+- NPC con piezas propias (`part` en `Monsters.json`), como los mercaderes errantes: salen con ropa de caballero.
+- Pantallas de entrada y de personajes con el aspecto original.
+
+## Verificación de la fase 2
+
+| Comprobación | Resultado |
+|---|---|
+| Mensajes leídos y escritos contra la biblioteca C# del servidor | 752 lecturas y 205 escrituras, con los mismos valores y bytes; uno sin comparar (`AreaSkillHit`) |
+| Cifrado contra la misma biblioteca | 600 mensajes, iguales byte a byte |
+| Basura aleatoria como respuesta del servidor | 200.000 mensajes, sin un cierre |
+| Dos cuentas contra el servidor real | Entran, se ven, una camina y la otra la ve llegar a la misma casilla |
+| Con el cliente en C++ a la vez | Cada uno ve al otro en la misma casilla, y desaparecer al salir |
+| Modelos con esqueleto | 1.771 leídos sin errores; 1.755 en la misma postura que el lector de la fase 1 |
+| Modelos con esqueleto dañados | 6.000, sin un cierre |
+| Entrada a mano | Escribir la cuenta, clave mala, clave buena, elegir personaje y caminar con un clic |
+
+## Decisiones de la fase 2
+
+- **Sin `tokio`:** una sola conexión se atiende mejor con dos hilos normales, uno para leer y otro para escribir.
+- **Los modelos de personajes ya no pasan por el lector de Bevy.** Todo archivo de modelo entra por `mu-datos`, que convierte en un
+  error los fallos de la biblioteca `gltf`.
+- **Las cinco piezas de un personaje comparten un esqueleto**, como en el original; antes cada una animaba el suyo.
+- El usuario y la clave viajan con el cifrado del MU, cuyas claves son públicas. Para abrir el servidor a internet hace falta otra
+  protección.

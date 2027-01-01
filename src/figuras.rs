@@ -11,7 +11,7 @@ use bevy::{
     prelude::*,
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, figura::Postura, textura::Marcas};
+use mu_datos::{Error, Figura, Textura, estilos::{Capa, Estilo, Tipo}, figura::Postura, textura::Marcas};
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -106,7 +106,10 @@ pub struct Lista {
 
 struct Cruda {
     figura: Figura,
-    mallas: Vec<(Mesh, String, Option<PathBuf>, bool)>,
+    mallas: Vec<(Mesh, String, Option<PathBuf>, bool, u16)>,
+    /// Las imagenes que pone el estilo en lugar de las de las mallas, por capa.
+    de_capa: Vec<Option<PathBuf>>,
+    estilo: Option<Arc<Estilo>>,
     texturas: Vec<(PathBuf, Textura)>,
     caja: Aabb,
 }
@@ -124,7 +127,12 @@ pub struct Figuras {
     indice: Arc<HashMap<String, Vec<PathBuf>>>,
     archivos: HashMap<String, Estado>,
     texturas: HashMap<PathBuf, Handle<Image>>,
+    estilos: HashMap<String, Arc<Estilo>>,
 }
+
+/// Materiales cuya luz o textura cambia con el tiempo.
+#[derive(Resource, Default)]
+struct Vivos(Vec<(Handle<StandardMaterial>, Capa)>);
 
 impl Figuras {
     /// `None` mientras se lee; `Some(None)` si no se pudo leer.
@@ -134,8 +142,9 @@ impl Figuras {
             Some(Estado::Falla) => Some(None),
             Some(Estado::Cargando(_)) => None,
             None => {
-                let (ruta, indice) = (self.datos.join(archivo), self.indice.clone());
-                let tarea = AsyncComputeTaskPool::get().spawn(async move { preparar(&ruta, &indice) });
+                let (datos, indice, estilo) = (self.datos.clone(), self.indice.clone(), self.estilos.get(archivo).cloned());
+                let nombre = archivo.to_owned();
+                let tarea = AsyncComputeTaskPool::get().spawn(async move { preparar(&datos, &nombre, &indice, estilo) });
                 self.archivos.insert(archivo.to_owned(), Estado::Cargando(tarea));
                 None
             }
@@ -169,9 +178,18 @@ fn indice(datos: &Path) -> HashMap<String, Vec<PathBuf>> {
     i
 }
 
-fn preparar(ruta: &Path, indice: &HashMap<String, Vec<PathBuf>>) -> Result<Cruda, Error> {
-    let mut figura = Figura::leer(ruta)?;
-    let dir = ruta.parent().unwrap_or(ruta);
+fn leer_textura(ruta: &PathBuf, texturas: &mut HashMap<PathBuf, Textura>) {
+    if !texturas.contains_key(ruta)
+        && let Ok(t) = Textura::leer(ruta)
+    {
+        texturas.insert(ruta.clone(), t);
+    }
+}
+
+fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>, estilo: Option<Arc<Estilo>>) -> Result<Cruda, Error> {
+    let ruta = datos.join(archivo);
+    let mut figura = Figura::leer(&ruta)?;
+    let dir = ruta.parent().unwrap_or(&ruta);
     let matrices = figura.matrices(None);
     let (mut minimo, mut maximo) = (Vec3::MAX, Vec3::MIN);
     let (mut mallas, mut texturas) = (vec![], HashMap::new());
@@ -190,11 +208,8 @@ fn preparar(ruta: &Path, indice: &HashMap<String, Vec<PathBuf>>) -> Result<Cruda
             let iguales = indice.get(&nombre.to_lowercase())?;
             iguales.iter().find(|p| p.parent() == Some(dir)).or_else(|| iguales.first()).cloned()
         });
-        if let Some(t) = &textura
-            && !texturas.contains_key(t)
-            && let Ok(x) = Textura::leer(t)
-        {
-            texturas.insert(t.clone(), x);
+        if let Some(t) = &textura {
+            leer_textura(t, &mut texturas);
         }
         let malla = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, m.posiciones)
@@ -203,13 +218,21 @@ fn preparar(ruta: &Path, indice: &HashMap<String, Vec<PathBuf>>) -> Result<Cruda
             .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_INDEX, VertexAttributeValues::Uint16x4(m.huesos))
             .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, m.pesos)
             .with_inserted_indices(Indices::U32(m.indices));
-        mallas.push((malla, nombre, textura, marcas.suma_luz));
+        mallas.push((malla, nombre, textura, marcas.suma_luz, m.numero));
     }
     // Las acciones salen bastante de la postura de reposo.
     let (centro, medio) = if minimo.x <= maximo.x { ((minimo + maximo) / 2.0, (maximo - minimo) / 2.0) } else { (Vec3::ZERO, Vec3::splat(100.0)) };
     let medio = medio + Vec3::splat(medio.max_element() * 0.8);
     let caja = Aabb::from_min_max(centro - medio, centro + medio);
-    Ok(Cruda { figura, mallas, texturas: texturas.into_iter().collect(), caja })
+    let de_capa = estilo.iter().flat_map(|e| &e.capas).map(|c| {
+        // Un `.tga` puede estar guardado como `.png`.
+        let t = datos.join(c.textura.as_ref()?);
+        let t = [t.clone(), t.with_extension("png"), t.with_extension("jpg")].into_iter().find(|t| t.is_file())?;
+        leer_textura(&t, &mut texturas);
+        Some(t)
+    });
+    let de_capa = de_capa.collect();
+    Ok(Cruda { figura, mallas, de_capa, estilo, texturas: texturas.into_iter().collect(), caja })
 }
 
 fn terminar(
@@ -218,6 +241,7 @@ fn terminar(
     mut imagenes: ResMut<Assets<Image>>,
     mut materiales: ResMut<Assets<StandardMaterial>>,
     mut inversas: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+    mut vivos: ResMut<Vivos>,
 ) {
     // Solo se marca como cambiado si algo termino.
     let Figuras { archivos, texturas, .. } = figuras.bypass_change_detection();
@@ -229,22 +253,44 @@ fn terminar(
                 for (ruta, t) in c.texturas {
                     texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::imagen(t)));
                 }
-                let partes = c.mallas.into_iter().map(|(malla, nombre, textura, suma_luz)| {
-                    let mut m = StandardMaterial {
-                        base_color_texture: textura.as_ref().and_then(|t| texturas.get(t)).cloned(),
-                        // Las texturas con transparencia recortan; las demas son opacas de por si.
-                        alpha_mode: match textura.as_ref().and_then(|t| t.extension()) {
-                            Some(e) if e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("tga") => AlphaMode::Mask(0.25),
-                            _ => AlphaMode::Opaque,
-                        },
-                        ..crate::mapas::mate()
+                let mut partes = vec![];
+                for (malla, nombre, textura, suma_luz, numero) in c.mallas {
+                    let malla = mallas.add(malla);
+                    let mut parte = |textura: Option<&PathBuf>, suma_luz: bool, capa: Option<&Capa>| {
+                        let mut m = StandardMaterial {
+                            base_color_texture: textura.and_then(|t| texturas.get(t)).cloned(),
+                            // Las texturas con transparencia recortan; las demas son opacas de por si.
+                            alpha_mode: match textura.and_then(|t| t.extension()) {
+                                Some(e) if e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("tga") => AlphaMode::Mask(0.25),
+                                _ => AlphaMode::Opaque,
+                            },
+                            ..crate::mapas::mate()
+                        };
+                        if suma_luz {
+                            crate::mapas::sumar_luz(&mut m);
+                        }
+                        if let Some(c) = capa {
+                            pintar(&mut m, c, 0.0);
+                        }
+                        let material = materiales.add(m);
+                        if let Some(c) = capa.filter(|c| c.cambia()) {
+                            vivos.0.push((material.clone(), c.clone()));
+                        }
+                        partes.push(Parte { malla: malla.clone(), material, suma_luz, textura: nombre.clone() });
                     };
-                    if suma_luz {
-                        crate::mapas::sumar_luz(&mut m);
+                    match &c.estilo {
+                        None => parte(textura.as_ref(), suma_luz, None),
+                        Some(e) => {
+                            for (capa, propia) in e.capas.iter().zip(&c.de_capa) {
+                                // Los reflejos necesitan su propio sombreador: de momento no se dibujan.
+                                if capa.tipo != Tipo::Reflejo && capa.mallas.incluye(numero, &nombre) {
+                                    let suma = suma_luz || capa.tipo == Tipo::SoloBrillo || capa.suma_malla(numero, &nombre);
+                                    parte(propia.as_ref().or(textura.as_ref()), suma, Some(capa));
+                                }
+                            }
+                        }
                     }
-                    Parte { malla: mallas.add(malla), material: materiales.add(m), suma_luz, textura: nombre }
-                });
-                let partes = partes.collect();
+                }
                 let inversas = inversas.add(SkinnedMeshInverseBindposes::from(
                     c.figura.huesos.iter().map(|h| h.inversa).collect::<Vec<_>>(),
                 ));
@@ -256,6 +302,28 @@ fn terminar(
             }
         };
     }
+}
+
+/// La luz, la fuerza y el desplazamiento de una capa en un instante.
+fn pintar(m: &mut StandardMaterial, c: &Capa, t: f32) {
+    let fuerza = c.opacidad.en(t) * c.fuerza.en(t);
+    let [r, g, b] = c.luz.map(|n| (n.en(t) * fuerza).max(0.0));
+    m.base_color = Color::srgb(r, g, b);
+    m.uv_transform.translation = Vec2::from(c.corre.map(|n| n.en(t)));
+}
+
+fn latir(tiempo: Res<Time>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>) {
+    let t = tiempo.elapsed_secs();
+    vivos.bypass_change_detection().0.retain(|(h, c)| {
+        // Cuando nadie mas lo usa, sobra.
+        if matches!(h, Handle::Strong(h) if Arc::strong_count(h) == 1) {
+            return false;
+        }
+        if let Some(mut m) = materiales.get_mut(h) {
+            pintar(&mut m, c, t);
+        }
+        true
+    });
 }
 
 fn a_transform(p: Postura) -> Transform {
@@ -388,8 +456,21 @@ impl Plugin for FigurasPlugin {
     fn build(&self, app: &mut App) {
         let datos = app.world().resource::<crate::Datos>().0.clone();
         let indice = Arc::new(indice(&datos));
-        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new() })
+        let catalogos = app.world().resource::<crate::actores::Catalogos>();
+        let estilos = mu_datos::Estilos::cargar(&datos).unwrap_or_else(|e| {
+            error!("{e}");
+            mu_datos::Estilos::default()
+        });
+        let de_monstruos = catalogos.monstruos.con_estilo().filter_map(|(a, n)| Some((a.to_owned(), estilos.de(n, &serde_json::Map::new())?)));
+        let de_objetos = catalogos
+            .objetos
+            .con_estilo()
+            .filter_map(|(a, m)| Some((a.to_owned(), estilos.de(m.render_style.as_ref()?, &m.render_style_values)?)));
+        let estilos = de_monstruos.chain(de_objetos).map(|(a, e)| (a, Arc::new(e))).collect();
+        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos })
+            .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)
+            .add_systems(Update, latir)
             .add_systems(PostUpdate, (montar, animar).chain().before(TransformSystems::Propagate));
     }
 }

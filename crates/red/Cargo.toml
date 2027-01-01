@@ -5,6 +5,7 @@ edition = "2024"
 description = "Protocolo del MU: cifrado, mensajes y conexion. No depende del motor."
 
 [dev-dependencies]
+mu-datos = { path = "../datos" }
 serde_json = "1"
 
 [lints]

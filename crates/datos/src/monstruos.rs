@@ -117,10 +117,12 @@ struct ModeloMonstruo {
     file: String,
     #[serde(default)]
     animations: BTreeMap<String, serde_json::Value>,
+    #[serde(rename = "renderStyle")]
+    estilo: Option<String>,
 }
 
 #[derive(Debug, Default)]
-pub struct Monstruos(HashMap<u16, Monstruo>);
+pub struct Monstruos(HashMap<u16, Monstruo>, HashMap<String, String>);
 
 fn texto(v: Option<&serde_json::Value>) -> Option<String> {
     v.and_then(|v| v.as_str()).map(str::to_owned)
@@ -175,11 +177,17 @@ impl Monstruos {
                 });
             }
         }
-        Ok(Self(t))
+        let estilos = modelos.into_values().filter_map(|m| Some((sin_data(&m.file).to_owned(), m.estilo?))).collect();
+        Ok(Self(t, estilos))
     }
 
     pub fn de(&self, numero: u16) -> Option<&Monstruo> {
         self.0.get(&numero)
+    }
+
+    /// Cada archivo de modelo con estilo propio.
+    pub fn con_estilo(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.1.iter().map(|(a, e)| (a.as_str(), e.as_str()))
     }
 
     pub fn todos(&self) -> impl Iterator<Item = (u16, &Monstruo)> {

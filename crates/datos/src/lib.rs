@@ -5,6 +5,7 @@
 
 mod archivo;
 pub mod catalogo;
+pub mod estilos;
 pub mod figura;
 pub mod mapa;
 pub mod modelo;
@@ -14,6 +15,7 @@ pub mod reglas;
 pub mod textura;
 
 pub use archivo::Error;
+pub use estilos::Estilos;
 pub use figura::Figura;
 pub use mapa::Mapa;
 pub use modelo::Modelo;

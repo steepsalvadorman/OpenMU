@@ -51,7 +51,6 @@ impl Red {
 
 #[derive(Clone, Debug)]
 pub struct Ficha {
-    pub puesto: u8,
     pub nombre: String,
     pub nivel: u16,
     pub aspecto: Aspecto,
@@ -372,13 +371,16 @@ fn atender(
             personajes.0 = l
                 .characters()
                 .filter_map(|c| {
-                    Some(Ficha { puesto: c.slot_index(), nombre: c.name(), nivel: c.level(), aspecto: Aspecto::leer(c.appearance())? })
+                    Some(Ficha { nombre: c.name(), nivel: c.level(), aspecto: Aspecto::leer(c.appearance())? })
                 })
                 .collect();
             aviso.0.clear();
             fase.set(Fase::Personajes);
-        } else if juego::CharacterCreationSuccessful::leer(&m).is_some_and(|c| c.success()) {
-            red.enviar(envio::request_character_list(0));
+        } else if let Some(c) = juego::CharacterCreationSuccessful::leer(&m).filter(|c| c.success()) {
+            // El servidor no vuelve a mandar la lista: lo nuevo se anade aqui, sin la ropa con la que empieza.
+            let aspecto = Aspecto { clase: c.class(), ..Aspecto::default() };
+            personajes.0.push(Ficha { nombre: c.character_name(), nivel: c.level(), aspecto });
+            aviso.0.clear();
         } else if juego::CharacterCreationFailed::leer(&m).is_some() {
             aviso.0 = "No se pudo crear: el nombre ya existe o no es válido".into();
         } else if let Some(i) = juego::CharacterInformationExtended::leer(&m) {
