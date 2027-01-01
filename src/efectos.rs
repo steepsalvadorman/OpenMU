@@ -3,7 +3,7 @@
 //! Se simula en los ejes del MU, al ritmo de sus 25 fotogramas por segundo repartidos entre los nuestros, y cada
 //! fotograma se dibuja todo de una vez: una malla por textura y forma de mezclarse.
 
-use crate::{actores::{Actor, Catalogos, Criatura, Heroe}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, mapas::{Llegada, Terreno}, preparar::{en_medios, lamina}};
+use crate::{actores::{Actor, Catalogos, Criatura, Heroe}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, guion::Orden, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{en_medios, lamina, textura_objeto}};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
@@ -14,8 +14,8 @@ use bevy::{
     render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError},
     shader::ShaderRef,
 };
-use mu_datos::{Figura, Mapa, Textura, guiones::{Brillo, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEstela, TRAMO, guiones, matriz, rotar}, mapa::CASILLA};
-use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
+use mu_datos::{Figura, Mapa, Textura, guiones::{Aro, Brillo, Calca, De, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEfecto, NaceEstela, Pasada, TRAMO, guiones, matriz, rotar}, mapa::CASILLA, textura::Marcas};
+use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// La luz que se suma al suelo durante este fotograma: lugar en casillas, color y radio. Se vacia al usarla.
 #[derive(Resource, Default)]
@@ -27,6 +27,29 @@ pub struct Animados {
     pub sitios: HashMap<Entity, [f32; 3]>,
     pub estelas: Vec<(Entity, NaceEstela)>,
     pub brillos: Vec<Brillo>,
+}
+
+/// Lo que piden las demas partes del juego, con su dueno: los golpes, las habilidades, las ordenes de un guion.
+#[derive(Resource, Default)]
+pub struct Sueltos {
+    pub efectos: Vec<(NaceEfecto, Option<Entity>)>,
+    pub particulas: Vec<(Nace, Option<Entity>)>,
+    pub estelas: Vec<(NaceEstela, Option<Entity>)>,
+}
+
+/// Las ordenes `efecto`, `particula` y `junta`, con el tipo y la variante: nacen en el heroe, como `spawn-effect`.
+fn ordenes(mut recibidas: MessageReader<Orden>, heroe: Query<(Entity, &GlobalTransform, &Actor), With<Heroe>>, mut sueltos: ResMut<Sueltos>) {
+    for o in recibidas.read().filter(|o| matches!(o.nombre.as_str(), "efecto" | "particula" | "junta")) {
+        let Ok((yo, lugar, actor)) = heroe.single() else { continue };
+        let mut n = o.resto.split_whitespace().filter_map(|n| n.parse().ok());
+        let (Some(tipo), sub) = (n.next(), n.next().unwrap_or(0)) else { continue };
+        let (pos, angulo, luz) = (en_mu(lugar.translation()), [0.0, 0.0, actor.giro], [1.0; 3]);
+        match o.nombre.as_str() {
+            "efecto" => sueltos.efectos.push((NaceEfecto { tipo, sub, pos, angulo, luz, escala: 0.0, de: De::Yo, clave: -1.0, indice: 0, clase: 0, blanco: -1 }, Some(yo))),
+            "particula" => sueltos.particulas.push((Nace { tipo, sub, pos, angulo, luz, escala: 1.0, de: De::Yo }, Some(yo))),
+            _ => sueltos.estelas.push((NaceEstela { tipo, sub, pos, destino: pos, angulo, escala: 10.0, clave: -1, de: De::Yo }, Some(yo))),
+        }
+    }
 }
 
 /// Un numero que sube sobre quien recibe un golpe (`CreatePoint`).
@@ -89,6 +112,8 @@ fn iluminar_suelo(luz: Option<Res<crate::mapas::LuzSuelo>>, mut vivas: ResMut<Lu
 }
 
 /// Las formas de mezclarse del original, con sus numeros (`Blend`).
+/// Lo que no se mezcla con nada y tapa lo de detras.
+const SOLIDO: u8 = 2;
 const RECORTE: u8 = 3;
 const SUMA: u8 = 4;
 const RESTA: u8 = 5;
@@ -97,6 +122,8 @@ const SUAVE: u8 = 6;
 const VELO: u8 = 16;
 /// Lo que se dibuja delante de todo, aunque haya algo en medio: las cifras.
 const DELANTE: u8 = 32;
+/// Lo tendido sobre el suelo: fuera de su textura no hay nada.
+const CALCA: u8 = 64;
 
 /// Un cuadro con su textura y el color de cada vertice, mezclado como pida.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
@@ -128,7 +155,13 @@ impl Material for Chispero {
     }
     /// Solo para el orden: despues del suelo que se mezcla y de los cuerpos, y los velos detras de todo.
     fn depth_bias(&self) -> f32 {
-        if self.al_final { 20_000.0 } else { 10_000.0 }
+        if self.al_final {
+            20_000.0
+        } else if self.mezcla == SOLIDO {
+            5_000.0
+        } else {
+            10_000.0
+        }
     }
     fn enable_prepass() -> bool {
         false
@@ -140,11 +173,14 @@ impl Material for Chispero {
         d.primitive.cull_mode = None;
         if let Some(p) = &mut d.depth_stencil {
             p.bias = default();
-            if clave.bind_group_data.0 >= DELANTE {
+            if clave.bind_group_data.0 & DELANTE != 0 {
                 p.depth_compare = Some(CompareFunction::Always);
             }
+            if clave.bind_group_data.0 == SOLIDO {
+                p.depth_write_enabled = Some(true);
+            }
         }
-        let mezcla = clave.bind_group_data.0 % DELANTE;
+        let mezcla = clave.bind_group_data.0 % VELO;
         let (de, a) = match mezcla {
             SUMA => (BlendFactor::One, BlendFactor::One),
             RESTA => (BlendFactor::Zero, BlendFactor::OneMinusSrc),
@@ -159,6 +195,9 @@ impl Material for Chispero {
             if mezcla <= RECORTE {
                 f.shader_defs.push("RECORTA".into());
             }
+            if clave.bind_group_data.0 & CALCA != 0 {
+                f.shader_defs.push("CALCA".into());
+            }
         }
         Ok(())
     }
@@ -166,10 +205,12 @@ impl Material for Chispero {
 
 /// Un objeto del mapa que hace algo.
 struct Cosa {
-    tipo: u8,
+    tipo: i32,
     casilla: Vec2,
     lugar: Transform,
     esqueleto: Option<Arc<Esqueleto>>,
+    /// Los que no estan en el archivo del mapa se dibujan aqui.
+    aparte: bool,
 }
 
 /// Los huesos de un modelo del mapa y como se mueven.
@@ -181,11 +222,50 @@ pub struct Esqueleto {
 }
 
 /// De quien es una particula.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Dueno {
     /// Un objeto del mapa, por su orden.
     Cosa(usize),
     Criatura(Entity),
+    /// Un efecto, por su numero.
+    Efecto(u32),
+}
+
+/// Un efecto con modelo propio, o que solo suelta otros.
+struct Efecto {
+    /// Van creciendo: siempre estan en orden.
+    numero: u32,
+    tipo: i32,
+    yo: Vec<f32>,
+    dueno: Option<Dueno>,
+    forma: Option<Arc<Forma>>,
+}
+
+/// Un modelo que se dibuja aqui: sus puntos se colocan en cada fotograma.
+struct Forma {
+    figura: Figura,
+    mallas: Vec<pasadas::Malla>,
+    /// La textura de cada malla, entre las que se leen aqui.
+    texturas: Vec<i32>,
+}
+
+impl Forma {
+    /// El instante de su animacion, como lo guarda el original.
+    fn momento(&self, yo: &[f32]) -> Option<(usize, f32)> {
+        let o = guiones().de_objeto;
+        let accion = leer(yo, o.accion) as usize;
+        // La 255 quiere decir que ya termino.
+        let (accion, fin) = if accion < self.figura.acciones.len() { (accion, false) } else { (0, true) };
+        let a = self.figura.acciones.get(accion)?;
+        Some((accion, if fin { a.claves as f32 - 0.01 } else { leer(yo, o.fotograma) }))
+    }
+}
+
+/// Donde esta y como de grande es lo que guarda una memoria.
+fn colocado(yo: &[f32]) -> Transform {
+    let o = guiones().de_objeto;
+    let [x, y, z] = tres(yo, o.pos);
+    Transform { translation: pos(x, y, z), rotation: rot(tres(yo, o.angulo)), scale: Vec3::splat(leer(yo, o.escala) * U) }
 }
 
 struct Particula {
@@ -223,10 +303,21 @@ pub struct Efectos {
     criaturas: HashMap<Entity, Vec<f32>>,
     particulas: Vec<Particula>,
     estelas: Vec<Estela>,
+    efectos: Vec<Efecto>,
+    /// Los que naceran en el proximo fotograma, cuando este leido su modelo.
+    pendientes: Vec<(NaceEfecto, Option<Dueno>)>,
+    /// El numero del proximo.
+    siguiente: u32,
+    formas: HashMap<i32, Option<Arc<Forma>>>,
+    /// Las texturas que no tienen numero en el original, por su archivo.
+    sueltas: HashMap<PathBuf, i32>,
     hojas: Vec<Vec<f32>>,
     texturas: HashMap<i32, Option<Dibujada>>,
     brillos: Vec<Brillo>,
     velos: Vec<Velo>,
+    calcas: Vec<(Calca, u8)>,
+    aros: Vec<(Aro, u8)>,
+    retratos: Vec<Retrato>,
     reloj: f32,
     grupos: HashMap<(i32, u8), (Entity, Handle<Mesh>)>,
 }
@@ -235,6 +326,9 @@ pub struct Efectos {
 const MUCHAS: usize = 3000;
 const HOJAS: usize = 200;
 const ESTELAS: usize = 500;
+const EFECTOS: usize = 500;
+/// Desde aqui se numeran las texturas que el original no numera.
+const SUELTAS: i32 = 1 << 24;
 
 /// Quien ejecuta un programa, para saber donde estan sus huesos.
 #[derive(Clone, Copy)]
@@ -242,6 +336,15 @@ enum Quien<'a> {
     Nadie,
     Cosa(&'a Cosa),
     Criatura(&'a Huesos, &'a dyn Fn(Entity) -> Option<GlobalTransform>),
+    Efecto(&'a Forma, Transform, Option<(usize, f32)>),
+}
+
+/// Lo que se puede preguntar sobre lo que hay alrededor.
+#[derive(Default)]
+struct Entorno {
+    /// Clase, dueno y variante de cada efecto vivo.
+    vivos: Vec<(i32, Option<Dueno>, i32)>,
+    gente: Vec<(Entity, [f32; 3])>,
 }
 
 /// Una textura que cubre la pantalla: cual, que trozo, de que color y como se mezcla.
@@ -249,18 +352,78 @@ struct Velo(i32, [f32; 4], [f32; 3], u8);
 
 /// Lo que un programa puede preguntar y pedir mientras se ejecuta.
 struct Escena<'a> {
-    velos: Vec<Velo>,
     paso: f32,
     segundos: f32,
     mapa: &'a Mapa,
     quien: Quien<'a>,
+    /// Los huesos del dueno, si no son los mismos.
+    suyos: Quien<'a>,
+    /// Quien ejecuta y su dueno.
+    yo: Option<Dueno>,
+    dueno: Option<Dueno>,
     texturas: &'a HashMap<i32, Option<Dibujada>>,
-    nacen: Vec<Nace>,
-    rayos: Vec<NaceEstela>,
-    brillos: Vec<Brillo>,
     luces: &'a mut Vec<(Vec2, Vec3, i32)>,
+    suelo: Option<&'a [[f32; 4]]>,
+    entorno: Entorno,
+    nacen: Vec<(Nace, Option<Dueno>)>,
+    rayos: Vec<(NaceEstela, Option<Dueno>)>,
+    efectos: Vec<(NaceEfecto, Option<Dueno>)>,
+    borran: Vec<(i32, Option<Option<Dueno>>, i32)>,
+    puestos: Vec<(i32, [f32; 3], [f32; 3])>,
+    brillos: Vec<Brillo>,
+    velos: Vec<Velo>,
     dibujos: Vec<(Dibujo, u8)>,
+    calcas: Vec<(Calca, u8)>,
+    aros: Vec<(Aro, u8)>,
+    pasadas: Vec<Pasada>,
     mezcla: u8,
+}
+
+impl<'a> Escena<'a> {
+    fn nueva(paso: f32, segundos: f32, mapa: &'a Mapa, texturas: &'a HashMap<i32, Option<Dibujada>>, luces: &'a mut Vec<(Vec2, Vec3, i32)>) -> Self {
+        Self {
+            paso,
+            segundos,
+            mapa,
+            quien: Quien::Nadie,
+            suyos: Quien::Nadie,
+            yo: None,
+            dueno: None,
+            texturas,
+            luces,
+            suelo: None,
+            entorno: Entorno::default(),
+            nacen: vec![],
+            rayos: vec![],
+            efectos: vec![],
+            borran: vec![],
+            puestos: vec![],
+            brillos: vec![],
+            velos: vec![],
+            dibujos: vec![],
+            calcas: vec![],
+            aros: vec![],
+            pasadas: vec![],
+            mezcla: SUMA,
+        }
+    }
+
+    /// Quien va a ejecutar lo siguiente: sus huesos, los de su dueno, y quienes son.
+    fn turno(&mut self, quien: Quien<'a>, suyos: Quien<'a>, yo: Option<Dueno>, dueno: Option<Dueno>) {
+        (self.quien, self.suyos, self.yo, self.dueno) = (quien, suyos, yo, dueno);
+    }
+
+    fn de(&self, de: De) -> Option<Dueno> {
+        match de {
+            De::Nadie => None,
+            De::Yo => self.yo,
+            De::Dueno | De::Cualquiera => self.dueno,
+        }
+    }
+
+    fn los_de(&self, del_dueno: bool) -> Quien<'a> {
+        if del_dueno && !matches!(self.suyos, Quien::Nadie) { self.suyos } else { self.quien }
+    }
 }
 
 impl Juego for Escena<'_> {
@@ -268,10 +431,59 @@ impl Juego for Escena<'_> {
         self.paso
     }
     fn particula(&mut self, p: Nace) {
-        self.nacen.push(p);
+        let d = self.de(p.de);
+        self.nacen.push((p, d));
     }
     fn estela(&mut self, e: NaceEstela) {
-        self.rayos.push(e);
+        let d = self.de(e.de);
+        self.rayos.push((e, d));
+    }
+    fn efecto(&mut self, e: NaceEfecto) {
+        let d = self.de(e.de);
+        self.efectos.push((e, d));
+    }
+    fn borra(&mut self, tipo: i32, de: De, sub: i32) {
+        let d = (de != De::Cualquiera).then(|| self.de(de));
+        self.borran.push((tipo, d, sub));
+    }
+    fn busca(&self, tipo: i32, de: De, sub: i32) -> bool {
+        let d = self.de(de);
+        self.entorno.vivos.iter().any(|(t, suyo, s)| *t == tipo && *suyo == d && (sub == -1 || *s == sub))
+    }
+    fn cerca(&self, [x, y, _]: [f32; 3], radio: f32) -> bool {
+        self.entorno.gente.iter().any(|(e, [a, b, _])| self.dueno != Some(Dueno::Criatura(*e)) && (x - a).powi(2) + (y - b).powi(2) <= radio * radio)
+    }
+    fn alumbra(&self, x: f32, y: f32) -> [f32; 3] {
+        let Some(suelo) = self.suelo else { return [1.0; 3] };
+        let (x, y) = ((x / CASILLA).clamp(0.0, 254.9), (y / CASILLA).clamp(0.0, 254.9));
+        let (i, j, fx, fy) = (x as usize, y as usize, x.fract(), y.fract());
+        let en = |i: usize, j: usize| suelo.get(j * 256 + i).copied().unwrap_or([0.0; 4]);
+        let (a, b, c, d) = (en(i, j), en(i + 1, j), en(i, j + 1), en(i + 1, j + 1));
+        let mezcla = |k: usize| {
+            let de = |v: [f32; 4]| v.get(k).copied().unwrap_or(0.0);
+            (de(a) * (1.0 - fx) + de(b) * fx) * (1.0 - fy) + (de(c) * (1.0 - fx) + de(d) * fx) * fy
+        };
+        [mezcla(0), mezcla(1), mezcla(2)]
+    }
+    fn claves(&self, accion: i32) -> f32 {
+        let Quien::Efecto(f, ..) = self.quien else { return 1.0 };
+        usize::try_from(accion).ok().and_then(|a| f.figura.acciones.get(a)).map_or(1.0, |a| a.claves as f32)
+    }
+    fn calca(&mut self, c: Calca) {
+        self.calcas.push((c, self.mezcla));
+    }
+    fn aro(&mut self, a: Aro) {
+        self.aros.push((a, self.mezcla));
+    }
+    fn pasada(&mut self, p: Pasada) {
+        self.pasadas.push(p);
+    }
+    fn objeto(&mut self, tipo: i32, pos: [f32; 3], angulo: [f32; 3]) {
+        self.puestos.push((tipo, pos, angulo));
+    }
+    fn malla_llamada(&self, nombre: &str) -> i32 {
+        let Quien::Efecto(f, ..) = self.quien else { return -1 };
+        f.mallas.iter().zip(&f.figura.mallas).find(|(m, g)| m.nombre.eq_ignore_ascii_case(nombre) || g.material.eq_ignore_ascii_case(nombre)).map_or(-1, |(m, _)| i32::from(m.numero))
     }
     fn brillo(&mut self, b: Brillo) {
         self.brillos.push(b);
@@ -294,10 +506,11 @@ impl Juego for Escena<'_> {
     fn atributo(&self, x: f32, y: f32) -> i32 {
         i32::from(self.mapa.atributo((x / CASILLA) as i32, (y / CASILLA) as i32))
     }
-    fn hueso(&self, n: i32, p: [f32; 3], _: bool) -> Option<[f32; 3]> {
+    fn hueso(&self, n: i32, p: [f32; 3], del_dueno: bool) -> Option<[f32; 3]> {
         let n = usize::try_from(n).ok()?;
-        let donde = match self.quien {
+        let donde = match self.los_de(del_dueno) {
             Quien::Nadie => return None,
+            Quien::Efecto(f, lugar, momento) => lugar.transform_point(f.figura.esqueleto(momento).get(n)?.transform_point3(p.into())),
             Quien::Cosa(c) => {
                 let e = c.esqueleto.as_ref()?;
                 let ciclo = (e.fotogramas.max(2) - 1) as f32;
@@ -316,6 +529,7 @@ impl Juego for Escena<'_> {
             Quien::Nadie => None,
             Quien::Cosa(c) => c.esqueleto.as_ref().and_then(|e| e.figura.huesos.iter().position(|h| h.nombre == nombre)),
             Quien::Criatura(h, _) => h.llamada(nombre),
+            Quien::Efecto(f, ..) => f.figura.huesos.iter().position(|h| h.nombre == nombre),
         };
         // Como `FindBoneOrRoot`: el que no esta es el primero.
         n.and_then(|n| i32::try_from(n).ok()).unwrap_or(0)
@@ -325,6 +539,7 @@ impl Juego for Escena<'_> {
             Quien::Nadie => 1,
             Quien::Cosa(c) => c.esqueleto.as_ref().map_or(1, |e| e.figura.huesos.len()),
             Quien::Criatura(h, _) => h.cuantas(),
+            Quien::Efecto(f, ..) => f.figura.huesos.len(),
         };
         i32::try_from(n).unwrap_or(1)
     }
@@ -339,8 +554,9 @@ fn en_mu(v: Vec3) -> [f32; 3] {
 }
 
 /// La memoria del dueno de una particula, si sigue ahi.
-fn de_dueno<'a>(d: Option<Dueno>, suyas: &'a mut [Vec<f32>], criaturas: &'a mut HashMap<Entity, Vec<f32>>) -> Option<&'a mut [f32]> {
+fn de_dueno<'a>(d: Option<Dueno>, suyas: &'a mut [Vec<f32>], criaturas: &'a mut HashMap<Entity, Vec<f32>>, efectos: &'a mut [Efecto]) -> Option<&'a mut [f32]> {
     match d? {
+        Dueno::Efecto(n) => efectos.binary_search_by_key(&n, |e| e.numero).ok().and_then(|i| efectos.get_mut(i)).map(|e| &mut e.yo),
         Dueno::Cosa(i) => suyas.get_mut(i),
         Dueno::Criatura(e) => criaturas.get_mut(&e),
     }
@@ -372,13 +588,56 @@ impl Efectos {
             criaturas: HashMap::new(),
             particulas: vec![],
             estelas: vec![],
+            efectos: vec![],
+            pendientes: vec![],
+            siguiente: 1,
+            formas: HashMap::new(),
+            sueltas: HashMap::new(),
             hojas: vec![],
             texturas: HashMap::new(),
             brillos: vec![],
             velos: vec![],
+            calcas: vec![],
+            aros: vec![],
+            retratos: vec![],
             reloj: 0.0,
             grupos: HashMap::new(),
         }
+    }
+
+    /// El modelo de una clase de efecto; se lee la primera vez que hace falta.
+    fn forma(&mut self, tipo: i32, imagenes: &mut Assets<Image>) -> Option<Arc<Forma>> {
+        if let Some(f) = self.formas.get(&tipo) {
+            return f.clone();
+        }
+        let leida = guiones().modelo(tipo).and_then(|n| {
+            let ruta = mu_datos::hallar(&self.datos.join(n))?;
+            let figura = Figura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
+            let dir = ruta.parent()?;
+            let mallas = figura.mallas.iter().map(|m| pasadas::Malla {
+                numero: m.numero,
+                textura: m.numero_textura,
+                nombre: m.nombre_textura.split('.').next().unwrap_or_default().to_owned(),
+                marcas: Marcas::de(&m.nombre_textura),
+            });
+            let mallas = mallas.collect();
+            let texturas = figura.mallas.iter().map(|m| textura_objeto(dir, m.textura.as_deref(), &m.nombre_textura).map_or(-1, |t| self.suelta(&t, imagenes)));
+            Some(Arc::new(Forma { texturas: texturas.collect(), mallas, figura }))
+        });
+        self.formas.insert(tipo, leida.clone());
+        leida
+    }
+
+    /// El numero de una textura que solo se conoce por su archivo.
+    fn suelta(&mut self, ruta: &Path, imagenes: &mut Assets<Image>) -> i32 {
+        if let Some(n) = self.sueltas.get(ruta) {
+            return *n;
+        }
+        let n = SUELTAS + i32::try_from(self.sueltas.len()).unwrap_or_default();
+        self.sueltas.insert(ruta.to_owned(), n);
+        let leida = abrir(ruta, imagenes);
+        self.texturas.insert(n, leida);
+        n
     }
 
     /// La textura de una clase de efecto; se lee la primera vez que hace falta.
@@ -391,13 +650,18 @@ impl Efectos {
             // Solo tres mapas usan la hoja recortada; en los demas manda la que no tiene transparencia, si esta.
             let clara = (n.ends_with("leaf01.tga") && !matches!(self.mundo, 0 | 3 | 63)).then(|| ruta.with_extension("jpg"));
             let ruta = clara.into_iter().chain([ruta.clone(), ruta.with_extension("png"), ruta.with_extension("jpg")]).find_map(|r| mu_datos::hallar(&r))?;
-            let t = Textura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
-            let tamano = [t.ancho as f32, t.alto as f32];
-            let suma = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg"));
-            Some(Dibujada { imagen: imagenes.add(lamina(t)), tamano, suma })
+            abrir(&ruta, imagenes)
         });
         self.texturas.insert(tipo, leida);
     }
+}
+
+fn abrir(ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Dibujada> {
+    let ruta = mu_datos::hallar(ruta)?;
+    let t = Textura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
+    let tamano = [t.ancho as f32, t.alto as f32];
+    let suma = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg"));
+    Some(Dibujada { imagen: imagenes.add(lamina(t)), tamano, suma })
 }
 
 /// De que mundo del servidor son los programas de un lugar: el primero de sus numeros que tenga.
@@ -416,14 +680,15 @@ impl Plugin for EfectosPlugin {
             .insert_resource(Efectos::nuevo(datos))
             .init_resource::<LucesVivas>()
             .init_resource::<Animados>()
+            .init_resource::<Sueltos>()
             .init_resource::<Puntos>()
-            .add_systems(Update, (llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
+            .add_systems(Update, (ordenes, llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
             .add_systems(PostUpdate, (iluminar_suelo, pintar.after(crate::camara::seguir).before(TransformSystems::Propagate)));
     }
 }
 
 /// Al llegar a un mapa se crean sus objetos y se olvida lo anterior.
-fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, mut efectos: ResMut<Efectos>, mut commands: Commands, esqueletos: Option<Res<Esqueletos>>) {
+fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, mut efectos: ResMut<Efectos>, mut commands: Commands, esqueletos: Option<Res<Esqueletos>>, mut imagenes: ResMut<Assets<Image>>) {
     if llegadas.read().last().is_none() {
         return;
     }
@@ -435,47 +700,53 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
     e.particulas.clear();
     e.estelas.clear();
     e.hojas.clear();
+    e.efectos.clear();
+    e.pendientes.clear();
     // Las que son de un mapa cambian con el: se vuelven a leer.
     let (antes, ahora) = (e.mundo, mundo_de(&t.lugar.mapas));
-    e.texturas.retain(|t, _| [antes, ahora].iter().all(|m| g.textura(*m, *t).is_some_and(|(_, suya)| !suya)));
+    e.texturas.retain(|t, _| *t >= SUELTAS || [antes, ahora].iter().all(|m| g.textura(*m, *t).is_some_and(|(_, suya)| !suya)));
     e.mundo = ahora;
     poner(&mut e.memoria.globales, g.globales.mundo, [f32::from(e.mundo)]);
     let o = g.de_objeto;
     let (mundo, mut luces) = (e.mundo, vec![]);
+    let mut escena = Escena::nueva(1.0, 0.0, &t.mapa, &e.texturas, &mut luces);
+    if let Some(p) = g.puestos(mundo) {
+        p.correr(&mut escena, &mut e.memoria, &mut [], None, &[]);
+    }
+    let aparte = std::mem::take(&mut escena.puestos).into_iter().map(|(tipo, pos, angulo)| (tipo, pos, angulo, 1.0, true));
+    let todos = t.mapa.objetos.iter().map(|x| (i32::from(x.tipo), x.pos, x.angulo, x.escala, false)).chain(aparte);
     let mut nuevas = vec![];
-    for x in &t.mapa.objetos {
-        let Some([mover, ver, crear]) = g.objeto(mundo, x.tipo) else { continue };
+    for (tipo, lugar, angulo, escala, aparte) in todos {
+        let programas = g.objeto(mundo, tipo).unwrap_or_default();
+        let [mover, ver, crear] = programas;
         // Los que solo cambian como se dibujan los lleva `pasadas`.
-        if ![mover, ver].into_iter().flatten().any(|p| p.suelta) {
+        if !aparte && ![mover, ver].into_iter().flatten().any(|p| p.suelta) {
             continue;
         }
-        let [px, py, pz] = x.pos;
-        let mut yo = vec![0.0; g.tamano_objeto];
-        let c = Cosa {
-            tipo: x.tipo,
-            casilla: Vec2::new(px, py) / CASILLA,
-            lugar: Transform { translation: pos(px, py, pz), rotation: rot(x.angulo), scale: Vec3::splat(x.escala * U) },
-            esqueleto: esqueletos.as_ref().and_then(|e| e.0.get(&x.tipo).cloned()),
-        };
+        let [px, py, pz] = lugar;
+        let mut yo = g.objeto_nuevo();
         // Lo que deja `CreateObject`.
-        poner(&mut yo, o.vive, [1.0]);
-        poner(&mut yo, o.tipo, [f32::from(x.tipo)]);
-        poner(&mut yo, o.escala, [x.escala]);
-        poner(&mut yo, o.alfa, [1.0]);
-        poner(&mut yo, o.velocidad, [0.16]);
-        poner(&mut yo, o.malla_oculta, [-1.0]);
-        poner(&mut yo, o.mezcla, [-1.0]);
-        poner(&mut yo, o.brillo, [1.0]);
-        poner(&mut yo, o.pos, x.pos);
-        poner(&mut yo, o.angulo, x.angulo);
+        poner(&mut yo, o.tipo, [tipo as f32]);
+        poner(&mut yo, o.escala, [escala]);
+        poner(&mut yo, o.pos, lugar);
+        poner(&mut yo, o.angulo, angulo);
+        let c = Cosa {
+            tipo,
+            casilla: Vec2::new(px, py) / CASILLA,
+            lugar: colocado(&yo),
+            esqueleto: u8::try_from(tipo).ok().zip(esqueletos.as_ref()).and_then(|(t, e)| e.0.get(&t).cloned()),
+            aparte,
+        };
         if let Some(crear) = crear {
-            let [a, b, d] = x.angulo;
-            let mut escena = Escena { velos: vec![], paso: 1.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], rayos: vec![], brillos: vec![], luces: &mut luces, dibujos: vec![], mezcla: SUMA };
-            crear.correr(&mut escena, &mut e.memoria, &mut yo, None, &[px, py, pz, a, b, d, x.escala]);
+            let [a, b, d] = angulo;
+            crear.correr(&mut escena, &mut e.memoria, &mut yo, None, &[px, py, pz, a, b, d, escala]);
         }
         nuevas.push((c, yo));
     }
     (e.cosas, e.suyas) = nuevas.into_iter().unzip();
+    for tipo in e.cosas.iter().filter(|c| c.aparte).map(|c| c.tipo).collect::<Vec<_>>() {
+        e.forma(tipo, &mut imagenes);
+    }
 }
 
 /// Los esqueletos de los objetos cuyos efectos salen de un hueso.
@@ -491,10 +762,11 @@ fn vivir(
     terreno: Res<Terreno>,
     heroe: Query<&Transform, With<Heroe>>,
     camara: Single<(&Camera, &GlobalTransform), With<CamaraMapa>>,
-    criaturas: Query<(Entity, &Criatura, &Actor, &Gesto, &Huesos, &GlobalTransform)>,
     lugares: Query<&GlobalTransform>,
+    todos: Query<(Entity, &Actor, Option<&Criatura>, Option<(&Gesto, &Huesos)>, &GlobalTransform)>,
+    luz: Option<Res<LuzSuelo>>,
     catalogos: Res<Catalogos>,
-    mut animados: ResMut<Animados>,
+    (mut animados, mut sueltos): (ResMut<Animados>, ResMut<Sueltos>),
     mut puntos: ResMut<Puntos>,
     mut efectos: ResMut<Efectos>,
     mut luces: ResMut<LucesVivas>,
@@ -521,80 +793,146 @@ fn vivir(
     }
     poner(&mut e.memoria.globales, c.camara, en_mu(ojo.translation()));
 
-    let mut escena = Escena {
-        velos: vec![],
-        paso,
-        segundos: tiempo.elapsed_secs_wrapped(),
-        mapa: &terreno.mapa,
-        quien: Quien::Nadie,
-        texturas: &e.texturas,
-        nacen: vec![], rayos: vec![],
-        brillos: vec![],
-        luces: &mut luces.0,
-        dibujos: vec![],
-        mezcla: SUMA,
+    // Los efectos que nacen: su modelo se lee antes de empezar.
+    let mut cuerpos: Vec<(u32, Option<Arc<Forma>>)> = e.efectos.iter().map(|x| (x.numero, x.forma.clone())).collect();
+    let mut nacientes = std::mem::take(&mut e.pendientes);
+    nacientes.extend(sueltos.efectos.drain(..).map(|(n, d)| (n, d.map(Dueno::Criatura))));
+    nacientes.truncate(EFECTOS.saturating_sub(e.efectos.len()));
+    for (n, _) in &nacientes {
+        cuerpos.push((e.siguiente, e.forma(n.tipo, &mut imagenes)));
+        e.siguiente = e.siguiente.wrapping_add(1).max(1);
+    }
+
+    let o = g.de_objeto;
+    let donde = |h: Entity| lugares.get(h).ok().copied();
+    let se_ve = |p: Vec3, x: f32, y: f32| camara.world_to_ndc(ojo, p).is_some_and(|p| p.x.abs() < x && p.y.abs() < y);
+    let mut escena = Escena::nueva(paso, tiempo.elapsed_secs_wrapped(), &terreno.mapa, &e.texturas, &mut luces.0);
+    escena.suelo = luz.as_ref().map(|l| &*l.base);
+    escena.entorno.vivos = e.efectos.iter().map(|x| (x.tipo, x.dueno, leer(&x.yo, o.sub) as i32)).collect();
+    escena.entorno.gente = todos.iter().map(|(a, .., t)| (a, en_mu(t.translation()))).collect();
+    // De quien son los huesos de un dueno.
+    let huesos_de = |d: Option<Dueno>, efectos: &[Efecto]| -> Option<(usize, Transform, Option<(usize, f32)>)> {
+        let Dueno::Efecto(n) = d? else { return None };
+        let (i, x) = (cuerpos.binary_search_by_key(&n, |c| c.0).ok()?, efectos.binary_search_by_key(&n, |x| x.numero).ok()?);
+        let yo = &efectos.get(x)?.yo;
+        Some((i, colocado(yo), cuerpos.get(i)?.1.as_ref()?.momento(yo)))
     };
+
     // Los objetos: lo que hacen siempre y lo que sueltan cuando se ven.
-    let mut nacidas: Vec<(Nace, Option<Dueno>)> = vec![];
-    let mut rayos: Vec<(NaceEstela, Option<Dueno>)> = vec![];
     for (i, (cosa, suyo)) in e.cosas.iter().zip(&mut e.suyas).enumerate() {
         if cosa.casilla.distance_squared(casilla) > LEJOS * LEJOS {
-            poner(suyo, g.de_objeto.se_ve, [0.0]);
+            poner(suyo, o.se_ve, [0.0]);
             continue;
         }
         let Some([mover, ver, _]) = g.objeto(e.mundo, cosa.tipo) else { continue };
-        let se_ve = camara.world_to_ndc(ojo, cosa.lugar.translation).is_some_and(|p| p.x.abs() < 1.25 && p.y.abs() < 1.4);
-        poner(suyo, g.de_objeto.se_ve, [f32::from(u8::from(se_ve))]);
-        escena.quien = Quien::Cosa(cosa);
-        if let Some(p) = mover {
+        let visto = se_ve(cosa.lugar.translation, 1.25, 1.4);
+        poner(suyo, o.se_ve, [f32::from(u8::from(visto))]);
+        escena.turno(Quien::Cosa(cosa), Quien::Nadie, Some(Dueno::Cosa(i)), Some(Dueno::Cosa(i)));
+        for p in mover.into_iter().chain(ver.filter(|_| visto)) {
             p.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
         }
-        if let Some(p) = ver.filter(|_| se_ve) {
-            p.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
-        }
-        escena.quien = Quien::Nadie;
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Cosa(i)))));
-        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Cosa(i)))));
     }
 
     // Los monstruos y los vendedores.
-    let donde = |h: Entity| lugares.get(h).ok().copied();
-    let o = g.de_objeto;
-    e.criaturas.retain(|c, _| criaturas.contains(*c) || animados.sitios.contains_key(c));
+    e.criaturas.retain(|c, _| todos.contains(*c) || animados.sitios.contains_key(c));
     for (a, sitio) in &animados.sitios {
         let suyo = e.criaturas.entry(*a).or_insert_with(|| g.objeto_nuevo());
         poner(suyo, o.pos, *sitio);
         poner(suyo, o.ojo, *sitio);
         poner(suyo, o.luz, [1.0; 3]);
     }
-    rayos.extend(animados.estelas.drain(..).map(|(a, n)| (n, Some(Dueno::Criatura(a)))));
+    escena.rayos.extend(animados.estelas.drain(..).map(|(a, n)| (n, Some(Dueno::Criatura(a)))));
     escena.brillos.append(&mut animados.brillos);
-    for (entidad, c, actor, gesto, huesos, lugar) in &criaturas {
-        let Some(programa) = g.monstruo(e.mundo, c.numero) else { continue };
+    escena.rayos.extend(sueltos.estelas.drain(..).map(|(n, d)| (n, d.map(Dueno::Criatura))));
+    escena.nacen.extend(sueltos.particulas.drain(..).map(|(n, d)| (n, d.map(Dueno::Criatura))));
+    // De quien cuelga algo ahora mismo.
+    let duenos: HashSet<Entity> = nacientes.iter().map(|n| n.1).chain(e.efectos.iter().map(|x| x.dueno)).chain(e.particulas.iter().map(|x| x.dueno)).chain(e.estelas.iter().map(|x| x.dueno)).chain(escena.nacen.iter().map(|n| n.1)).chain(escena.rayos.iter().map(|n| n.1))
+        .filter_map(|d| if let Some(Dueno::Criatura(c)) = d { Some(c) } else { None })
+        .collect();
+    for (entidad, actor, criatura, cuerpo, lugar) in &todos {
+        let numero = criatura.map(|c| c.numero);
+        let programa = numero.and_then(|n| g.monstruo(e.mundo, n));
         let p = lugar.translation();
-        let se_ve = camara.world_to_ndc(ojo, p).is_some_and(|p| p.x.abs() < 1.2 && p.y.abs() < 1.3);
-        if !se_ve {
+        let visto = se_ve(p, 1.2, 1.3);
+        if !duenos.contains(&entidad) && (programa.is_none() || !visto) {
             continue;
         }
-        let monstruo = catalogos.monstruos.de(c.numero);
+        let monstruo = numero.and_then(|n| catalogos.monstruos.de(n));
         let suyo = e.criaturas.entry(entidad).or_insert_with(|| {
-            let mut v = vec![0.0; g.tamano_objeto];
-            for (i, x) in [(o.vive, 1.0), (o.alfa, 1.0), (o.malla_oculta, -1.0), (o.mezcla, -1.0), (o.brillo, 1.0), (o.se_ve, 1.0), (o.escala, monstruo.map_or(1.0, |m| m.escala))] {
-                poner(&mut v, i, [x]);
-            }
+            let mut v = g.objeto_nuevo();
+            poner(&mut v, o.tipo, [g.especie(numero) as f32]);
+            poner(&mut v, o.velocidad, [0.0]);
+            poner(&mut v, o.escala, [monstruo.map_or(if criatura.is_some() { 1.0 } else { 0.9 }, |m| m.escala)]);
             // Visto en el original: las llamas del Lich Maldito llevan toda la luz.
             poner(&mut v, o.luz, [1.0; 3]);
             v
         });
         poner(suyo, o.pos, en_mu(p));
         poner(suyo, o.angulo, [0.0, 0.0, monstruo.and_then(|m| m.mira).unwrap_or(actor.giro)]);
+        poner(suyo, o.se_ve, [f32::from(u8::from(visto))]);
+        let Some((gesto, huesos)) = cuerpo else { continue };
         poner(suyo, o.accion, [gesto.accion as f32]);
         poner(suyo, o.fotograma, [huesos.cuadro()]);
-        escena.quien = Quien::Criatura(huesos, &donde);
-        programa.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
-        escena.quien = Quien::Nadie;
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Criatura(entidad)))));
-        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Criatura(entidad)))));
+        if let Some(programa) = programa.filter(|_| visto) {
+            escena.turno(Quien::Criatura(huesos, &donde), Quien::Nadie, Some(Dueno::Criatura(entidad)), Some(Dueno::Criatura(entidad)));
+            programa.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
+        }
+    }
+
+    // Los efectos que ya estaban, y los que nacen.
+    let quien = |d: Option<Dueno>, efectos: &[Efecto]| match d {
+        Some(Dueno::Criatura(c)) => todos.get(c).ok().and_then(|c| c.3).map_or(Quien::Nadie, |c| Quien::Criatura(c.1, &donde)),
+        Some(Dueno::Cosa(i)) => e.cosas.get(i).map_or(Quien::Nadie, Quien::Cosa),
+        Some(Dueno::Efecto(_)) => huesos_de(d, efectos).and_then(|(i, t, m)| Some(Quien::Efecto(cuerpos.get(i)?.1.as_ref()?, t, m))).unwrap_or(Quien::Nadie),
+        None => Quien::Nadie,
+    };
+    let estaban = e.efectos.len();
+    for ((n, dueno), (numero, forma)) in nacientes.iter().zip(cuerpos.iter().skip(estaban)) {
+        let mut yo = vec![0.0; g.tamano_objeto];
+        poner(&mut yo, o.vive, [1.0]);
+        poner(&mut yo, o.tipo, [n.tipo as f32]);
+        let suyos = quien(*dueno, &e.efectos);
+        let suya = forma.as_ref().map_or(Quien::Nadie, |f| Quien::Efecto(f, Transform::IDENTITY, None));
+        escena.turno(suya, suyos, Some(Dueno::Efecto(*numero)), *dueno);
+        if let Some([Some(crear), ..]) = g.efecto(n.tipo) {
+            let de = de_dueno(*dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
+            crear.correr(&mut escena, &mut e.memoria, &mut yo, de, &n.entrada());
+        }
+        e.efectos.push(Efecto { numero: *numero, tipo: n.tipo, yo, dueno: *dueno, forma: forma.clone() });
+    }
+    for (i, (numero, forma)) in cuerpos.iter().enumerate() {
+        let Some(x) = e.efectos.get_mut(i) else { continue };
+        let (tipo, dueno, mut yo) = (x.tipo, x.dueno, std::mem::take(&mut x.yo));
+        let Some([_, mover, ver, _]) = g.efecto(tipo) else { continue };
+        let perdido = dueno.is_some() && de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos).is_none_or(|d| d.is_empty());
+        if perdido {
+            continue;
+        }
+        let suyos = quien(dueno, &e.efectos);
+        let sitio = |yo: &[f32]| forma.as_ref().map_or(Quien::Nadie, |f| Quien::Efecto(f, colocado(yo), f.momento(yo)));
+        // Uno recien nacido no se mueve hasta el fotograma siguiente.
+        if let Some(p) = mover.filter(|_| i < estaban) {
+            // Algunos dan dos pasos de una vez.
+            for _ in 0..2 {
+                poner(&mut e.memoria.globales, c.otra, [0.0]);
+                escena.turno(sitio(&yo), suyos, Some(Dueno::Efecto(*numero)), dueno);
+                let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
+                p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[i as f32]);
+                if leer(&e.memoria.globales, c.otra) == 0.0 || leer(&yo, o.vive) == 0.0 {
+                    break;
+                }
+            }
+        }
+        let visto = se_ve(colocado(&yo).translation, 1.5, 1.6);
+        poner(&mut yo, o.se_ve, [f32::from(u8::from(visto))]);
+        if let Some(p) = ver.filter(|_| visto && leer(&yo, o.vive) != 0.0) {
+            escena.turno(sitio(&yo), suyos, Some(Dueno::Efecto(*numero)), dueno);
+            let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
+            p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[]);
+        }
+        if let Some(x) = e.efectos.get_mut(i) {
+            x.yo = yo;
+        }
     }
 
     // Las particulas que ya estaban.
@@ -603,36 +941,30 @@ fn vivir(
         let vida = leer(&p.yo, f.vida).max(0.0);
         poner(&mut p.yo, f.vida, [vida]);
         if let [_, Some(mover), _] = g.particula(p.tipo) {
-            let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas);
+            escena.turno(Quien::Nadie, Quien::Nadie, p.dueno, p.dueno);
+            let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
             mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[]);
         }
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
-        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
     }
     e.particulas.retain(|p| leer(&p.yo, f.vive) != 0.0);
 
     // Las estelas que ya estaban.
     let s = g.de_estela;
     for (i, p) in e.estelas.iter_mut().enumerate() {
-        let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas);
+        let suyos = quien(p.dueno, &e.efectos);
+        let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
         if p.dueno.is_some() && dueno.is_none() {
             poner(&mut p.yo, s.vive, [0.0]);
             continue;
         }
-        escena.quien = match p.dueno {
-            Some(Dueno::Criatura(c)) => criaturas.get(c).map_or(Quien::Nadie, |c| Quien::Criatura(c.4, &donde)),
-            Some(Dueno::Cosa(i)) => e.cosas.get(i).map_or(Quien::Nadie, Quien::Cosa),
-            None => Quien::Nadie,
-        };
+        escena.turno(suyos, suyos, p.dueno, p.dueno);
         if let Some([_, Some(mover)]) = g.estela(p.tipo) {
             mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[i as f32]);
         }
-        escena.quien = Quien::Nadie;
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
-        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
     }
     e.estelas.retain(|p| leer(&p.yo, s.vive) != 0.0);
-    for (n, dueno) in rayos {
+    // Las que nacen de otra no traen mas.
+    for (n, dueno) in std::mem::take(&mut escena.rayos) {
         let Some([Some(crear), _]) = g.estela(n.tipo) else { continue };
         if e.estelas.len() >= ESTELAS {
             break;
@@ -640,19 +972,20 @@ fn vivir(
         let mut p = Estela { tipo: n.tipo, yo: vec![0.0; g.tamano_estela], dueno };
         poner(&mut p.yo, s.tipo, [n.tipo as f32]);
         let ([x, y, z], [dx, dy, dz], [a, b, c]) = (n.pos, n.destino, n.angulo);
-        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas);
+        let suyos = quien(dueno, &e.efectos);
+        escena.turno(suyos, suyos, dueno, dueno);
+        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
         crear.correr(&mut escena, &mut e.memoria, &mut p.yo, de, &[x, y, z, dx, dy, dz, a, b, c, n.sub as f32, n.escala, n.clave as f32, e.estelas.len() as f32]);
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(dueno).flatten())));
         escena.rayos.clear();
         e.estelas.push(p);
     }
 
+    escena.turno(Quien::Nadie, Quien::Nadie, None, None);
     clima(g, e.mundo, paso, &mut e.memoria, &mut e.hojas, &mut escena);
-    nacidas.extend(escena.nacen.drain(..).map(|n| (n, None)));
 
     // Las que nacen pueden traer otras consigo.
     let mut i = 0;
-    while let Some((n, dueno)) = nacidas.get(i).copied() {
+    while let Some((n, dueno)) = escena.nacen.get(i).copied() {
         i += 1;
         if e.particulas.len() >= MUCHAS {
             break;
@@ -661,20 +994,82 @@ fn vivir(
         let mut p = Particula { tipo: n.tipo, yo: vec![0.0; g.tamano_particula], dueno };
         poner(&mut p.yo, f.tipo, [n.tipo as f32]);
         let ([x, y, z], [a, b, c], [r, v, l]) = (n.pos, n.angulo, n.luz);
-        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas);
+        escena.turno(Quien::Nadie, Quien::Nadie, dueno, dueno);
+        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
         crear.correr(&mut escena, &mut e.memoria, &mut p.yo, de, &[x, y, z, a, b, c, r, v, l, n.sub as f32, n.escala, 0.0]);
-        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(dueno).flatten())));
         e.particulas.push(p);
     }
     if let Some(p) = g.velo(e.mundo) {
         p.correr(&mut escena, &mut e.memoria, &mut [], None, &[]);
     }
-    (e.brillos, e.velos) = (escena.brillos, escena.velos);
+    let Escena { brillos, velos, efectos, borran, .. } = escena;
+    (e.brillos, e.velos, e.pendientes) = (brillos, velos, efectos);
+    e.efectos.retain(|x| {
+        let sub = leer(&x.yo, o.sub) as i32;
+        leer(&x.yo, o.vive) != 0.0 && !borran.iter().any(|(t, d, s)| *t == x.tipo && d.is_none_or(|d| d == x.dueno) && (*s == -1 || *s == sub))
+    });
+
+    // Como se dibuja cada uno de los que se ven (`RenderEffects` y `RenderEffectShadows`).
+    let mut nada = vec![];
+    let mut escena = Escena::nueva(paso, 0.0, &terreno.mapa, &e.texturas, &mut nada);
+    escena.suelo = luz.as_ref().map(|l| &*l.base);
+    let mut pedidos = vec![];
+    for i in 0..e.efectos.len() {
+        let Some(x) = e.efectos.get_mut(i).filter(|x| leer(&x.yo, o.se_ve) != 0.0) else { continue };
+        let Some([.., Some(p)]) = g.efecto(x.tipo) else { continue };
+        let (dueno, forma, mut yo) = (x.dueno, x.forma.clone(), std::mem::take(&mut x.yo));
+        for (i, v) in [(c.corre, -1.0), (c.sombreada, 1.0)] {
+            poner(&mut e.memoria.globales, i, [v]);
+        }
+        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
+        p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[]);
+        let hechas = std::mem::take(&mut escena.pasadas);
+        if let Some(f) = forma.filter(|_| !hechas.is_empty()) {
+            pedidos.push((f.clone(), colocado(&yo), f.momento(&yo), hechas));
+        }
+        if let Some(x) = e.efectos.get_mut(i) {
+            x.yo = yo;
+        }
+    }
+    // Los objetos que el original coloca por su cuenta se dibujan sin mas.
+    for (cosa, yo) in e.cosas.iter().zip(&e.suyas).filter(|(c, yo)| c.aparte && leer(yo, o.se_ve) != 0.0 && leer(yo, o.malla_oculta) != -2.0) {
+        let Some(Some(f)) = e.formas.get(&cosa.tipo) else { continue };
+        let [x, y, _] = tres(yo, o.pos);
+        let p = Pasada { malla: -1, banderas: 2, alfa: leer(yo, o.alfa), brilla: leer(yo, o.mezcla) as i32, fuerza: leer(yo, o.brillo), mueve: o.mueve.map(|i| leer(yo, i)), oculta: leer(yo, o.malla_oculta) as i32, textura: -1, luz: Some(escena.alumbra(x, y)), corre: -1, sombreada: true };
+        let claves = f.figura.acciones.first().map_or(1, |a| a.claves) as f32;
+        pedidos.push((f.clone(), colocado(yo), Some((0, e.reloj * 25.0 * leer(yo, o.velocidad) % claves)), vec![p]));
+    }
+    let Escena { calcas, aros, .. } = escena;
+    (e.calcas, e.aros) = (calcas, aros);
+    let mut numeradas = vec![];
+    e.retratos.clear();
+    for (forma, lugar, momento, hechas) in pedidos {
+        let mut mallas = vec![];
+        for p in &hechas {
+            for (i, (m, suya)) in forma.mallas.iter().zip(&forma.texturas).enumerate() {
+                let Some(h) = pasadas::resolver(p, m) else { continue };
+                let textura = match h.imagen {
+                    Imagen::Suya => *suya,
+                    Imagen::Otra(t) => {
+                        numeradas.push(t);
+                        t
+                    }
+                    Imagen::Archivo(a) => {
+                        let ruta = e.datos.join(a);
+                        e.suelta(&ruta, &mut imagenes)
+                    }
+                };
+                mallas.push((i, textura, h, p.sombreada));
+            }
+        }
+        e.retratos.push(Retrato { forma, lugar, momento, mallas });
+    }
 
     // Las texturas que se van a necesitar.
     let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).chain(e.estelas.iter().map(|p| leer(&p.yo, s.textura) as i32)).collect();
     tipos.extend(e.hojas.iter().map(|h| leer(h, f.tipo) as i32));
     tipos.extend(e.velos.iter().map(|v| v.0));
+    tipos.extend(numeradas.into_iter().chain(e.calcas.iter().map(|c| c.0.textura)).chain(e.aros.iter().map(|a| a.0.textura)));
     puntos.mover(paso);
     if !puntos.0.is_empty() {
         tipos.push(g.tipos.cifras);
@@ -723,28 +1118,158 @@ struct Cuadros {
     pos: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
     color: Vec<[f32; 4]>,
+    indices: Vec<u32>,
 }
 
 impl Cuadros {
     fn nuevo(origen: Vec3) -> Self {
-        Self { origen, pos: vec![], uv: vec![], color: vec![] }
+        Self { origen, pos: vec![], uv: vec![], color: vec![], indices: vec![] }
     }
 
     fn cuadro(&mut self, pos: [Vec3; 4], uv: [[f32; 2]; 4], color: [f32; 4]) {
+        let n = self.siguiente();
+        self.indices.extend([0, 1, 2, 0, 2, 3].map(|k| n + k));
         self.pos.extend(pos.map(|p| (p - self.origen).to_array()));
         self.uv.extend(uv);
         self.color.extend([color; 4]);
     }
 
+    fn siguiente(&self) -> u32 {
+        u32::try_from(self.pos.len()).unwrap_or(0)
+    }
+
+    fn punto(&mut self, pos: Vec3, uv: [f32; 2], color: [f32; 4]) {
+        self.pos.push((pos - self.origen).to_array());
+        self.uv.push(uv);
+        self.color.push(color);
+    }
+
     fn malla(self) -> Mesh {
-        let n = u32::try_from(self.pos.len() / 4).unwrap_or(0);
-        let indices = (0..n).flat_map(|i| [0, 1, 2, 0, 2, 3].map(|k| i * 4 + k)).collect();
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0_f32, 1.0, 0.0]; self.pos.len()])
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.color)
-            .with_inserted_indices(Indices::U32(indices))
+            .with_inserted_indices(Indices::U32(self.indices))
+    }
+}
+
+/// `RenderTerrainAlphaBitmap`: una textura girada que sigue las casillas del suelo.
+fn calcar(c: &Calca, mapa: &Mapa, destino: &mut Cuadros) {
+    let ([x, y], [ancho, alto]) = (c.lugar.map(|l| l / CASILLA), c.lado);
+    let lado = ancho.max(alto);
+    if lado <= 0.0 || alto <= 0.0 || lado > 60.0 {
+        return;
+    }
+    let (i, j, n, aspecto) = (x as i32, y as i32, lado as i32 + 1, ancho / alto);
+    let (u, v) = (i as f32 - x + 0.5 * lado, j as f32 - y + 0.5 * lado);
+    let (s, k) = c.giro.to_radians().sin_cos();
+    let [r, g, b] = c.luz.map(|l| l.clamp(0.0, 1.0));
+    let esquina = |dx: i32, dy: i32| {
+        let (a, b) = ((u + dx as f32) / lado - 0.5, (v + dy as f32) / lado - 0.5);
+        let (px, py) = ((i + dx) as f32 * CASILLA, (j + dy) as f32 * CASILLA);
+        (pos(px, py, mapa.altura(px, py) + if c.agua { 0.0 } else { 5.0 }), [(a * k - b * s) * aspecto + 0.5, a * s + b * k + 0.5])
+    };
+    for dy in -n..=n {
+        for dx in -n..=n {
+            let q = [esquina(dx, dy), esquina(dx + 1, dy), esquina(dx + 1, dy + 1), esquina(dx, dy + 1)];
+            let uv = q.map(|q| q.1);
+            // Las casillas que no llegan a tocar la textura sobran.
+            let fuera = |k: fn([f32; 2]) -> f32| uv.iter().all(|t| k(*t) < 0.0) || uv.iter().all(|t| k(*t) > 1.0);
+            if !fuera(|[u, _]| u) && !fuera(|[_, v]| v) {
+                destino.cuadro(q.map(|q| q.0), uv, [r, g, b, c.alfa.clamp(0.0, 1.0)]);
+            }
+        }
+    }
+}
+
+/// `RenderCircle`: doce cuadros en corro, que arriba pueden apagarse.
+fn rodear(a: &Aro, destino: &mut Cuadros) {
+    let [x, y, z] = a.pos;
+    let punto = |n: u8, radio: f32, alto: f32| {
+        // `AngleIMatrix` gira al reves.
+        let (s, c) = (f32::from(n) * 30.0 + a.giro).to_radians().sin_cos();
+        pos(x + radio * s, y + radio * c, z + alto)
+    };
+    let l = a.luz_arriba.clamp(0.0, 1.0);
+    for n in 0..12_u8 {
+        let (u1, u2) = (f32::from(n) / 12.0, f32::from(n + 1) / 12.0);
+        let i = destino.siguiente();
+        destino.indices.extend([0, 1, 2, 0, 2, 3].map(|k| i + k));
+        for (p, uv, l) in [(punto(n, a.abajo, 0.0), [u1, 1.0], 1.0), (punto(n + 1, a.abajo, 0.0), [u2, 1.0], 1.0), (punto(n + 1, a.arriba, a.alto), [u2, 0.0], l), (punto(n, a.arriba, a.alto), [u1, 0.0], l)] {
+            let [u, v] = uv;
+            destino.punto(p, [u, v + a.v], [l, l, l, 1.0]);
+        }
+    }
+}
+
+/// Un modelo tal como se dibuja en este fotograma: cada malla con su textura y su forma de mezclarse.
+struct Retrato {
+    forma: Arc<Forma>,
+    lugar: Transform,
+    momento: Option<(usize, f32)>,
+    mallas: Vec<(usize, i32, pasadas::Hecha, bool)>,
+}
+
+/// Donde cae la imagen de un reflejo: las mismas cuentas que en `objeto_comun.wesl`.
+fn reflejar(modo: u32, [x, y, z]: [f32; 3], t: f32) -> [f32; 2] {
+    let (onda, onda2) = ((t * 0.1).fract(), (t * 0.2).fract() * 1.2 - 0.4);
+    let (lx, ly) = (t.cos(), (t * 2.0).sin());
+    let d = x * lx + y * ly + z;
+    match modo {
+        1 => [z * 0.5 + onda, y * 0.5 + onda * 2.0],
+        2 => [((z + x) * 0.8 + onda2 * 2.0).clamp(0.0, 1.0), (y + x + onda2 * 3.0).clamp(0.0, 1.0)],
+        3 => {
+            let e = y * -0.1 + z * -0.8;
+            [e, 1.0 - e]
+        }
+        4 => [d + y * 0.5 + ly * 3.0, 1.0 - d - z * 0.5 - onda * 3.0],
+        5 => [d + y * 3.0 + ly * 5.0, 1.0 - d - z * 2.5 - onda],
+        6 => [(z + x) * 0.8 + onda2 * 2.0; 2],
+        7 => [(z + x) * 0.8 + t * 0.06; 2],
+        8 => [x, y],
+        _ => [z * 0.5 + 0.2, y * 0.5 + 0.5],
+    }
+}
+
+/// `BMD::DrawMesh` con los puntos colocados aqui: la luz de cada uno depende de hacia donde mira.
+fn retratar(r: &Retrato, reloj: f32, origen: Vec3, juntos: &mut HashMap<(i32, u8), Cuadros>) {
+    let huesos = r.forma.figura.matrices(r.momento);
+    let escala = r.lugar.scale.x / U;
+    let mut puestos: HashMap<usize, Vec<(Vec3, Vec3)>> = HashMap::new();
+    for (i, textura, h, sombreada) in &r.mallas {
+        let Some(m) = r.forma.figura.mallas.get(*i) else { continue };
+        let puntos = puestos.entry(*i).or_insert_with(|| {
+            let uno = |(((p, n), de), pesos): (((&[f32; 3], &[f32; 3]), &[u16; 4]), &[f32; 4])| {
+                let (mut lugar, mut mira) = (Vec3::ZERO, Vec3::ZERO);
+                for (hueso, peso) in de.iter().zip(pesos).filter(|(_, p)| **p > 0.0) {
+                    let Some(m) = huesos.get(usize::from(*hueso)) else { continue };
+                    lugar += m.transform_point3((*p).into()) * *peso;
+                    mira += m.transform_vector3((*n).into()) * *peso;
+                }
+                (r.lugar.transform_point(lugar), r.lugar.rotation * mira.normalize_or_zero() * escala)
+            };
+            m.posiciones.iter().zip(&m.normales).zip(&m.huesos).zip(&m.pesos).map(uno).collect()
+        });
+        let (mezcla, alfa) = if h.resta {
+            (RESTA, 1.0)
+        } else if h.suma {
+            (SUMA, 1.0)
+        } else if h.alfa < 0.99 {
+            (RECORTE, h.alfa)
+        } else {
+            (SOLIDO, 1.0)
+        };
+        let destino = juntos.entry((*textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen));
+        let primero = destino.siguiente();
+        destino.indices.extend(m.indices.iter().map(|k| k + primero));
+        let [mu, mv] = h.mueve;
+        for ((p, n), [u, v]) in puntos.iter().zip(&m.uv) {
+            let brillo = if *sombreada && h.luz.is_multiple_of(2) { ((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4).max(0.2) } else { 1.0 };
+            let [cr, cg, cb] = h.color.map(|c| (c * brillo).clamp(0.0, 1.0));
+            let uv = if h.reflejo == 0 { [u + mu, v + mv] } else { reflejar(h.reflejo, [n.x, -n.z, n.y], reloj) };
+            destino.punto(*p, uv, [cr, cg, cb, alfa]);
+        }
     }
 }
 
@@ -778,14 +1303,14 @@ fn pintar(
     let mut juntos: HashMap<(i32, u8), Cuadros> = HashMap::new();
     if let Some(t) = terreno {
         let mut sin_luces = vec![];
-        let mut escena = Escena { velos: vec![], paso: 0.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], rayos: vec![], brillos: vec![], luces: &mut sin_luces, dibujos: vec![], mezcla: SUMA };
+        let mut escena = Escena::nueva(0.0, 0.0, &t.mapa, &e.texturas, &mut sin_luces);
         let f = g.de_particula;
         for (i, p) in e.particulas.iter_mut().enumerate() {
             let Some(d) = e.texturas.get(&(leer(&p.yo, f.textura) as i32)).and_then(Option::as_ref) else { continue };
             let (escala, [w, h]) = (leer(&p.yo, f.escala), d.tamano);
             escena.mezcla = if d.suma { SUMA } else { RECORTE };
             if let [_, _, Some(pintar)] = g.particula(p.tipo) {
-                let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas);
+                let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
                 pintar.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[i as f32, w * escala, h * escala]);
             }
         }
@@ -805,6 +1330,15 @@ fn pintar(
             let Some(t) = e.texturas.get(&d.textura).and_then(Option::as_ref) else { continue };
             let (p, uv, c) = de_cara(&d, t, derecha, arriba);
             juntos.entry((d.textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen)).cuadro(p, uv, c);
+        }
+        for (c, mezcla) in &e.calcas {
+            calcar(c, &t.mapa, juntos.entry((c.textura, *mezcla | CALCA)).or_insert_with(|| Cuadros::nuevo(origen)));
+        }
+        for (a, mezcla) in &e.aros {
+            rodear(a, juntos.entry((a.textura, *mezcla)).or_insert_with(|| Cuadros::nuevo(origen)));
+        }
+        for r in &e.retratos {
+            retratar(r, e.reloj, origen, &mut juntos);
         }
         hojear(g, e, (derecha, arriba, origen), &mut juntos);
         for p in &puntos.0 {
@@ -845,7 +1379,7 @@ fn pintar(
         }
         let Some(t) = e.texturas.get(&clave.0).and_then(Option::as_ref) else { continue };
         let h = mallas.add(malla);
-        let material = materiales.add(Chispero { textura: t.imagen.clone(), mezcla: if clave.1 >= DELANTE { clave.1 } else { clave.1 % VELO }, al_final: clave.1 >= VELO });
+        let material = materiales.add(Chispero { textura: t.imagen.clone(), mezcla: clave.1 & !VELO, al_final: clave.1 & (VELO | DELANTE) != 0 });
         let grupo = commands.spawn((Grupo, Mesh3d(h.clone()), MeshMaterial3d(material), lugar, NoFrustumCulling, NotShadowCaster)).id();
         e.grupos.insert(clave, (grupo, h));
     }

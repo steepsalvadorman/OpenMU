@@ -10,7 +10,7 @@ use crate::{
     mapas::{Llegada, Terreno},
 };
 use bevy::prelude::*;
-use mu_datos::{guiones::{Azar, Brillo, NaceEstela, guiones, matriz, rotar}, mapa::{CASILLA, SIN_SUELO, ZONA_SEGURA}};
+use mu_datos::{guiones::{Azar, Brillo, De, NaceEstela, guiones, matriz, rotar}, mapa::{CASILLA, SIN_SUELO, ZONA_SEGURA}};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Clase {
@@ -232,7 +232,7 @@ fn nacer(
         if let Some((tipo, sub, escala)) = estela {
             let p = sitio.to_array();
             animados.sitios.insert(e.id(), p);
-            animados.estelas.push((e.id(), NaceEstela { tipo, sub, pos: p, destino: p, angulo: [0.0, 0.0, giro], escala, clave: -1, con_dueno: true }));
+            animados.estelas.push((e.id(), NaceEstela { tipo, sub, pos: p, destino: p, angulo: [0.0, 0.0, giro], escala, clave: -1, de: De::Yo }));
         }
     }
 }

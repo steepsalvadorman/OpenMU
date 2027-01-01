@@ -27,6 +27,11 @@ TEXTOS = {str(f.relative_to(CODIGO)): cpp.limpiar(f.read_text(encoding="utf-8", 
 # Las preguntas sobre el mapa valen siempre por el mapa activo.
 _m = "World/MapInfra/MapManager.cpp"
 TEXTOS[_m] = re.sub(r"if \(iMap == -1\)\s*(?:\{\s*iMap = this->WorldActive;\s*\}|iMap = this->WorldActive;)", "", TEXTOS[_m]).replace("this->WorldActive", "gMapManager.WorldActive")
+# Lo que `EffectRegistry` decide por su tipo se sustituye por una marca, y `efectos` pone ahi lo de cada uno.
+_m = "Render/Effects/ZzzEffect.cpp"
+TEXTOS[_m], _n = re.subn(r"if \(const Render::Effects::EffectDescriptor\* desc = Render::Effects::Lookup\(Type\).*?\n            \}\n", "MARCA();\n", TEXTOS[_m], count=1, flags=re.S)
+TEXTOS[_m], _k = re.subn(r"if \(const Render::Effects::EffectDescriptor\* desc = Render::Effects::Lookup\(o->Type\).*?\n    \}\n    else\n", "MARCA();\n", TEXTOS[_m], count=1, flags=re.S)
+assert _n == _k == 1, "ha cambiado el registro de efectos"
 FUNCIONES = cpp.indice(TEXTOS)
 ARBOLES = {}
 
@@ -107,22 +112,32 @@ def leer_constantes():
 
 
 # Los `#define` se pierden al limpiar: se leen antes de quitarlos.
-for _f in CODIGO.rglob("*.h"):
-    for _m in re.finditer(r"^[ \t]*#define[ \t]+(\w+)[ \t]+([^\n\\/]+?)[ \t]*(?://.*|/\*.*)?$", _f.read_text(encoding="utf-8", errors="replace"), re.M):
+def leer_defines():
+    for f in CODIGO.rglob("*.h"):
+        _leer_defines(f.read_text(encoding="utf-8", errors="replace"))
+
+
+def _leer_defines(texto):
+    for m in re.finditer(r"^[ \t]*#define[ \t]+(\w+)[ \t]+([^\n\\/]+?)[ \t]*(?://.*|/\*.*)?$", texto, re.M):
         try:
-            _v = cte(cpp.Analizador(_m[2]).expresion())
-            if _v is not None:
-                CTES.setdefault(_m[1], _v)
+            v = cte(cpp.Analizador(m[2]).expresion())
+            if v is not None:
+                CTES.setdefault(m[1], v)
         except NoSe:
             pass
-leer_constantes()
+
+
+# Unos dependen de otros: los grupos de objetos, de una constante, y los modelos, de los grupos.
+for _ in range(2):
+    leer_defines()
+    leer_constantes()
 CTES["SceneFlag"] = CTES.get("MAIN_SCENE", 5)
 
 
 # --- Campos de las estructuras ----------------------------------------------------------------------------------------
 def campos(cuerpo):
     r, n = {}, 0
-    for m in re.finditer(r"^\s*(?:unsigned\s+)?(\w+)\s+(\w+)((?:\[\w+\])*)\s*;", cuerpo, re.M):
+    for m in re.finditer(r"^\s*(?:unsigned\s+|short\s+(?=int))?(\w+)\s+(\w+)((?:\[\w+\])*)\s*;", cuerpo, re.M):
         if m[1] in ("float", "vec3_t", "vec34_t") or m[1] in ENTEROS:
             dims = [3] if m[1] == "vec3_t" else [3, 4] if m[1] == "vec34_t" else []
             dims = [CTES.get(d, None) or int(d) for d in re.findall(r"\[(\w+)\]", m[3])] + dims
@@ -145,8 +160,8 @@ SUELTAS = {}
 GLOBALES = {}
 INICIALES = []
 FALTAN = collections.Counter()
-MUDAS = {"PlayBuffer", "StopBuffer", "SetAction", "Alpha", "PlayAnimation", "VectorNormalizeNada", "CheckSkull", "Note", "AddWaterWave", "DeleteEffect", "DeleteJoint", "DeleteParticle", "ScopedSoundPlace", "OnObjectDrawn",
-         "RenderBodyShadow", "BeginRender", "EndRender", "RenderMeshAlternative", "RenderMeshTranslate", "CreateBlur", "CreateObjectBlur", "StopMusic", "PlayMp3", "StopMp3", "Play"}
+MUDAS = {"PlayBuffer", "StopBuffer", "SetAction", "Alpha", "PlayAnimation", "VectorNormalizeNada", "CheckSkull", "Note", "AddWaterWave", "DeleteJoint", "DeleteParticle", "ScopedSoundPlace", "OnObjectDrawn",
+         "RenderBodyShadow", "BeginRender", "EndRender", "RenderMeshAlternative", "RenderMeshTranslate", "CreateBlur", "CreateObjectBlur", "RemoveObjectBlurs", "StopMusic", "PlayMp3", "StopMp3", "Play"}
 
 
 def nueva_global(nombre, entero, dims, inicial=0):
@@ -156,7 +171,7 @@ def nueva_global(nombre, entero, dims, inicial=0):
     return GLOBALES[nombre]
 
 
-for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, []), ("s_layTails", 1, [])):
+for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, []), ("s_layTails", 1, []), ("LightEnable", 1, []), ("Otra", 1, []), ("EarthQuake", 0, [])):
     nueva_global(_n, _e, _d)
 
 
@@ -254,6 +269,8 @@ class Traductor:
         self.cargadas = {}
         # Dentro de lo que un objeto suelta una sola vez, cuando empieza a verse: nace entero, como a 25 fotogramas.
         self.rafaga = False
+        # Si lo ejecuta un efecto con modelo propio.
+        self.efecto = False
 
     # Variables
     def local(self, nombre, entero, dims):
@@ -366,7 +383,11 @@ class Traductor:
                 return self.personaje["armas"][a.cual]
             if isinstance(a, Modelo) and e[2] == "NumBones":
                 return ["nhuesos"]
-            if isinstance(a, Modelo) and e[2] in ("BodyLight", "StreamMesh"):
+            if isinstance(a, Modelo) and e[2] == "Actions":
+                return a
+            if isinstance(a, Modelo) and e[2] == "NumAnimationKeys":
+                return ["claves"]
+            if isinstance(a, Modelo) and e[2] in ("BodyLight", "StreamMesh", "LightEnable"):
                 return Lugar(GLOBAL, *GLOBALES[e[2]])
             if isinstance(a, Aspecto) and e[2] in a.campos:
                 return a.campos[e[2]]
@@ -478,7 +499,7 @@ class Traductor:
     # Llamadas
     def llamar(self, e):
         n, a = self.nombre(e[1]), e[2]
-        f = getattr(self, "f_" + n, None)
+        f = getattr(self, "f_" + n, None) if n != "RenderObject" or len(a) == 1 else None
         if f:
             return f(a)
         if n in MATES and (e[1][0] == "id"):
@@ -486,6 +507,8 @@ class Traductor:
             if all(isinstance(x, (int, float)) for x in v) and n in PURAS:
                 return PURAS[n](*v)
             return [MATES[n], *v]
+        if n in DE_EFECTO and self.efecto:
+            return DE_EFECTO[n](self, a)
         if n in MUDAS:
             return 0
         if e[1][0] == "." and e[1][1] == ["llama", ["id", "TheMapProcess"], []]:
@@ -497,7 +520,7 @@ class Traductor:
         r = []
         for q, *_ in FUNCIONES.get(n, []):
             clase = q.rsplit("::", 2)[-2] if "::" in q else ""
-            if self.mundo in MAPAS_DE.get(clase, ()):
+            if isinstance(self.mundo, int) and self.mundo in MAPAS_DE.get(clase, ()):
                 v = self.dentro(n, ["id", f"{clase}::{n}"], a)
                 if v != 0:
                     r.append(["si", v, [["ret", 1]], []])
@@ -575,6 +598,9 @@ class Traductor:
             return 0
         if len(r) == 1 and r[0][0] == "ret":
             return r[0][1]
+        # `bool hecho = false; ...; return hecho;` cuando en medio no queda nada.
+        if len(r) == 2 and r[0][0] == "=" and r[1] == ["ret", r[0][1]] and r[0][1][1] == LOCAL and not previos:
+            return r[0][2]
         return ["llama", previos + r]
 
     # Vectores
@@ -667,7 +693,53 @@ class Traductor:
         return ["y", ["fps", 1], self.f_CreateJoint(a)]
 
     def f_CreateEffect(self, a):
-        return ["efecto", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None)]
+        def otro(i, d):
+            return self.val(a[i]) if len(a) > i else d
+        return ["efecto", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), otro(4, 0), self.dueno(a[5] if len(a) > 5 else None), otro(6, -1), otro(7, 0), otro(8, 0), otro(10, 0.0), otro(11, -1)]
+
+    def f_CreateObject(self, a):
+        return ["objeto", self.val(a[0]), self.ref(a[1]), self.ref(a[2])]
+
+    def f_DeleteEffect(self, a):
+        if len(a) == 1:
+            return ["borra", self.val(a[0]), 3, -1]
+        return ["borra", self.val(a[0]), self.dueno(a[1]), self.val(a[2]) if len(a) > 2 else -1]
+
+    def f_SearchEffect(self, a):
+        return ["busca", self.val(a[0]), self.dueno(a[1]), self.val(a[2]) if len(a) > 2 else -1]
+
+    f_FindSameEffectOfSameOwner = f_SearchEffect
+
+    def f_CheckCharacterRange(self, a):
+        return ["cerca", self.val(a[1])]
+
+    def f_RequestTerrainLight(self, a):
+        return ["alumbra", self.val(a[0]), self.val(a[1]), self.ref(a[2])]
+
+    f_RequestModelTerrainLight = f_RequestTerrainLight
+
+    def f_DrawDecal(self, a):
+        n, v = self.nombre(a[0][1]), a[0][2]
+        r = ["calca", self.val(v[0]), *[self.val(x) for x in v[1:5]], self.ref(v[5]), *[self.val(x) for x in v[6:8]]]
+        return r + [0.0, 1.0][len(v) - 6:] + [int(n == "WaterDecal")]
+
+    def f_DrawCircle(self, a):
+        v = a[0][2]
+        return ["aro", self.val(v[0]), self.ref(v[1]), *[self.val(x) for x in v[2:]]] + [0.0, 1.0, 0.0][len(v) - 5:]
+
+    def f_RenderObject(self, a):
+        # Lo que hace `Calc_RenderObject` antes de dibujar: la luz del cuerpo.
+        if not self.efecto or self.hondo:
+            raise NoSe("objeto dentro de otro")
+        o = Obj(YO, "OBJECT")
+        r = []
+        self.ambitos.append({"o": o, "b": Modelo()})
+        try:
+            for x in cpp.analizar("if (o->Alpha < 0.01f) return 0; BodyLight(o, b); Draw_RenderObject(o, 1, 0, 0, 0);"):
+                self.sentencia(x, r)
+        finally:
+            self.ambitos.pop()
+        return ["llama", r]
 
     def f_CreateEffectFpsChecked(self, a):
         return ["y", ["fps", 1], self.f_CreateEffect(a)]
@@ -676,6 +748,9 @@ class Traductor:
         return ["int", Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer()]
 
     f_GetTickCount = f_timeGetTime
+
+    def f_DrawRand(self, a):
+        return ["azar"]
 
     def f_rand_fps_check(self, a):
         return ["fps", self.val(a[0])]
@@ -1149,6 +1224,198 @@ def estelas():
     return r
 
 
+# --- Efectos con modelo propio ----------------------------------------------------------------------------------------
+def _mueve(t, a):
+    o = t.cosa(a[0])
+    pos, ang, vel = (Lugar(o.ambito, *OBJETO[c]).ref() for c in ("Position", "Angle", "Direction"))
+    try:
+        ang = t.ref(a[1])
+    except NoSe:
+        if t.val(a[1]) == 0:
+            return ["sum", pos, vel, Lugar(GLOBAL, *GLOBALES["FPS_ANIMATION_FACTOR"]).leer(), pos]
+    return ["mueve", pos, ang, vel]
+
+
+DE_EFECTO = {
+    "MoveParticle": _mueve,
+    "PlayAnimation": lambda t, a: ["anima", t.val(a[3])],
+    # Algunos dan de vez en cuando dos pasos en el mismo fotograma.
+    "MoveEffect": lambda t, a: ["=", Lugar(GLOBAL, *GLOBALES["Otra"]).leer(), 1],
+}
+CREA = {"lifeTime": "LifeTime", "scale": "Scale", "velocity": "Velocity", "gravity": "Gravity", "hiddenMesh": "HiddenMesh", "blendMesh": "BlendMesh", "blendMeshLight": "BlendMeshLight", "alpha": "Alpha", "light": "Light", "lightEnable": "LightEnable",
+        "alphaEnable": "AlphaEnable", "kind": "Kind", "skill": "Skill", "renderType": "RenderType", "animation": "m_iAnimation", "pkKey": "PKKey", "timer": "Timer", "distance": "Distance", "collisionRange": "CollisionRange",
+        "alphaTarget": "AlphaTarget", "position": "Position", "angle": "Angle", "direction": "Direction", "startPosition": "StartPosition", "headTargetAngle": "HeadTargetAngle", "eyeRight": "EyeRight", "deadPosition": "m_vDeadPosition"}
+
+
+def del_catalogo(T, c):
+    """`ApplyCreateParams`: primero los valores, luego lo que se suma y al final las copias."""
+    def plano(d, de=""):
+        r = {}
+        for k, v in d.items():
+            if k in ("variants", "subType", "subTypes"):
+                continue
+            if isinstance(v, dict):
+                r |= plano(v, f"{de}{k}.")
+            elif isinstance(v, list):
+                r |= {f"{de}{k}.{'xyz'[i]}": x for i, x in enumerate(v)}
+            else:
+                r[de + k] = v
+        return r
+
+    def campo(n):
+        base, *eje = n.split(".")
+        l = Lugar(YO, *OBJETO[CREA[base]])
+        return l.indice("xyz".index(eje[0])) if eje else l
+
+    def codigo(v):
+        r, tarde = [], []
+        for k, x in v.items():
+            if k.startswith("copy."):
+                a = CREA[k[5:]]
+                de = {"light": "o->Light", "position": "o->Position", "callLight": "Light", "callPosition": "Position", "callAngle": "Angle", "callScale": "Scale"}[x]
+                tarde += cpp.analizar(f"o->{a} = {de};" if x == "callScale" else f"VectorCopy({de}, o->{a});")
+            elif k.startswith("offset."):
+                l = campo(k[7:])
+                (tarde if k.startswith("offset.startPosition") else r).append(["=", l.leer(), ["+", l.leer(), x]])
+            else:
+                x = {"dark": CTES["RENDER_DARK"], "alphaBlendMinus": CTES["RENDER_TYPE_ALPHA_BLEND_MINUS"]}.get(x, ["mnom", x]) if isinstance(x, str) else int(x) if isinstance(x, bool) else x
+                r.insert(0, ["=", campo(k).leer(), x])
+        for x in tarde:
+            if x[0] == "=":
+                r.append(x)
+            else:
+                T.sentencia(x, r)
+        return r
+    base = plano(c)
+    r = codigo(base)
+    sub = Lugar(YO, *OBJETO["SubType"]).leer()
+    for v in c.get("variants", []):
+        suyo, todo = plano(v), dict(base)
+        for k in suyo:
+            # Un campo tiene un valor o una copia, no los dos.
+            if k.startswith("copy."):
+                todo = {n: x for n, x in todo.items() if n.split(".")[0] != k[5:] and n != k}
+            else:
+                todo.pop(f"copy.{k.split('.')[0]}", None)
+        for s in [v["subType"]] if "subType" in v else v["subTypes"]:
+            r = [["si", ["==", sub, s if isinstance(s, int) else cte(cpp.Analizador(s).expresion())], codigo(todo | suyo), r]]
+    return r
+
+
+# Lo que hace `UpdateEffectModelEffects` con cada uno de los que se vieron.
+DE_VISTO = "if (o->Type >= MAX_MODELS) { UpdateDrawnEffectShadowState(o); UpdateDrawnEffectSprites(o); return; } UpdateDrawnObjectHold(o); UpdateRenderObjectEffects(o); UpdateDrawnEffectSprites(o);"
+
+
+def efectos():
+    """{tipo: [crear, mover, lo que suelta si se ve, pintar]}, y el modelo de cada uno."""
+    crear, archivo = next((cpp.analizar(x[3]), x[1]) for x in FUNCIONES["CreateEffect"] if x[0] == "CreateEffect")
+    dentro = buscar(crear, lambda a: a[0] == "si" and a[1] == ["un", "!", [".", ["id", "o"], "Live"]])[2][1]
+    marca = ["expr", ["llama", ["id", "MARCA"], []]]
+    mover = cpp.analizar([x for x in FUNCIONES["MoveEffect"] if x[0] == "MoveEffect"][0][3])
+    (c, m) = dentro.index(marca), mover.index(marca)
+    pintar = buscar(arbol("RenderEffects")[0], lambda a: a[0] == "switch")
+    calcas = arbol("DescribeEffectShadow")[0]
+    visto = cpp.analizar(DE_VISTO)
+    tabla = {cte(cpp.Analizador(t["code"]).expresion()): t.get("create") for t in json.loads((DATOS / "Effects/EffectTypes.json").read_text(encoding="utf-8-sig"))["types"]}
+    manos = {}
+    for m_ in re.finditer(r"\{\s*(\w+(?:\s*\+\s*\d+)?)\s*,\s*&(Move_\w+)\s*\}", TEXTOS["Render/Effects/Behaviors/MoveHandlers.cpp"]):
+        manos[cte(cpp.Analizador(m_[1]).expresion())] = m_[2]
+    al_nacer = {}
+    for m_ in re.finditer(r"add\(\{([^}]*)\},\s*\{\.(move|onCreate) = &Behaviors::(\w+)\}", TEXTOS["Render/Effects/EffectRegistry.cpp"]):
+        for t in m_[1].split(","):
+            (manos if m_[2] == "move" else al_nacer)[cte(cpp.Analizador(t).expresion())] = m_[3]
+    r = {}
+    for t in sorted(x for x in {*tabla, *manos, *al_nacer} if x is not None):
+        ps = []
+        for que in range(4):
+            T = Traductor(tipo=t, mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+            T.efecto = True
+            T.archivo.append(archivo)
+            T.sabidas |= {"o": Obj(YO, "OBJECT"), "effect": Obj(YO, "OBJECT"), "Owner": Obj(DUENO, "OBJECT"), "Type": t, "out": 0, "isSkill": 0, "bRenderBlendMesh": 0}
+            a = []
+            T.fija = True
+            if que == 0:
+                for n, e, d in (("Position", 0, [3]), ("Angle", 0, [3]), ("Light", 0, [3]), ("SubType", 1, []), ("PKKey", 0, []), ("SkillIndex", 1, []), ("Skill", 1, []), ("SkillSerialNum", 1, []), ("Scale", 0, []), ("sTargetIndex", 1, [])):
+                    T.local(n, e, d)
+                T.bloque(dentro[:c], a)
+                if tabla.get(t) or t in al_nacer:
+                    T.bloque([["decl", x[1]] for x in dentro[:c] if x[0] == "decl"], [])
+                    a += del_catalogo(T, tabla.get(t) or {})
+                    if t in al_nacer:
+                        T.sentencia(cpp.analizar(f"{al_nacer[t]}(o);")[0], a)
+                else:
+                    T.bloque([x for x in dentro[:c] if x[0] == "decl"] + dentro[c + 1:], a)
+            elif que == 1:
+                T.local("iIndex", 1, [])
+                medio = cpp.analizar(f"if (!{manos[t]}(o, iIndex, Luminosity)) return;") if t in manos else [mover[m + 1]]
+                T.bloque(mover[:m] + medio + mover[m + 2:], a)
+            elif que == 2:
+                T.bloque(visto, a)
+            else:
+                # Casi ninguno depende del mapa: se prueban los que si tienen algo suyo.
+                def en(w):
+                    U = Traductor(tipo=t, mundo=w)
+                    U.efecto, U.archivo, U.sabidas = True, list(T.archivo), T.sabidas
+                    b = []
+                    U.bloque(calcas, b)
+                    U.bloque([pintar], b)
+                    T.tope = max(T.tope, U.tope)
+                    return b
+                a = en(255)
+                for w in (24, 39, 58):
+                    if (b := en(w)) != a:
+                        a = [["si", ["==", Lugar(GLOBAL, *GLOBALES["Mundo"]).leer(), w], b, a]]
+                if not any(f'["{x}"' in json.dumps(a) for x in ("malla", "calca", "aro")):
+                    a = []
+            ps.append(guardar(a, T.tope))
+        r[t] = ps
+    return r
+
+
+def modelos():
+    """{tipo: archivo} de los modelos que abre el juego al empezar (`AccessModel`)."""
+    r = {}
+
+    def mira(a, v):
+        if not isinstance(a, list) or not a:
+            return
+        if a[0] == "for" and a[1] and a[1][0] == "decl" and a[2] and a[2][0] == "bin":
+            n, ini, fin = a[1][1][0][0], a[1][1][0][3], cte(a[2][3])
+            if ini and cte(ini) is not None and fin is not None and fin - cte(ini) < 64:
+                for i in range(cte(ini), fin + (a[2][1] == "<=")):
+                    mira(a[4], v | {n: i})
+                return
+        if a[0] == "llama" and Traductor.nombre(a[1]) == "AccessModel" and len(a[2]) >= 3:
+            def num(x):
+                return cte(json.loads(re.sub(r'\["id", "(\w+)"\]', lambda m: f'["n", {v[m[1]]}]' if m[1] in v else m[0], json.dumps(x))))
+            t, n = num(a[2][0]), num(a[2][3]) if len(a[2]) > 3 else -1
+            if t is not None and n is not None and a[2][1][0] == a[2][2][0] == "txt":
+                dir_, nombre = (json.loads(x[1].lstrip("L")).replace("\\", "/") for x in a[2][1:3])
+                archivo = f"{dir_.removeprefix('Data/')}{nombre}{'' if n == -1 else f'{n:02}'}.glb"
+                if hallado := HAY.get(archivo.lower()):
+                    r.setdefault(t, hallado)
+            return
+        for x in a:
+            mira(x, v)
+    for lista in FUNCIONES.values():
+        for q, archivo, _, cuerpo in lista:
+            if "AccessModel(" in cuerpo:
+                try:
+                    mira(cpp.analizar(cuerpo), {})
+                except NoSe as e:
+                    FALTAN[f"modelos: {e}"] += 1
+    # Los trozos en que se rompen algunos monstruos.
+    nombres = {t["name"]: cte(cpp.Analizador(t["code"]).expresion()) for t in json.loads((DATOS / "Effects/EffectTypes.json").read_text(encoding="utf-8-sig"))["types"]}
+    for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"]:
+        for p in m.get("parts", []):
+            if (t := nombres.get(p.get("effect"))) is not None and (h := HAY.get(p["file"].removeprefix("Data/").lower())):
+                r.setdefault(t, h)
+    return r
+
+
+HAY = {str(f.relative_to(DATOS)).lower(): str(f.relative_to(DATOS)) for f in DATOS.rglob("*.glb")}
+
+
 # Lo que hace `MoveLeaves` con cada hoja: crearla o moverla, y `RenderLeaves` al pintarla.
 CLIMA = {
     "crear": """Vector(1.f, 1.f, 1.f, o->Light); if (CreateDevilSquareRain(o, i)) return 1; if (CreateChaosCastleRain(o, i)) return 1; if (CreateLorenciaLeaf(o)) return 1; if (CreateHeavenRain(o, i)) return 1;
@@ -1186,7 +1453,17 @@ def velo(mundo):
         a = []
         T.bloque(cuerpo, a)
         r.append(guardar(a, T.tope) if n == "RenderOutSides" and util(a) else T.cargadas if n == "LoadMapModels" else None)
-    return r
+    # Los objetos que no estan en el archivo del mapa.
+    pone = '["objeto"' in json.dumps(a)
+    return r + [guardar(a, T.tope) if pone else None, {x[1] for x in todos(a) if x[0] == "objeto"}]
+
+
+def todos(a):
+    if isinstance(a, list):
+        if a and isinstance(a[0], str):
+            yield a
+        for x in a:
+            yield from todos(x)
 
 
 def dibujos(mundo, tipos):
@@ -1205,7 +1482,7 @@ def dibujos(mundo, tipos):
     return {t: guardar(a, T.tope) for t in sorted(vistos) for a, T in [uno(t)] if json.dumps(a) != normal and '"malla"' in json.dumps(a)}, guardar(uno(159)[0], 40)
 
 
-def objetos(mundo, tipos):
+def objetos(mundo, tipos, aparte=()):
     r, vistos = {}, set()
     # Primero, de que tipos se ocupa este mapa.
     for n in ("MoveObject", "UpdateObjectVisual"):
@@ -1214,7 +1491,7 @@ def objetos(mundo, tipos):
         T.sabidas["o"] = Obj(YO, "OBJECT")
         T.bloque(LIBRE_MOVER if n == "MoveObject" else arbol(n)[0], [])
         vistos |= T.vistos
-    for t in sorted(x for x in vistos if isinstance(x, int) and 0 <= x < tipos):
+    for t in sorted({x for x in vistos if isinstance(x, int) and 0 <= x < tipos} | set(aparte)):
         par = []
         for n in ("MoveObject", "UpdateObjectVisual"):
             cuerpo, archivo = arbol(n, None) if n != "MoveObject" else (LIBRE_MOVER, "Engine/Object/ZzzObject.cpp")
@@ -1268,6 +1545,15 @@ def monstruos():
     return r
 
 
+def especies():
+    """{numero: tipo} de los monstruos: algunos efectos preguntan de quien son."""
+    r = {}
+    for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
+        if m.get("model") and (t := CTES.get(m["model"])) is not None:
+            r |= {n["number"]: CTES["MODEL_MONSTER01"] + t for n in m["numbers"]}
+    return r
+
+
 def texturas():
     r = {}
     for s in TEXTOS.values():
@@ -1288,13 +1574,18 @@ if __name__ == "__main__":
     LIBRE_MOVER = cpp.analizar([x for x in FUNCIONES["MoveObject"] if x[0] == "MoveObject"][0][3])
     p = particulas()
     print("particulas", len(p), "programas", len(PROGRAMAS), file=sys.stderr)
-    mapas, climas, velos, propias, mallas = {}, {}, {}, {}, {}
+    mapas, climas, velos, propias, mallas, puestos = {}, {}, {}, {}, {}, {}
+    figuras_de_mapa = set()
     tabla = json.loads((DATOS / "Maps/Maps.json").read_text(encoding="utf-8"))["maps"]
     for m in tabla:
         for w in m["maps"]:
             if w == 32:
                 continue
-            o = objetos(w, int(m.get("objectTypes", 160)))
+            v, suyas, pone, aparte = velo(w)
+            if pone is not None:
+                puestos[w] = pone
+                figuras_de_mapa |= aparte
+            o = objetos(w, int(m.get("objectTypes", 160)), aparte)
             if o:
                 mapas[w] = o
             d, _ = dibujos(w, int(m.get("objectTypes", 160)))
@@ -1303,7 +1594,6 @@ if __name__ == "__main__":
             c = clima(w)
             if c:
                 climas[w] = c
-            v, suyas = velo(w)
             if v is not None:
                 velos[w] = v
             if suyas:
@@ -1314,10 +1604,14 @@ if __name__ == "__main__":
     print("estelas", len(colas), "programas", len(PROGRAMAS), file=sys.stderr)
     bichos = monstruos()
     print("monstruos", len(bichos), "programas", len(PROGRAMAS), file=sys.stderr)
+    con_modelo = efectos()
+    print("efectos", len(con_modelo), "programas", len(PROGRAMAS), file=sys.stderr)
+    figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa}
+    print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1))}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0))}
     salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "estelas": colas, "programas": PROGRAMAS}
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "estelas": colas, "puestos": puestos, "efectos": con_modelo, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):

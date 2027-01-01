@@ -43,6 +43,8 @@ pub enum Imagen {
 pub struct Hecha {
     pub imagen: Imagen,
     pub suma: bool,
+    /// Oscurece lo que tiene detras (`RENDER_DARK`).
+    pub resta: bool,
     pub alfa: f32,
     /// Como se mueve la imagen segun hacia donde mira cada punto; 0 si no es un reflejo.
     pub reflejo: u32,
@@ -92,16 +94,19 @@ pub fn resolver(p: &Pasada, m: &Malla) -> Option<Hecha> {
         };
         // Un reflejo que suma luz se apaga con la opacidad; los demas se transparentan.
         let (color, alfa) = if suma { (color.map(|c| c * p.alfa), 1.0) } else { (color, p.alfa) };
-        return Some(Hecha { imagen, suma, alfa, reflejo, color, luz: propia + 1, mueve: [0.0; 2] });
+        return Some(Hecha { imagen, suma, resta: false, alfa, reflejo, color, luz: propia + 1, mueve: [0.0; 2] });
     }
     if brilla <= -2 || i32::from(m.textura) == brilla {
-        return Some(Hecha { imagen: suya, suma: true, alfa: 1.0, reflejo: 0, color: color.map(|c| c * p.fuerza.max(0.0)), luz: propia + 1, mueve });
+        return Some(Hecha { imagen: suya, suma: true, resta: false, alfa: 1.0, reflejo: 0, color: color.map(|c| c * p.fuerza.max(0.0)), luz: propia + 1, mueve });
     }
-    if !lleva(TEXTURA) || lleva(RESTA) {
+    if !lleva(TEXTURA) {
         return None;
     }
+    if lleva(RESTA) && !lleva(SUMA) {
+        return Some(Hecha { imagen: suya, suma: false, resta: true, alfa: 1.0, reflejo: 0, color: color.map(|c| c * p.alfa), luz: propia + 1, mueve });
+    }
     let llana = u32::from(corre);
-    Some(Hecha { imagen: suya, suma: lleva(SUMA), alfa: if corre { 1.0 } else { p.alfa }, reflejo: 0, color, luz: propia + llana, mueve })
+    Some(Hecha { imagen: suya, suma: lleva(SUMA), resta: false, alfa: if corre { 1.0 } else { p.alfa }, reflejo: 0, color, luz: propia + llana, mueve })
 }
 
 /// Un objeto de cada tipo, que se mueve para saber como se dibujan todos los suyos.
@@ -182,6 +187,7 @@ impl Modelo {
                 textura: -1,
                 luz: None,
                 corre: self.memoria.globales.get(c.corre).map_or(-1, |v| *v as i32),
+                sombreada: true,
             });
         }
         if self.tiembla {

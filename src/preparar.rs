@@ -360,7 +360,7 @@ fn archivo_modelo(carpeta: u16, tipo: u8) -> String {
 }
 
 /// La imagen de una malla. Si no esta junto al modelo, el original usa la del mismo nombre que ya tenga leida: la de un objeto.
-fn textura_objeto(dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
+pub fn textura_objeto(dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
     let suya = junto.map(|t| dir.join(t));
     if suya.as_deref().and_then(mu_datos::hallar).is_some() {
         return suya;
@@ -414,7 +414,8 @@ fn piezas(m: Modelo, l: &Lugar, mundo: u16, tipo: u8, r: &Regla, (datos, dir): (
         let ancho = ANCHO_POSES.min(u32::try_from(p.poses.len()).unwrap_or(ANCHO_POSES)).max(1);
         let mut ya = false;
         for (i, pasada) in ahora.iter().enumerate() {
-            let Some(h) = pasadas::resolver(pasada, malla) else { continue };
+            // Lo que resta aun no se dibuja en los objetos.
+            let Some(h) = pasadas::resolver(pasada, malla).filter(|h| !h.resta) else { continue };
             let debajo = ya && !h.suma && h.alfa >= 0.99;
             ya |= !h.suma;
             let late = despues.iter().any(|d| d.get(i).and_then(|d| pasadas::resolver(d, malla)) != Some(h));

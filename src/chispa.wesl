@@ -7,6 +7,10 @@ import bevy_pbr::render::forward_io::VertexOutput;
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var c = textureSample(textura, muestra, in.uv) * in.color;
+@if(CALCA)
+    if any(in.uv < vec2<f32>(0.0)) || any(in.uv > vec2<f32>(1.0)) {
+        discard;
+    }
 @if(RECORTA)
     if c.a <= 0.25 {
         discard;

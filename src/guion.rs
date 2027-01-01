@@ -133,6 +133,15 @@ fn seguir(
                 }
             }
         }
+        // Sin esperar a que se guarde, para tomar varias seguidas.
+        "foto" => {
+            commands.spawn(Screenshot::primary_window()).observe(save_to_disk(resto.to_owned()));
+        }
+        "mirar" => {
+            if let (Ok(grados), Ok(mut h)) = (resto.parse(), heroe.single_mut()) {
+                h.giro = grados;
+            }
+        }
         "captura" => {
             commands.spawn(Screenshot::primary_window()).observe(save_to_disk(resto.to_owned()));
             g.espera = 0.5;

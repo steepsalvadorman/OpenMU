@@ -81,6 +81,8 @@ pub struct Malla {
     /// El nombre del material, con el que las tablas la llaman: distingue dos mallas con la misma imagen.
     pub material: String,
     pub numero: u16,
+    /// El numero de su textura, con el que el original dice cual brilla.
+    pub numero_textura: u16,
     pub recorte: bool,
 }
 
@@ -293,6 +295,7 @@ impl Figura {
                     textura,
                     material: material.name().unwrap_or_default().to_owned(),
                     numero: entero(&format!("{e}/bmd_mesh")).and_then(|n| u16::try_from(n).ok()).unwrap_or_default(),
+                    numero_textura: entero(&format!("{e}/bmd_texture")).and_then(|n| u16::try_from(n).ok()).unwrap_or_default(),
                     recorte: material.alpha_mode() == gltf::material::AlphaMode::Mask,
                 });
             }

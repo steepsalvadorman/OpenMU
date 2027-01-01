@@ -41,9 +41,101 @@ pub trait Juego {
         -1
     }
     fn pasada(&mut self, _p: Pasada) {}
+    fn efecto(&mut self, _e: NaceEfecto) {}
+    /// Quita los efectos de una clase y variante (-1, todas) que tengan ese dueno.
+    fn borra(&mut self, _tipo: i32, _de: De, _sub: i32) {}
+    fn busca(&self, _tipo: i32, _de: De, _sub: i32) -> bool {
+        false
+    }
+    /// Si hay alguien vivo a esa distancia de quien ejecuta.
+    fn cerca(&self, _lugar: [f32; 3], _radio: f32) -> bool {
+        false
+    }
+    /// La luz del suelo.
+    fn alumbra(&self, _x: f32, _y: f32) -> [f32; 3] {
+        [1.0; 3]
+    }
+    /// Cuantos fotogramas tiene una accion de quien ejecuta.
+    fn claves(&self, _accion: i32) -> f32 {
+        1.0
+    }
+    fn calca(&mut self, _c: Calca) {}
+    fn aro(&mut self, _a: Aro) {}
+    fn objeto(&mut self, _tipo: i32, _pos: [f32; 3], _angulo: [f32; 3]) {}
     fn tamano(&self, _textura: i32) -> [f32; 2] {
         [64.0; 2]
     }
+}
+
+/// De quien es lo que nace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum De {
+    Nadie,
+    /// De quien ejecuta el programa.
+    Yo,
+    Dueno,
+    Cualquiera,
+}
+
+impl De {
+    fn leer(v: &Value) -> Option<Self> {
+        Some(match v.as_u64()? {
+            0 => Self::Nadie,
+            1 => Self::Yo,
+            2 => Self::Dueno,
+            _ => Self::Cualquiera,
+        })
+    }
+}
+
+/// Un efecto con modelo propio que nace (`CreateEffect`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NaceEfecto {
+    pub tipo: i32,
+    pub sub: i32,
+    pub pos: [f32; 3],
+    pub angulo: [f32; 3],
+    pub luz: [f32; 3],
+    pub escala: f32,
+    pub de: De,
+    pub clave: f32,
+    pub indice: i32,
+    pub clase: i32,
+    pub blanco: i32,
+}
+
+impl NaceEfecto {
+    /// Lo que recibe su programa, por orden.
+    pub fn entrada(&self) -> [f32; 16] {
+        let ([x, y, z], [a, b, c], [r, v, l]) = (self.pos, self.angulo, self.luz);
+        [x, y, z, a, b, c, r, v, l, self.sub as f32, self.clave, self.indice as f32, self.clase as f32, 0.0, self.escala, self.blanco as f32]
+    }
+}
+
+/// Una textura tendida sobre el suelo (`RenderTerrainAlphaBitmap`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Calca {
+    pub textura: i32,
+    pub lugar: [f32; 2],
+    /// En casillas.
+    pub lado: [f32; 2],
+    pub luz: [f32; 3],
+    pub giro: f32,
+    pub alfa: f32,
+    pub agua: bool,
+}
+
+/// Un aro de cuadros alrededor de un punto (`RenderCircle`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aro {
+    pub textura: i32,
+    pub pos: [f32; 3],
+    pub abajo: f32,
+    pub arriba: f32,
+    pub alto: f32,
+    pub giro: f32,
+    pub luz_arriba: f32,
+    pub v: f32,
 }
 
 /// Una particula que nace (`CreateParticle`).
@@ -55,7 +147,7 @@ pub struct Nace {
     pub angulo: [f32; 3],
     pub luz: [f32; 3],
     pub escala: f32,
-    pub con_dueno: bool,
+    pub de: De,
 }
 
 /// Un rayo o una estela que nace (`CreateJoint`).
@@ -68,7 +160,7 @@ pub struct NaceEstela {
     pub angulo: [f32; 3],
     pub escala: f32,
     pub clave: i32,
-    pub con_dueno: bool,
+    pub de: De,
 }
 
 /// Una vez que se dibuja una malla, o todas (`BMD::RenderMesh` y `RenderBody`).
@@ -90,6 +182,8 @@ pub struct Pasada {
     pub luz: Option<[f32; 3]>,
     /// La malla que va con toda su luz y cuya textura se mueve.
     pub corre: i32,
+    /// Si la luz depende de hacia donde mira cada punto; solo cuenta cuando trae la suya.
+    pub sombreada: bool,
 }
 
 /// Un resplandor de un solo fotograma (`CreateSprite`).
@@ -176,18 +270,28 @@ enum E {
     Rota(Sitio, Sitio, Sitio),
     Mueve(Sitio, Sitio, Sitio),
     Hueso(Box<E>, Option<Sitio>, Sitio, bool),
-    Particula(Box<E>, [Sitio; 3], Box<E>, Box<E>, u8, bool),
+    Particula(Box<E>, [Sitio; 3], Box<E>, Box<E>, De, bool),
     Brillo(Box<E>, Sitio, Box<E>, Sitio, Box<E>, Box<E>),
     Luz(Box<E>, Box<E>, Sitio, Box<E>),
     Dibujo(Box<E>, Sitio, Box<E>, Box<E>, Sitio, Vec<E>),
     Mezcla(u8),
     Velo(Box<[E; 6]>),
-    Estela(Box<([E; 4], [Sitio; 3], u8)>),
+    Estela(Box<([E; 4], [Sitio; 3], De)>),
+    Efecto(Box<([E; 7], [Sitio; 3], De)>),
+    Borra(Box<E>, De, Box<E>),
+    Busca(Box<E>, De, Box<E>),
+    Cerca(Box<E>),
+    Alumbra(Box<E>, Box<E>, Sitio),
+    Claves,
+    /// Un paso de la animacion, a una velocidad.
+    Anima(Box<E>),
+    Calca(Box<([E; 7], Sitio, bool)>),
+    Aro(Box<([E; 7], Sitio)>),
+    Objeto(Box<E>, Sitio, Sitio),
     /// La ultima punta de una estela sigue a su cabeza; a veces deja otra detras.
     Cola(Sitio, bool, usize, Box<E>),
     MallaLlamada(String),
     Pasada(Box<[E; 9]>),
-    Nada,
 }
 
 #[derive(Debug)]
@@ -385,7 +489,7 @@ fn expresion(v: &Value) -> Option<E> {
             [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
             caja(arg(5)?)?,
             caja(arg(6)?)?,
-            u8::try_from(arg(7)?.as_u64()?).ok()?,
+            De::leer(arg(7)?)?,
             arg(8)?.as_i64()? == 1,
         ),
         "sprite" => E::Brillo(caja(arg(1)?)?, sitio(arg(2)?)?, caja(arg(3)?)?, sitio(arg(4)?)?, caja(arg(5)?)?, caja(arg(6)?)?),
@@ -398,11 +502,27 @@ fn expresion(v: &Value) -> Option<E> {
         "junta" => E::Estela(Box::new((
             [expresion(arg(1)?)?, expresion(arg(5)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?],
             [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
-            u8::try_from(arg(6)?.as_u64()?).ok()?,
+            De::leer(arg(6)?)?,
         ))),
         "cola" => E::Cola(sitio(arg(1)?)?, arg(2)?.as_i64()? == 1, usize::try_from(arg(3)?.as_u64()?).ok()?, caja(arg(4)?)?),
-        // Todavia no se dibujan: los efectos con modelo propio.
-        "efecto" => E::Nada,
+        "efecto" => E::Efecto(Box::new((
+            [expresion(arg(1)?)?, expresion(arg(5)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?, expresion(arg(9)?)?, expresion(arg(10)?)?, expresion(arg(11)?)?],
+            [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
+            De::leer(arg(6)?)?,
+        ))),
+        "borra" => E::Borra(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "busca" => E::Busca(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "cerca" => E::Cerca(caja(arg(1)?)?),
+        "alumbra" => E::Alumbra(caja(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
+        "claves" => E::Claves,
+        "anima" => E::Anima(caja(arg(1)?)?),
+        "calca" => E::Calca(Box::new((
+            [expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?, expresion(arg(5)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?],
+            sitio(arg(6)?)?,
+            arg(9)?.as_i64()? == 1,
+        ))),
+        "aro" => E::Aro(Box::new(([expresion(arg(1)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?, expresion(arg(5)?)?, expresion(arg(6)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?], sitio(arg(2)?)?))),
+        "objeto" => E::Objeto(caja(arg(1)?)?, sitio(arg(2)?)?, sitio(arg(3)?)?),
         _ => return None,
     })
 }
@@ -682,7 +802,7 @@ impl<J: Juego> Maquina<'_, J> {
                     angulo: self.vector(a),
                     luz: self.vector(l),
                     escala: self.val(escala).f(),
-                    con_dueno: *dueno != 0,
+                    de: *dueno,
                 };
                 if *siempre || self.m.azar.unidad() <= self.juego.paso() {
                     self.juego.particula(n);
@@ -734,7 +854,7 @@ impl<J: Juego> Maquina<'_, J> {
                     angulo: self.vector(angulo),
                     escala: self.val(escala).f(),
                     clave: self.val(clave).i(),
-                    con_dueno: *dueno != 0,
+                    de: *dueno,
                 };
                 self.juego.estela(n);
                 CERO
@@ -762,11 +882,102 @@ impl<J: Juego> Maquina<'_, J> {
                     // Quien lo ejecuta la deja negativa: si sigue asi, nadie la ha cambiado.
                     luz: (luz != [-1.0; 3]).then_some(luz),
                     corre: self.lee(4, g.corre) as i32,
+                    sombreada: self.lee(4, g.sombreada) != 0.0,
                 };
                 self.juego.pasada(p);
                 CERO
             }
-            E::Nada => CERO,
+            E::Efecto(e) => {
+                let ([tipo, sub, clave, indice, clase, escala, blanco], [pos, angulo, luz], de) = &**e;
+                let n = NaceEfecto {
+                    tipo: self.val(tipo).i(),
+                    sub: self.val(sub).i(),
+                    pos: self.vector(pos),
+                    angulo: self.vector(angulo),
+                    luz: self.vector(luz),
+                    escala: self.val(escala).f(),
+                    de: *de,
+                    clave: self.val(clave).f(),
+                    indice: self.val(indice).i(),
+                    clase: self.val(clase).i(),
+                    blanco: self.val(blanco).i(),
+                };
+                self.juego.efecto(n);
+                CERO
+            }
+            E::Borra(t, de, s) => {
+                let (t, s) = (self.val(t).i(), self.val(s).i());
+                self.juego.borra(t, *de, s);
+                CERO
+            }
+            E::Busca(t, de, s) => {
+                let (t, s) = (self.val(t).i(), self.val(s).i());
+                N::I(i32::from(self.juego.busca(t, *de, s)))
+            }
+            E::Cerca(r) => {
+                let (r, o) = (self.val(r).f(), GUIONES.de_objeto.pos);
+                let lugar = [0, 1, 2].map(|k| self.lee(1, o + k));
+                N::I(i32::from(self.juego.cerca(lugar, r)))
+            }
+            E::Alumbra(x, y, d) => {
+                let (x, y) = (self.val(x).f(), self.val(y).f());
+                let l = self.juego.alumbra(x, y);
+                self.deja(d, l);
+                CERO
+            }
+            E::Claves => {
+                let a = self.lee(1, GUIONES.de_objeto.accion) as i32;
+                N::I(self.juego.claves(a) as i32)
+            }
+            E::Anima(v) => {
+                let (v, o) = (self.val(v).f(), GUIONES.de_objeto);
+                let claves = self.juego.claves(self.lee(1, o.accion) as i32);
+                // `PlayAnimation`: dice si sigue o ha dado la vuelta.
+                if claves <= 1.0 {
+                    return N::I(1);
+                }
+                let mut f = self.lee(1, o.fotograma) + v * self.juego.paso();
+                if f <= 0.0 {
+                    f += claves - 1.0;
+                }
+                let sigue = f < claves;
+                self.pon(1, o.fotograma, if sigue { f } else { f % claves });
+                N::I(i32::from(sigue))
+            }
+            E::Calca(c) => {
+                let ([t, x, y, w, h, giro, alfa], luz, agua) = &**c;
+                let c = Calca {
+                    textura: self.val(t).i(),
+                    lugar: [self.val(x).f(), self.val(y).f()],
+                    lado: [self.val(w).f(), self.val(h).f()],
+                    luz: self.vector(luz),
+                    giro: self.val(giro).f(),
+                    alfa: self.val(alfa).f(),
+                    agua: *agua,
+                };
+                self.juego.calca(c);
+                CERO
+            }
+            E::Aro(a) => {
+                let ([t, abajo, arriba, alto, giro, luz, v], pos) = &**a;
+                let a = Aro {
+                    textura: self.val(t).i(),
+                    pos: self.vector(pos),
+                    abajo: self.val(abajo).f(),
+                    arriba: self.val(arriba).f(),
+                    alto: self.val(alto).f(),
+                    giro: self.val(giro).f(),
+                    luz_arriba: self.val(luz).f(),
+                    v: self.val(v).f(),
+                };
+                self.juego.aro(a);
+                CERO
+            }
+            E::Objeto(t, p, a) => {
+                let (t, p, a) = (self.val(t).i(), self.vector(p), self.vector(a));
+                self.juego.objeto(t, p, a);
+                CERO
+            }
         }
     }
 
@@ -976,7 +1187,7 @@ impl Guion {
         let a = v.as_array()?;
         let texto = v.to_string();
         let lleva = |n: &str| texto.contains(&format!("[\"{n}\""));
-        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz", "junta"].iter().any(|n| lleva(n)) })
+        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz", "junta", "efecto"].iter().any(|n| lleva(n)) })
     }
 
     /// Ejecuta el programa. `entrada` son sus primeras variables.
@@ -1003,6 +1214,7 @@ pub struct Tipos {
     pub energia: i32,
     pub resplandor: i32,
     pub cifras: i32,
+    pub jugador: i32,
 }
 
 #[derive(Deserialize)]
@@ -1015,12 +1227,16 @@ struct Crudos {
     texturas: HashMap<i32, String>,
     particulas: HashMap<i32, [Option<usize>; 3]>,
     estelas: HashMap<i32, [Option<usize>; 2]>,
-    mapas: HashMap<u16, HashMap<u8, [Option<usize>; 3]>>,
+    mapas: HashMap<u16, HashMap<i32, [Option<usize>; 3]>>,
     clima: HashMap<u16, [Option<usize>; 2]>,
     velos: HashMap<u16, usize>,
     propias: HashMap<u16, HashMap<i32, String>>,
     monstruos: HashMap<u16, HashMap<u16, usize>>,
     dibujos: HashMap<u16, HashMap<u8, usize>>,
+    puestos: HashMap<u16, usize>,
+    efectos: HashMap<i32, [Option<usize>; 4]>,
+    modelos: HashMap<i32, String>,
+    especies: HashMap<u16, i32>,
     programas: Vec<Value>,
 }
 
@@ -1068,6 +1284,7 @@ pub struct CamposEstela {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CamposObjeto {
     pub vive: usize,
+    pub sub: usize,
     pub se_ve: usize,
     pub tipo: usize,
     pub malla_oculta: usize,
@@ -1107,6 +1324,11 @@ pub struct Globales {
     pub corre: usize,
     /// Si en este fotograma las estelas dejan un tramo nuevo.
     pub deja_cola: usize,
+    /// Si el modelo que se dibuja recibe la luz segun hacia donde mira.
+    pub sombreada: usize,
+    /// Un efecto pide dar otro paso.
+    pub otra: usize,
+    pub terremoto: usize,
 }
 
 /// Lo que nace, lo que se mueve y como se pinta.
@@ -1124,13 +1346,20 @@ pub struct Guiones {
     texturas: HashMap<i32, String>,
     particulas: HashMap<i32, [Option<usize>; 3]>,
     estelas: HashMap<i32, [Option<usize>; 2]>,
-    mapas: HashMap<u16, HashMap<u8, [Option<usize>; 3]>>,
+    mapas: HashMap<u16, HashMap<i32, [Option<usize>; 3]>>,
     clima: HashMap<u16, [Option<usize>; 2]>,
     velos: HashMap<u16, usize>,
     /// Las que cambia cada mapa.
     propias: HashMap<u16, HashMap<i32, String>>,
     monstruos: HashMap<u16, HashMap<u16, usize>>,
     dibujos: HashMap<u16, HashMap<u8, usize>>,
+    /// Los objetos que el original anade a un mapa por su cuenta.
+    puestos: HashMap<u16, usize>,
+    efectos: HashMap<i32, [Option<usize>; 4]>,
+    /// El archivo de cada modelo que no es de un mapa.
+    modelos: HashMap<i32, String>,
+    /// El tipo de cada monstruo por su numero.
+    especies: HashMap<u16, i32>,
     programas: Vec<Guion>,
     /// Programas que no se entendieron: una prueba comprueba que es cero.
     pub rotos: usize,
@@ -1161,6 +1390,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         },
         de_objeto: CamposObjeto {
             vive: o("Live"),
+            sub: o("SubType"),
             se_ve: o("Visible"),
             tipo: o("Type"),
             malla_oculta: o("HiddenMesh"),
@@ -1213,6 +1443,9 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             luz_cuerpo: g("BodyLight"),
             corre: g("StreamMesh"),
             deja_cola: g("s_layTails"),
+            sombreada: g("LightEnable"),
+            otra: g("Otra"),
+            terremoto: g("EarthQuake"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),
@@ -1229,6 +1462,10 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         propias: c.propias,
         monstruos: c.monstruos,
         dibujos: c.dibujos,
+        puestos: c.puestos,
+        efectos: c.efectos,
+        modelos: c.modelos,
+        especies: c.especies,
     }
 });
 
@@ -1252,8 +1489,27 @@ impl Guiones {
     }
 
     /// Lo que hace en cada fotograma un objeto de un mapa, lo que suelta cuando se ve y como empieza.
-    pub fn objeto(&self, mundo: u16, tipo: u8) -> Option<[Option<&Guion>; 3]> {
-        self.mapas.get(&mundo)?.get(&tipo).map(|p| p.map(|i| self.programa(i)))
+    pub fn objeto(&self, mundo: u16, tipo: impl Into<i32>) -> Option<[Option<&Guion>; 3]> {
+        self.mapas.get(&mundo)?.get(&tipo.into()).map(|p| p.map(|i| self.programa(i)))
+    }
+
+    /// Como nace un efecto con modelo propio, como se mueve, lo que suelta mientras se ve y como se pinta.
+    pub fn efecto(&self, tipo: i32) -> Option<[Option<&Guion>; 4]> {
+        self.efectos.get(&tipo).map(|p| p.map(|i| self.programa(i)))
+    }
+
+    pub fn modelo(&self, tipo: i32) -> Option<&str> {
+        self.modelos.get(&tipo).map(String::as_str)
+    }
+
+    /// El tipo de un monstruo, o el de los jugadores.
+    pub fn especie(&self, numero: Option<u16>) -> i32 {
+        numero.and_then(|n| self.especies.get(&n)).copied().unwrap_or(self.tipos.jugador)
+    }
+
+    /// Coloca los objetos que no estan en el archivo de un mapa.
+    pub fn puestos(&self, mundo: u16) -> Option<&Guion> {
+        self.programa(self.puestos.get(&mundo).copied())
     }
 
     /// Si un objeto solo marca el lugar de un efecto: sus programas esconden el modelo (`HiddenMesh = -2`).
@@ -1406,5 +1662,37 @@ mod tests {
             assert!(g.texturas.contains_key(&t), "falta la textura {t}");
             assert!(g.particulas.contains_key(&t), "falta la particula {t}");
         }
+    }
+
+    /// Todos los efectos con modelo propio nacen, se mueven y se pintan sin dar numeros imposibles.
+    #[test]
+    fn todos_los_efectos_se_ejecutan() {
+        let g = guiones();
+        let (mut m, mut juego) = (g.memoria(), Prueba::default());
+        m.globales[g.globales.paso] = 1.0;
+        let o = g.de_objeto;
+        assert!(g.efectos.len() > 450 && g.modelos.len() > 300);
+        let (mut mueren, mut duenos) = (0, g.objeto_nuevo());
+        for t in g.efectos.keys() {
+            let [crear, mover, ver, pintar] = g.efecto(*t).expect("esta");
+            for sub in 0..4 {
+                let mut yo = vec![0.0; g.tamano_objeto];
+                yo[o.vive] = 1.0;
+                yo[o.tipo] = *t as f32;
+                let n = NaceEfecto { tipo: *t, sub, pos: [100.0; 3], angulo: [0.0; 3], luz: [1.0; 3], escala: 0.0, de: De::Yo, clave: -1.0, indice: 0, clase: 0, blanco: -1 };
+                crear.expect("nace").correr(&mut juego, &mut m, &mut yo, Some(&mut duenos), &n.entrada());
+                for _ in 0..300 {
+                    for p in [mover, ver, pintar].into_iter().flatten() {
+                        p.correr(&mut juego, &mut m, &mut yo, Some(&mut duenos), &[0.0]);
+                    }
+                    if yo[o.vive] == 0.0 {
+                        mueren += 1;
+                        break;
+                    }
+                }
+                assert!(yo.iter().all(|v| !v.is_nan()), "efecto {t} variante {sub}");
+            }
+        }
+        assert!(mueren > g.efectos.len() * 3, "{mueren}");
     }
 }
