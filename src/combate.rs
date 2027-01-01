@@ -52,20 +52,13 @@ pub struct Objetivo(pub Option<u16>);
 #[derive(Component)]
 pub struct Muerto(Timer);
 
-/// Un numero que sube sobre quien recibe un golpe.
-#[derive(Component)]
-struct Dano {
-    lugar: Vec3,
-    edad: f32,
-}
-
 pub struct CombatePlugin;
 
 impl Plugin for CombatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Ficha>().init_resource::<Objetivo>().init_resource::<Hablado>().add_systems(
             Update,
-            (recibir, atacar, retirar, subir_danos, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
+            (recibir, atacar, retirar, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
         );
         app.add_systems(Update, apuntar.before(crate::actores::elegir_destino).run_if(resource_exists::<Red>));
         app.add_systems(Update, estadisticas.before(recibir).run_if(resource_exists::<Red>));
@@ -319,29 +312,40 @@ fn recibir(
     mut objetivo: ResMut<Objetivo>,
     mut actores: Query<(&mut Actor, &GlobalTransform, &mut Gesto, Option<&mut Huesos>, Option<&Jugador>, Option<&Criatura>)>,
     mut cuenta: Local<usize>,
+    mut puntos: ResMut<crate::efectos::Puntos>,
 ) {
     for Recibido(m) in recibidos.read() {
         if let Some(h) = juego::ObjectHitExtended::leer(m) {
             let id = h.object_id() & 0x7FFF;
             let Some((_, t, ..)) = red.actor(id).and_then(|e| actores.get(e).ok()) else { continue };
-            let total = h.health_damage() + h.shield_damage();
-            let color = match h.kind() {
-                _ if total == 0 => Color::srgb(0.7, 0.7, 0.7),
-                _ if id == red.yo() => Color::srgb(1.0, 0.25, 0.2),
-                1 => Color::srgb(0.2, 1.0, 1.0),
-                2 => Color::srgb(0.4, 1.0, 0.5),
-                3 => Color::srgb(0.3, 0.6, 1.0),
-                4 => Color::srgb(1.0, 0.6, 1.0),
-                5 => Color::srgb(0.1, 0.7, 0.2),
-                _ => Color::srgb(1.0, 0.6, 0.1),
+            let (dano, escudo, yo) = (h.health_damage(), h.shield_damage(), id == red.yo());
+            // El golpe que mata va siempre en rojo.
+            let mata = h.object_id() & 0x8000 != 0;
+            let (color, escala) = match h.kind() {
+                _ if mata => ([1.0, 0.0, 0.0], 15.0),
+                _ if dano == 0 => ([if yo { 1.0 } else { 0.5 }; 3], 15.0),
+                0 => ([1.0, if yo { 0.0 } else { 0.6 }, 0.0], 15.0),
+                1 => ([0.0, 1.0, 1.0], 50.0),
+                2 => ([0.0, 1.0, 0.6], 50.0),
+                3 => ([0.0, 0.6, 1.0], 50.0),
+                4 => ([1.0, 0.0, 1.0], 15.0),
+                5 => ([0.0, 1.0, 0.0], 15.0),
+                6 => ([0.7, 0.4, 1.0], 15.0),
+                _ => ([1.0; 3], 15.0),
             };
-            let texto = if total == 0 { "fallo".to_owned() } else { total.to_string() };
-            commands.spawn((
-                Dano { lugar: t.translation() + Vec3::Y * 1.9, edad: 0.0 },
-                crate::ventanas::letra(texto, 11.0, color),
-                Node { position_type: PositionType::Absolute, ..default() },
-                Pickable::IGNORE,
-            ));
+            let lugar = t.translation();
+            let escala = if h.is_triple_damage() && dano > 0 { 50.0 } else { escala };
+            // Los golpes dobles y los combos dejan debajo copias mas oscuras, cada una algo mayor.
+            if dano > 0 && !mata && (h.is_double_damage() || h.is_triple_damage()) {
+                let capas = [(0.4, 0.0), (0.2, 5.0), (0.0, 10.0)];
+                for (i, (menos, mas)) in capas.into_iter().take(if h.is_triple_damage() { 3 } else { 2 }).enumerate() {
+                    puntos.poner(lugar, i as f32 * 10.0, Some(dano), color.map(|c: f32| c - menos), escala + mas);
+                }
+            }
+            puntos.poner(lugar, 0.0, (dano > 0 || mata).then_some(dano), color, escala);
+            if escudo > 0 {
+                puntos.poner(lugar, 25.0, Some(escudo), [0.8, 1.0, 0.0], 15.0);
+            }
         } else if let Some(k) = juego::ObjectGotKilled::leer(m) {
             let id = k.killed_id() & 0x7FFF;
             if objetivo.0 == Some(id) {
@@ -391,27 +395,6 @@ fn retirar(mut commands: Commands, tiempo: Res<Time>, mut red: ResMut<Red>, mut 
             red.olvidar(a.id, e);
             commands.entity(e).try_despawn();
         }
-    }
-}
-
-fn subir_danos(
-    mut commands: Commands,
-    tiempo: Res<Time>,
-    escala: Res<UiScale>,
-    camara: Single<(&Camera, &GlobalTransform), With<crate::camara::CamaraMapa>>,
-    mut danos: Query<(Entity, &mut Dano, &mut Node, &mut TextColor)>,
-) {
-    for (e, mut d, mut n, mut c) in &mut danos {
-        d.edad += tiempo.delta_secs();
-        if d.edad > 1.1 {
-            commands.entity(e).try_despawn();
-            continue;
-        }
-        if let Ok(p) = camara.0.world_to_viewport(camara.1, d.lugar + Vec3::Y * d.edad * 0.9) {
-            n.left = px(p.x / escala.0 - 8.0);
-            n.top = px(p.y / escala.0);
-        }
-        c.0.set_alpha((1.4 - d.edad).clamp(0.0, 1.0));
     }
 }
 

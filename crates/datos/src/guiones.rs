@@ -1002,6 +1002,7 @@ pub struct Tipos {
     pub cinta: i32,
     pub energia: i32,
     pub resplandor: i32,
+    pub cifras: i32,
 }
 
 #[derive(Deserialize)]

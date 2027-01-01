@@ -11,7 +11,7 @@ use bevy::{
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor, SpecializedMeshPipelineError},
+    render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError},
     shader::ShaderRef,
 };
 use mu_datos::{Figura, Mapa, Textura, guiones::{Brillo, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEstela, TRAMO, guiones, matriz, rotar}, mapa::CASILLA};
@@ -27,6 +27,38 @@ pub struct Animados {
     pub sitios: HashMap<Entity, [f32; 3]>,
     pub estelas: Vec<(Entity, NaceEstela)>,
     pub brillos: Vec<Brillo>,
+}
+
+/// Un numero que sube sobre quien recibe un golpe (`CreatePoint`).
+pub struct Punto {
+    pos: [f32; 3],
+    /// `None` si el golpe ha fallado.
+    valor: Option<u32>,
+    color: [f32; 3],
+    escala: f32,
+    /// Lo que sube en cada fotograma, que tambien dice cuanto se ve.
+    sube: f32,
+}
+
+#[derive(Resource, Default)]
+pub struct Puntos(Vec<Punto>);
+
+impl Puntos {
+    /// Nace sobre un lugar del motor; `alto` lo levanta, en unidades del MU.
+    pub fn poner(&mut self, lugar: Vec3, alto: f32, valor: Option<u32>, color: [f32; 3], escala: f32) {
+        let [x, y, z] = en_mu(lugar);
+        self.0.push(Punto { pos: [x, y, z + 140.0 + alto], valor, color, escala, sube: 10.0 });
+    }
+
+    fn mover(&mut self, paso: f32) {
+        for p in &mut self.0 {
+            let [_, _, z] = &mut p.pos;
+            *z += p.sube * paso;
+            p.sube -= 0.3 * paso;
+            p.escala = (p.escala - 5.0 * paso).max(15.0);
+        }
+        self.0.retain(|p| p.sube > 0.0);
+    }
 }
 
 /// Las luces vivas se suman a la luz pintada en el suelo (`AddTerrainLight`): iluminan el mapa, los objetos y a quien pasa.
@@ -63,6 +95,8 @@ const RESTA: u8 = 5;
 const SUAVE: u8 = 6;
 /// Se suma a la mezcla de lo que tapa la pantalla, para que vaya en su propia malla.
 const VELO: u8 = 16;
+/// Lo que se dibuja delante de todo, aunque haya algo en medio: las cifras.
+const DELANTE: u8 = 32;
 
 /// Un cuadro con su textura y el color de cada vertice, mezclado como pida.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
@@ -106,8 +140,12 @@ impl Material for Chispero {
         d.primitive.cull_mode = None;
         if let Some(p) = &mut d.depth_stencil {
             p.bias = default();
+            if clave.bind_group_data.0 >= DELANTE {
+                p.depth_compare = Some(CompareFunction::Always);
+            }
         }
-        let (de, a) = match clave.bind_group_data.0 {
+        let mezcla = clave.bind_group_data.0 % DELANTE;
+        let (de, a) = match mezcla {
             SUMA => (BlendFactor::One, BlendFactor::One),
             RESTA => (BlendFactor::Zero, BlendFactor::OneMinusSrc),
             SUAVE => (BlendFactor::OneMinusSrc, BlendFactor::One),
@@ -118,7 +156,7 @@ impl Material for Chispero {
             // Lo transparente no cambia lo opaca que es la imagen.
             let alpha = BlendComponent { src_factor: BlendFactor::Zero, dst_factor: BlendFactor::One, operation: BlendOperation::Add };
             f.targets.iter_mut().flatten().for_each(|t| t.blend = Some(BlendState { color, alpha }));
-            if clave.bind_group_data.0 <= RECORTE {
+            if mezcla <= RECORTE {
                 f.shader_defs.push("RECORTA".into());
             }
         }
@@ -378,6 +416,7 @@ impl Plugin for EfectosPlugin {
             .insert_resource(Efectos::nuevo(datos))
             .init_resource::<LucesVivas>()
             .init_resource::<Animados>()
+            .init_resource::<Puntos>()
             .add_systems(Update, (llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
             .add_systems(PostUpdate, (iluminar_suelo, pintar.after(crate::camara::seguir).before(TransformSystems::Propagate)));
     }
@@ -456,6 +495,7 @@ fn vivir(
     lugares: Query<&GlobalTransform>,
     catalogos: Res<Catalogos>,
     mut animados: ResMut<Animados>,
+    mut puntos: ResMut<Puntos>,
     mut efectos: ResMut<Efectos>,
     mut luces: ResMut<LucesVivas>,
     mut imagenes: ResMut<Assets<Image>>,
@@ -635,6 +675,10 @@ fn vivir(
     let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).chain(e.estelas.iter().map(|p| leer(&p.yo, s.textura) as i32)).collect();
     tipos.extend(e.hojas.iter().map(|h| leer(h, f.tipo) as i32));
     tipos.extend(e.velos.iter().map(|v| v.0));
+    puntos.mover(paso);
+    if !puntos.0.is_empty() {
+        tipos.push(g.tipos.cifras);
+    }
     tipos.sort_unstable();
     tipos.dedup();
     for t in tipos {
@@ -724,6 +768,7 @@ fn pintar(
     mut efectos: ResMut<Efectos>,
     mut mallas: ResMut<Assets<Mesh>>,
     mut materiales: ResMut<Assets<Chispero>>,
+    puntos: Res<Puntos>,
     mut vistas: Query<(&mut Visibility, &mut Transform), With<Grupo>>,
 ) {
     let (g, e) = (guiones(), &mut *efectos);
@@ -762,6 +807,9 @@ fn pintar(
             juntos.entry((d.textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen)).cuadro(p, uv, c);
         }
         hojear(g, e, (derecha, arriba, origen), &mut juntos);
+        for p in &puntos.0 {
+            cifrar(g, p, (derecha, arriba, origen), &mut juntos);
+        }
         for p in &e.estelas {
             estelar(g, p, e.reloj, origen, &mut juntos);
         }
@@ -797,9 +845,33 @@ fn pintar(
         }
         let Some(t) = e.texturas.get(&clave.0).and_then(Option::as_ref) else { continue };
         let h = mallas.add(malla);
-        let material = materiales.add(Chispero { textura: t.imagen.clone(), mezcla: clave.1 % VELO, al_final: clave.1 >= VELO });
+        let material = materiales.add(Chispero { textura: t.imagen.clone(), mezcla: if clave.1 >= DELANTE { clave.1 } else { clave.1 % VELO }, al_final: clave.1 >= VELO });
         let grupo = commands.spawn((Grupo, Mesh3d(h.clone()), MeshMaterial3d(material), lugar, NoFrustumCulling, NotShadowCaster)).id();
         e.grupos.insert(clave, (grupo, h));
+    }
+}
+
+/// `RenderNumberPoints`: cada cifra es un trozo de una imagen, en fila hacia la derecha de la pantalla.
+fn cifrar(g: &Guiones, p: &Punto, (derecha, arriba, origen): (Vec3, Vec3, Vec3), juntos: &mut HashMap<(i32, u8), Cuadros>) {
+    let destino = juntos.entry((g.tipos.cifras, DELANTE + RECORTE)).or_insert_with(|| Cuadros::nuevo(origen));
+    let [r, gr, b] = p.color.map(|c| c.clamp(0.0, 1.0));
+    let color = [r, gr, b, (p.sube * 0.4).clamp(0.0, 1.0)];
+    let mut poner = |x: f32, y: f32, [w, h]: [f32; 2], [u, v, u2, v2]: [f32; 4]| {
+        let [_, _, z] = p.pos;
+        let (c, d, a) = (pos(x, y, z), derecha * (w * 0.5 * U), arriba * (h * 0.5 * U));
+        destino.cuadro([c - d - a, c + d - a, c + d + a, c - d + a], [[u, v2], [u2, v2], [u2, v], [u, v]], color);
+    };
+    let [x, y, _] = p.pos;
+    let Some(valor) = p.valor else {
+        poner(x, y, [45.0, 20.0], [0.0, 17.0 / 32.0, 32.0 / 256.0, 1.0]);
+        return;
+    };
+    let texto = valor.to_string();
+    let n = texto.len() as f32;
+    let (x, y) = (x - n * 5.0 - n * p.escala * 0.125, y - n * p.escala * 0.125);
+    for (i, c) in texto.chars().filter_map(|c| c.to_digit(10)).enumerate() {
+        let (i, u) = (i as f32 * p.escala * 0.5, c as f32 / 16.0);
+        poner(x + i, y + i, [p.escala; 2], [u, 0.0, u + 1.0 / 16.0, 0.5]);
     }
 }
 
