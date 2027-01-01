@@ -21,8 +21,7 @@
   },
   "Interfaz: pantallas": {
    "total": 113,
-   "pendiente": 104,
-   "parcial": 9
+   "parcial": 113
   },
   "Mundo: mapas": {
    "total": 37,
@@ -4255,42 +4254,58 @@
   "pantalla:battle_soccer_score": {
    "nombre": "battle_soccer_score",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/battle_soccer_score.rml"
+   "fuente": "Interface/RmlUi/battle_soccer_score.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:blood_castle_enter": {
    "nombre": "blood_castle_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/blood_castle_enter.rml"
+   "fuente": "Interface/RmlUi/blood_castle_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:blood_castle_time": {
    "nombre": "blood_castle_time",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/blood_castle_time.rml"
+   "fuente": "Interface/RmlUi/blood_castle_time.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:buff_strip": {
    "nombre": "buff_strip",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/buff_strip.rml"
+   "fuente": "Interface/RmlUi/buff_strip.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:castle_window": {
    "nombre": "castle_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/castle_window.rml"
+   "fuente": "Interface/RmlUi/castle_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:catapult": {
    "nombre": "catapult",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/catapult.rml"
+   "fuente": "Interface/RmlUi/catapult.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:chaos_castle_time": {
    "nombre": "chaos_castle_time",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/chaos_castle_time.rml"
+   "fuente": "Interface/RmlUi/chaos_castle_time.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:char_info_balloon": {
    "nombre": "char_info_balloon",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/char_info_balloon.rml"
+   "fuente": "Interface/RmlUi/char_info_balloon.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:char_make": {
    "nombre": "char_make",
@@ -4311,12 +4326,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/character_info.rml",
    "estado": "parcial",
-   "nota": "Nivel, experiencia, atributos y reparto de puntos, sin el aspecto original."
+   "nota": "Su pantalla original con datos reales; reparte puntos. Faltan dano, defensa, misiones, mascota y nivel maestro."
   },
   "pantalla:chat_command": {
    "nombre": "chat_command",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/chat_command.rml"
+   "fuente": "Interface/RmlUi/chat_command.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:chat_input": {
    "nombre": "chat_input",
@@ -4335,222 +4352,310 @@
   "pantalla:chat_room": {
    "nombre": "chat_room",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/chat_room.rml"
+   "fuente": "Interface/RmlUi/chat_room.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:command_window": {
    "nombre": "command_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/command_window.rml"
+   "fuente": "Interface/RmlUi/command_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:credit_win": {
    "nombre": "credit_win",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/credit_win.rml"
+   "fuente": "Interface/RmlUi/credit_win.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:crywolf": {
    "nombre": "crywolf",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/crywolf.rml"
+   "fuente": "Interface/RmlUi/crywolf.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:cursed_temple_enter": {
    "nombre": "cursed_temple_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/cursed_temple_enter.rml"
+   "fuente": "Interface/RmlUi/cursed_temple_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:cursed_temple_result": {
    "nombre": "cursed_temple_result",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/cursed_temple_result.rml"
+   "fuente": "Interface/RmlUi/cursed_temple_result.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:cursed_temple_system": {
    "nombre": "cursed_temple_system",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/cursed_temple_system.rml"
+   "fuente": "Interface/RmlUi/cursed_temple_system.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:cursor_item": {
    "nombre": "cursor_item",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/cursor_item.rml"
+   "fuente": "Interface/RmlUi/cursor_item.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:devil_square_enter": {
    "nombre": "devil_square_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/devil_square_enter.rml"
+   "fuente": "Interface/RmlUi/devil_square_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:diagnostics": {
    "nombre": "diagnostics",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/diagnostics.rml"
+   "fuente": "Interface/RmlUi/diagnostics.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:doppelganger_enter": {
    "nombre": "doppelganger_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/doppelganger_enter.rml"
+   "fuente": "Interface/RmlUi/doppelganger_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:doppelganger_frame": {
    "nombre": "doppelganger_frame",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/doppelganger_frame.rml"
+   "fuente": "Interface/RmlUi/doppelganger_frame.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:duel_watch": {
    "nombre": "duel_watch",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/duel_watch.rml"
+   "fuente": "Interface/RmlUi/duel_watch.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:duel_watch_frame": {
    "nombre": "duel_watch_frame",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/duel_watch_frame.rml"
+   "fuente": "Interface/RmlUi/duel_watch_frame.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:duel_watch_spectators": {
    "nombre": "duel_watch_spectators",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/duel_watch_spectators.rml"
+   "fuente": "Interface/RmlUi/duel_watch_spectators.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:duel_window": {
    "nombre": "duel_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/duel_window.rml"
+   "fuente": "Interface/RmlUi/duel_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:empire_guardian_enter": {
    "nombre": "empire_guardian_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/empire_guardian_enter.rml"
+   "fuente": "Interface/RmlUi/empire_guardian_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:empire_guardian_timer": {
    "nombre": "empire_guardian_timer",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/empire_guardian_timer.rml"
+   "fuente": "Interface/RmlUi/empire_guardian_timer.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:friend_shell": {
    "nombre": "friend_shell",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/friend_shell.rml"
+   "fuente": "Interface/RmlUi/friend_shell.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:gate_switch": {
    "nombre": "gate_switch",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/gate_switch.rml"
+   "fuente": "Interface/RmlUi/gate_switch.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:gateman": {
    "nombre": "gateman",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/gateman.rml"
+   "fuente": "Interface/RmlUi/gateman.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:generic_confirm_dialog": {
    "nombre": "generic_confirm_dialog",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/generic_confirm_dialog.rml"
+   "fuente": "Interface/RmlUi/generic_confirm_dialog.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:generic_menu_dialog": {
    "nombre": "generic_menu_dialog",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/generic_menu_dialog.rml"
+   "fuente": "Interface/RmlUi/generic_menu_dialog.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:gens_ranking": {
    "nombre": "gens_ranking",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/gens_ranking.rml"
+   "fuente": "Interface/RmlUi/gens_ranking.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:gold_bowman": {
    "nombre": "gold_bowman",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/gold_bowman.rml"
+   "fuente": "Interface/RmlUi/gold_bowman.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:gold_bowman_lena": {
    "nombre": "gold_bowman_lena",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/gold_bowman_lena.rml"
+   "fuente": "Interface/RmlUi/gold_bowman_lena.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:guard_window": {
    "nombre": "guard_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/guard_window.rml"
+   "fuente": "Interface/RmlUi/guard_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:guild_info": {
    "nombre": "guild_info",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/guild_info.rml"
+   "fuente": "Interface/RmlUi/guild_info.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:guild_make": {
    "nombre": "guild_make",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/guild_make.rml"
+   "fuente": "Interface/RmlUi/guild_make.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:help_window": {
    "nombre": "help_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/help_window.rml"
+   "fuente": "Interface/RmlUi/help_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:hud_status": {
    "nombre": "hud_status",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/hud_status.rml"
+   "fuente": "Interface/RmlUi/hud_status.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:igs_buy_package": {
    "nombre": "igs_buy_package",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/igs_buy_package.rml"
+   "fuente": "Interface/RmlUi/igs_buy_package.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:igs_buy_select": {
    "nombre": "igs_buy_select",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/igs_buy_select.rml"
+   "fuente": "Interface/RmlUi/igs_buy_select.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:igs_send_gift": {
    "nombre": "igs_send_gift",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/igs_send_gift.rml"
+   "fuente": "Interface/RmlUi/igs_send_gift.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:in_game_shop": {
    "nombre": "in_game_shop",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/in_game_shop.rml"
+   "fuente": "Interface/RmlUi/in_game_shop.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:inventory_extension": {
    "nombre": "inventory_extension",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/inventory_extension.rml"
+   "fuente": "Interface/RmlUi/inventory_extension.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:item_endurance": {
    "nombre": "item_endurance",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/item_endurance.rml"
+   "fuente": "Interface/RmlUi/item_endurance.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:item_explanation": {
    "nombre": "item_explanation",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/item_explanation.rml"
+   "fuente": "Interface/RmlUi/item_explanation.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:kanturu_enter": {
    "nombre": "kanturu_enter",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/kanturu_enter.rml"
+   "fuente": "Interface/RmlUi/kanturu_enter.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:kanturu_info": {
    "nombre": "kanturu_info",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/kanturu_info.rml"
+   "fuente": "Interface/RmlUi/kanturu_info.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:letter_read": {
    "nombre": "letter_read",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/letter_read.rml"
+   "fuente": "Interface/RmlUi/letter_read.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:letter_write": {
    "nombre": "letter_write",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/letter_write.rml"
+   "fuente": "Interface/RmlUi/letter_write.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:loading": {
    "nombre": "loading",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/loading.rml"
+   "fuente": "Interface/RmlUi/loading.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:login": {
    "nombre": "login",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/login.rml"
+   "fuente": "Interface/RmlUi/login.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:login_main": {
    "nombre": "login_main",
@@ -4562,191 +4667,261 @@
   "pantalla:login_scene": {
    "nombre": "login_scene",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/login_scene.rml"
+   "fuente": "Interface/RmlUi/login_scene.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:lucky_coin_exchange": {
    "nombre": "lucky_coin_exchange",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/lucky_coin_exchange.rml"
+   "fuente": "Interface/RmlUi/lucky_coin_exchange.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:lucky_coin_registration": {
    "nombre": "lucky_coin_registration",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/lucky_coin_registration.rml"
+   "fuente": "Interface/RmlUi/lucky_coin_registration.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:lucky_item": {
    "nombre": "lucky_item",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/lucky_item.rml"
+   "fuente": "Interface/RmlUi/lucky_item.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:main_frame": {
    "nombre": "main_frame",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/main_frame.rml",
    "estado": "parcial",
-   "nota": "Vida, mana, escudo, AG y experiencia reales. Faltan botones y atajos."
+   "nota": "Su pantalla original con vida, mana, escudo, AG, experiencia y pociones reales. Faltan habilidades, amigos, menu y tienda."
   },
   "pantalla:main_frame_top": {
    "nombre": "main_frame_top",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/main_frame_top.rml"
+   "fuente": "Interface/RmlUi/main_frame_top.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:map_name": {
    "nombre": "map_name",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/map_name.rml"
+   "fuente": "Interface/RmlUi/map_name.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:master_level": {
    "nombre": "master_level",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/master_level.rml"
+   "fuente": "Interface/RmlUi/master_level.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:master_level_band": {
    "nombre": "master_level_band",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/master_level_band.rml"
+   "fuente": "Interface/RmlUi/master_level_band.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:match_status": {
    "nombre": "match_status",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/match_status.rml"
+   "fuente": "Interface/RmlUi/match_status.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:message_box_view": {
    "nombre": "message_box_view",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/message_box_view.rml"
+   "fuente": "Interface/RmlUi/message_box_view.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mini_map": {
    "nombre": "mini_map",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mini_map.rml"
+   "fuente": "Interface/RmlUi/mini_map.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mix_inventory": {
    "nombre": "mix_inventory",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mix_inventory.rml"
+   "fuente": "Interface/RmlUi/mix_inventory.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:move_command": {
    "nombre": "move_command",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/move_command.rml",
    "estado": "parcial",
-   "nota": "Lista de viajes que funciona, sin el aspecto original."
+   "nota": "Su pantalla original; viaja al pulsar. Falta desplazar la lista y los requisitos de nivel maestro."
   },
   "pantalla:msg_win": {
    "nombre": "msg_win",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/msg_win.rml"
+   "fuente": "Interface/RmlUi/msg_win.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mu_helper_bar": {
    "nombre": "mu_helper_bar",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mu_helper_bar.rml"
+   "fuente": "Interface/RmlUi/mu_helper_bar.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mu_helper_config": {
    "nombre": "mu_helper_config",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mu_helper_config.rml"
+   "fuente": "Interface/RmlUi/mu_helper_config.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mu_helper_detail": {
    "nombre": "mu_helper_detail",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mu_helper_detail.rml"
+   "fuente": "Interface/RmlUi/mu_helper_detail.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:mu_helper_skill_picker": {
    "nombre": "mu_helper_skill_picker",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/mu_helper_skill_picker.rml"
+   "fuente": "Interface/RmlUi/mu_helper_skill_picker.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:my_inventory": {
    "nombre": "my_inventory",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/my_inventory.rml"
+   "fuente": "Interface/RmlUi/my_inventory.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:my_quest_info": {
    "nombre": "my_quest_info",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/my_quest_info.rml"
+   "fuente": "Interface/RmlUi/my_quest_info.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:my_shop": {
    "nombre": "my_shop",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/my_shop.rml"
+   "fuente": "Interface/RmlUi/my_shop.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:notices": {
    "nombre": "notices",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/notices.rml"
+   "fuente": "Interface/RmlUi/notices.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:npc_dialogue": {
    "nombre": "npc_dialogue",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/npc_dialogue.rml"
+   "fuente": "Interface/RmlUi/npc_dialogue.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:npc_quest": {
    "nombre": "npc_quest",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/npc_quest.rml"
+   "fuente": "Interface/RmlUi/npc_quest.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:npc_shop": {
    "nombre": "npc_shop",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/npc_shop.rml"
+   "fuente": "Interface/RmlUi/npc_shop.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:option_window": {
    "nombre": "option_window",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/option_window.rml"
+   "fuente": "Interface/RmlUi/option_window.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:party_info": {
    "nombre": "party_info",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/party_info.rml"
+   "fuente": "Interface/RmlUi/party_info.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:party_list": {
    "nombre": "party_list",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/party_list.rml"
+   "fuente": "Interface/RmlUi/party_list.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:pet_info": {
    "nombre": "pet_info",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/pet_info.rml"
+   "fuente": "Interface/RmlUi/pet_info.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:ping": {
    "nombre": "ping",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/ping.rml"
+   "fuente": "Interface/RmlUi/ping.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:purchase_shop": {
    "nombre": "purchase_shop",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/purchase_shop.rml"
+   "fuente": "Interface/RmlUi/purchase_shop.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:quest_progress": {
    "nombre": "quest_progress",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/quest_progress.rml"
+   "fuente": "Interface/RmlUi/quest_progress.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:quest_progress_etc": {
    "nombre": "quest_progress_etc",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/quest_progress_etc.rml"
+   "fuente": "Interface/RmlUi/quest_progress_etc.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:quick_command": {
    "nombre": "quick_command",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/quick_command.rml"
+   "fuente": "Interface/RmlUi/quick_command.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:reconnect_dialog": {
    "nombre": "reconnect_dialog",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/reconnect_dialog.rml"
+   "fuente": "Interface/RmlUi/reconnect_dialog.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:remember_password_prompt": {
    "nombre": "remember_password_prompt",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/remember_password_prompt.rml"
+   "fuente": "Interface/RmlUi/remember_password_prompt.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:server_msg": {
    "nombre": "server_msg",
@@ -4758,82 +4933,114 @@
   "pantalla:server_select": {
    "nombre": "server_select",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/server_select.rml"
+   "fuente": "Interface/RmlUi/server_select.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:set_item_explanation": {
    "nombre": "set_item_explanation",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/set_item_explanation.rml"
+   "fuente": "Interface/RmlUi/set_item_explanation.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:siege_warfare": {
    "nombre": "siege_warfare",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/siege_warfare.rml"
+   "fuente": "Interface/RmlUi/siege_warfare.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:slide_notice": {
    "nombre": "slide_notice",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/slide_notice.rml"
+   "fuente": "Interface/RmlUi/slide_notice.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:storage": {
    "nombre": "storage",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/storage.rml"
+   "fuente": "Interface/RmlUi/storage.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:storage_ext": {
    "nombre": "storage_ext",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/storage_ext.rml"
+   "fuente": "Interface/RmlUi/storage_ext.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:sys_menu": {
    "nombre": "sys_menu",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/sys_menu.rml"
+   "fuente": "Interface/RmlUi/sys_menu.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:system_log": {
    "nombre": "system_log",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/system_log.rml"
+   "fuente": "Interface/RmlUi/system_log.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:title_scene": {
    "nombre": "title_scene",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/title_scene.rml"
+   "fuente": "Interface/RmlUi/title_scene.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:tooltip": {
    "nombre": "tooltip",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/tooltip.rml"
+   "fuente": "Interface/RmlUi/tooltip.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:trade": {
    "nombre": "trade",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/trade.rml"
+   "fuente": "Interface/RmlUi/trade.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:united_market_place": {
    "nombre": "united_market_place",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/united_market_place.rml"
+   "fuente": "Interface/RmlUi/united_market_place.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:window_menu": {
    "nombre": "window_menu",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/window_menu.rml"
+   "fuente": "Interface/RmlUi/window_menu.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:window_shell": {
    "nombre": "window_shell",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/window_shell.rml"
+   "fuente": "Interface/RmlUi/window_shell.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:workspace": {
    "nombre": "workspace",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/workspace.rml"
+   "fuente": "Interface/RmlUi/workspace.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "pantalla:world_labels": {
    "nombre": "world_labels",
    "area": "Interfaz: pantallas",
-   "fuente": "Interface/RmlUi/world_labels.rml"
+   "fuente": "Interface/RmlUi/world_labels.rml",
+   "estado": "parcial",
+   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
   },
   "mapa:0": {
    "nombre": "Lorencia",

@@ -41,7 +41,7 @@
  },
  "pantalla:main_frame": {
   "estado": "parcial",
-  "nota": "Vida, mana, escudo, AG y experiencia reales. Faltan botones y atajos."
+  "nota": "Su pantalla original con vida, mana, escudo, AG, experiencia y pociones reales. Faltan habilidades, amigos, menu y tienda."
  },
  "mapa:1": {
   "estado": "parcial",
@@ -11609,7 +11609,7 @@
  },
  "pantalla:character_info": {
   "estado": "parcial",
-  "nota": "Nivel, experiencia, atributos y reparto de puntos, sin el aspecto original."
+  "nota": "Su pantalla original con datos reales; reparte puntos. Faltan dano, defensa, misiones, mascota y nivel maestro."
  },
  "pantalla:chat_input": {
   "estado": "parcial",
@@ -11621,10 +11621,426 @@
  },
  "pantalla:move_command": {
   "estado": "parcial",
-  "nota": "Lista de viajes que funciona, sin el aspecto original."
+  "nota": "Su pantalla original; viaja al pulsar. Falta desplazar la lista y los requisitos de nivel maestro."
  },
  "pantalla:server_msg": {
   "estado": "parcial",
   "nota": "Aviso dorado del centro."
+ },
+ "pantalla:battle_soccer_score": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:blood_castle_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:blood_castle_time": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:buff_strip": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:castle_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:catapult": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:chaos_castle_time": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:char_info_balloon": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:chat_command": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:chat_room": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:command_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:credit_win": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:crywolf": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:cursed_temple_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:cursed_temple_result": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:cursed_temple_system": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:cursor_item": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:devil_square_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:diagnostics": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:doppelganger_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:doppelganger_frame": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:duel_watch": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:duel_watch_frame": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:duel_watch_spectators": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:duel_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:empire_guardian_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:empire_guardian_timer": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:friend_shell": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:gate_switch": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:gateman": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:generic_confirm_dialog": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:generic_menu_dialog": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:gens_ranking": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:gold_bowman": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:gold_bowman_lena": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:guard_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:guild_info": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:guild_make": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:help_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:hud_status": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:igs_buy_package": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:igs_buy_select": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:igs_send_gift": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:in_game_shop": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:inventory_extension": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:item_endurance": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:item_explanation": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:kanturu_enter": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:kanturu_info": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:letter_read": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:letter_write": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:loading": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:login": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:login_scene": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:lucky_coin_exchange": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:lucky_coin_registration": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:lucky_item": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:main_frame_top": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:map_name": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:master_level": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:master_level_band": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:match_status": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:message_box_view": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mini_map": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mix_inventory": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:msg_win": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mu_helper_bar": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mu_helper_config": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mu_helper_detail": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:mu_helper_skill_picker": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:my_inventory": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:my_quest_info": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:my_shop": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:notices": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:npc_dialogue": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:npc_quest": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:npc_shop": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:option_window": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:party_info": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:party_list": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:pet_info": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:ping": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:purchase_shop": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:quest_progress": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:quest_progress_etc": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:quick_command": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:reconnect_dialog": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:remember_password_prompt": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:server_select": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:set_item_explanation": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:siege_warfare": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:slide_notice": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:storage": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:storage_ext": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:sys_menu": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:system_log": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:title_scene": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:tooltip": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:trade": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:united_market_place": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:window_menu": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:window_shell": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:workspace": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+ },
+ "pantalla:world_labels": {
+  "estado": "parcial",
+  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
  }
 }

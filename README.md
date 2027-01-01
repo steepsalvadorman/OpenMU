@@ -9,6 +9,7 @@ Teclas: clic para caminar, atacar, hablar y recoger; boton derecho para la habil
 - `crates/datos`: lectura de mapas, modelos, texturas y reglas. Sin motor, sin `unsafe` y con cada archivo tratado como
   no fiable.
 - `crates/red`: el protocolo: cifrado, mensajes generados desde los XML del servidor y conexion.
+- `crates/rml`: interprete de las pantallas originales (RML y RCSS).
 - `src`: el juego, con Bevy.
 - `PORTING.md`: que cuenta como igual que el original, que se comprobo y que falta.
 

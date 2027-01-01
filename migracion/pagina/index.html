@@ -83,7 +83,7 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
 <header class="band"><div class="in top">
   <div>
     <h1>Migración del MU a Rust</h1>
-    <p style="margin-top:18px">El cliente en Rust ya se juega contra tu servidor: peleas, subes de nivel, usas el inventario, compras, hablas, viajas y haces reset. Lo siguiente son las pantallas con el aspecto original.</p>
+    <p style="margin-top:18px">El cliente en Rust ya se juega contra tu servidor: peleas, subes de nivel, usas el inventario, compras, hablas, viajas y haces reset. Las pantallas originales ya se leen desde sus propios archivos; lo siguiente es conectar cada una.</p>
     <p>Decidiste seguir directamente con Rust, porque aún no tienes jugadores y buscas rendimiento, estabilidad y seguridad de memoria.</p>
     <p><small>Plan del 31 de diciembre de 2026. Las cifras salen del código y de medidas en tu PC.</small></p>
   </div>
@@ -99,7 +99,7 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
 </div></header>
 
 <nav aria-label="Secciones"><div>
-  <a href="#correcciones">Correcciones</a><a href="#prototipo">Prototipo</a><a href="#fase1">Fase 1</a><a href="#fase2">Fase 2</a><a href="#fase3">Fase 3</a><a href="#inventario">Qué hay que migrar</a><a href="#fases">Fases</a><a href="#publicar">Publicar</a><a href="#librerias">Librerías</a><a href="#riesgos">Riesgos</a><a href="#verificar">Verificar</a><a href="#decisiones">Decisiones</a>
+  <a href="#correcciones">Correcciones</a><a href="#prototipo">Prototipo</a><a href="#fase1">Fase 1</a><a href="#fase2">Fase 2</a><a href="#fase3">Fase 3</a><a href="#fase4">Fase 4</a><a href="#inventario">Qué hay que migrar</a><a href="#fases">Fases</a><a href="#publicar">Publicar</a><a href="#librerias">Librerías</a><a href="#riesgos">Riesgos</a><a href="#verificar">Verificar</a><a href="#decisiones">Decisiones</a>
 </div></nav>
 
 <section class="band piedra" id="correcciones"><div class="in">
@@ -175,13 +175,22 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
   </div>
 </div></section>
 
+<section class="band" id="fase4" style="padding-top:0"><div class="in">
+  <h2>La fase 4 lee las pantallas originales</h2>
+  <div class="nums">
+    <div><b>102</b>pantallas leídas con sus tres temas, sin nada por entender</div>
+    <div><b class="f">3</b>conectadas: barra inferior, personaje y viajes</div>
+  </div>
+  <p>Las ventanas del cliente están en archivos que Rust ahora interpreta, así que conservan medidas, imágenes y textos. Falta dar datos a las demás y atender sus botones.</p>
+</div></section>
+
 <section class="band hondo" id="inventario"><div class="in">
   <h2>Hay 5.699 elementos que migrar</h2>
   <p>La lista no está escrita de memoria: un programa la genera desde el código y los datos del cliente. Si aparece una pantalla o un paquete nuevo, entra solo como pendiente.</p>
   <div class="nums">
     <div><b>31</b>terminados: exigen una prueba que lo demuestre</div>
-    <div><b class="f">2.876</b>empezados: objetos, monstruos, habilidades y mensajes que ya funcionan en parte</div>
-    <div><b>2.792</b>pendientes</div>
+    <div><b class="f">2.980</b>empezados: objetos, monstruos, habilidades y mensajes que ya funcionan en parte</div>
+    <div><b>2.688</b>pendientes</div>
   </div>
   <div id="barras"></div>
   <details><summary>Ver las 44 áreas con su número de elementos</summary><div class="cols" id="areas"></div></details>
@@ -276,7 +285,7 @@ const fases=[
  ['1','Mapas','Lectura segura de mapas, modelos y texturas, animación en la tarjeta gráfica y comparación con el original. Falta: nubes, agua de Kalima y partículas propias de cada mapa.','Hecho en lo principal. Se abren 43 de 44 lugares en unos 40 ms; del otro no hay archivos.',1],
  ['2','Conexión','Código de los mensajes generado desde los XML del servidor, cifrado, inicio de sesión, lista de personajes, creación y entrada al mundo.','Hecho. Se entra con una cuenta, se camina, y los dos clientes se ven. Las pantallas aún no tienen el aspecto original.',1],
  ['3','Jugar de verdad','Monstruos, combate, vida, experiencia, resets, objetos en el suelo, inventario, equipo, tiendas y baúl.','En marcha. Se juega y el reset funciona; faltan sockets, mezclas, misiones y el detalle de las habilidades.'],
- ['4','Interfaz completa','Las 113 pantallas con el estilo original, teclas, chat, opciones, minimapa y textos en todos los idiomas.','Cada pantalla se abre, funciona y se compara con la original.'],
+ ['4','Interfaz completa','Las 113 pantallas con el estilo original, teclas, chat, opciones, minimapa y textos en todos los idiomas.','En marcha. Cada pantalla se abre, funciona y se compara con la original: van 3.'],
  ['5','Contenido y efectos','Todos los objetos con sus opciones, sockets y brillos; habilidades de las siete clases; monstruos, mascotas, alas y mezclas.','Las siete clases usan todas sus habilidades y se ven como en el original.'],
  ['6','Mapas y eventos','Reglas de cada mapa y Blood Castle, Devil Square, Chaos Castle, Kanturu, Crywolf, Illusion Temple, Doppelganger y demás.','Cada evento se juega de principio a fin.'],
  ['7','Comunidad','Party, gremio, alianzas, comercio, tienda personal, amigos, cartas, duelos, Gens, asedio, tienda del juego y MU Helper.','Dos jugadores completan cada función, uno con cada cliente.'],

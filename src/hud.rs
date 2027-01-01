@@ -19,7 +19,9 @@ impl Plugin for HudPlugin {
         }
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Startup, crear)
-            .add_systems(Update, (escalar, escribir, medir, botones, iconos_de_la_barra));
+            .add_systems(Update, (escalar, escribir, medir, iconos_de_la_barra))
+            // Antes de que los demas miren las teclas de este fotograma.
+            .add_systems(PreUpdate, botones.after(bevy::input::InputSystems));
     }
 }
 

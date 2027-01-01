@@ -107,3 +107,20 @@ arma.
 
 **Falta de la fase 3:** sockets y opciones detalladas de los objetos, reparar, mover zen al baúl, ampliaciones de la mochila, mezclas, diálogos de
 misiones, el gesto exacto de cada habilidad y probar las de área.
+
+## Fase 4: las pantallas originales
+
+Las pantallas del cliente están escritas en RML y RCSS. En vez de rehacerlas, `crates/rml` las interpreta y `src/pantallas.rs` las
+dibuja: las mismas medidas, imágenes y textos, con los tres temas (`legacy`, `classic` y `modern`).
+
+| Comprobación | Resultado |
+|---|---|
+| Pantallas leídas y montadas | 102 por 3 temas, sin un selector, expresión ni imagen sin entender |
+| Archivos dañados | 3.000, sin un cierre |
+| Barra inferior | Con los mismos datos que el original a la vista |
+| Ventana del personaje | Reparte puntos contra el servidor |
+| Lista de viajes | Pulsar una fila lleva al mapa |
+
+**Falta:** dar datos y atender los botones de las demás (cada una tiene su propio modelo en el código C++), desplazar listas, los degradados
+y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. El inventario, el chat, la entrada y la selección de personaje
+siguen con una versión propia.
