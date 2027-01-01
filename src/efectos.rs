@@ -342,7 +342,9 @@ impl Efectos {
         }
         let leida = guiones().textura(self.mundo, tipo).and_then(|(n, _)| {
             let ruta = self.datos.join(n.replace('*', &carpeta.to_string()));
-            let ruta = [ruta.clone(), ruta.with_extension("png"), ruta.with_extension("jpg")].iter().find_map(|r| mu_datos::hallar(r))?;
+            // Solo tres mapas usan la hoja recortada; en los demas manda la que no tiene transparencia, si esta.
+            let clara = (n.ends_with("leaf01.tga") && !matches!(self.mundo, 0 | 3 | 63)).then(|| ruta.with_extension("jpg"));
+            let ruta = clara.into_iter().chain([ruta.clone(), ruta.with_extension("png"), ruta.with_extension("jpg")]).find_map(|r| mu_datos::hallar(&r))?;
             let t = Textura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
             let tamano = [t.ancho as f32, t.alto as f32];
             let suma = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg"));

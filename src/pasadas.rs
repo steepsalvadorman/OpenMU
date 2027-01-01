@@ -78,10 +78,11 @@ pub fn resolver(p: &Pasada, m: &Malla) -> Option<Hecha> {
     let suya = if p.textura < 0 { Imagen::Suya } else { Imagen::Otra(p.textura) };
     let reflejo = [(CROMO2, 2), (CROMO3, 3), (CROMO4, 4), (CROMO5, 5), (CROMO6, 6), (CROMO7, 7), (ACEITE, 8), (CROMO, 1), (METAL, 9)].into_iter().find(|(b, _)| lleva(*b)).map(|(_, n)| n);
     if let Some(reflejo) = reflejo {
-        if m.marcas.sin_brillo || lleva(RESTA) {
+        let suma = lleva(SUMA) || matches!(reflejo, 3 | 4 | 5 | 7);
+        // Estos suman aunque pidan restar; los que restan de verdad aun no se dibujan.
+        if m.marcas.sin_brillo || (lleva(RESTA) && !suma) {
             return None;
         }
-        let suma = lleva(SUMA) || matches!(reflejo, 3 | 4 | 5 | 7);
         let imagen = match (suya, reflejo) {
             (Imagen::Suya, 2..=4) => Imagen::Archivo("Effect/Chrome02.jpg"),
             (Imagen::Suya, 6) => Imagen::Archivo("Effect/Chrome06.jpg"),
