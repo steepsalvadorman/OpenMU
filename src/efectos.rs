@@ -3,7 +3,7 @@
 //! Se simula en los ejes del MU, al ritmo de sus 25 fotogramas por segundo repartidos entre los nuestros, y cada
 //! fotograma se dibuja todo de una vez: una malla por textura y forma de mezclarse.
 
-use crate::{actores::{Actor, Catalogos, Criatura, Heroe}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, guion::Orden, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{en_medios, lamina, textura_objeto}};
+use crate::{actores::{Actor, Catalogos, Criatura, Heroe, Jugador}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, guion::Orden, hechizos::Hechizo, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{buscar, en_medios, lamina}};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
@@ -47,7 +47,7 @@ fn ordenes(mut recibidas: MessageReader<Orden>, heroe: Query<(Entity, &GlobalTra
         match o.nombre.as_str() {
             "efecto" => sueltos.efectos.push((NaceEfecto { tipo, sub, pos, angulo, luz, escala: 0.0, de: De::Yo, clave: -1.0, indice: 0, clase: 0, blanco: -1 }, Some(yo))),
             "particula" => sueltos.particulas.push((Nace { tipo, sub, pos, angulo, luz, escala: 1.0, de: De::Yo }, Some(yo))),
-            _ => sueltos.estelas.push((NaceEstela { tipo, sub, pos, destino: pos, angulo, escala: 10.0, clave: -1, de: De::Yo }, Some(yo))),
+            _ => sueltos.estelas.push((NaceEstela { tipo, sub, pos, destino: pos, angulo, escala: 10.0, clave: -1, de: De::Yo, color: None }, Some(yo))),
         }
     }
 }
@@ -231,6 +231,41 @@ enum Dueno {
     Efecto(u32),
 }
 
+/// Una habilidad en marcha: lo que guarda `CHARACTER` de su ataque.
+struct Golpe {
+    persona: Vec<f32>,
+    habilidad: u16,
+    blanco: Option<Entity>,
+}
+
+impl Golpe {
+    /// Lo que dejan `ReceiveMagic` y `ReceiveMagicContinue` antes de mirar que habilidad es.
+    fn nuevo(g: &Guiones, h: &Hechizo, jugador: Option<&Jugador>, criatura: Option<&Criatura>, segura: bool) -> Self {
+        let (q, mut c) = (g.de_persona, vec![0.0; g.tamano_persona]);
+        let si = |v: bool| f32::from(u8::from(v));
+        let modelo = |grupo: u8, numero: u16| (g.tipos.objeto + i32::from(grupo) * 512 + i32::from(numero)) as f32;
+        let [cx, cy] = q.casilla;
+        let (Vec2 { x, y }, Vec2 { x: tx, y: ty }) = (h.a / CASILLA, h.a);
+        for (i, v) in [(q.ultimo, -1.0), (q.exito, si(h.exito)), (q.blanco, if h.blanco.is_some() { 1.0 } else { -1.0 }), (cx, x.floor()), (cy, y.floor()), (q.destino, tx), (q.destino + 1, ty), (q.segura, si(segura)), (q.a_si_mismo, si(h.blanco == Some(h.quien))), (q.hueso_arma, 33.0), (q.hueso_arma + 1, 42.0), (q.arma, -1.0), (q.arma + 1, -1.0), (q.montura, -1.0)] {
+            poner(&mut c, i, [v]);
+        }
+        if let Some(a) = jugador.map(|j| &j.aspecto) {
+            poner(&mut c, q.clase, [f32::from(a.clase)]);
+            for (i, p) in a.armas.iter().enumerate() {
+                if let Some(p) = p {
+                    poner(&mut c, q.arma + i, [modelo(p.grupo, p.numero)]);
+                    poner(&mut c, q.nivel_arma + i, [f32::from(p.brillo)]);
+                }
+            }
+            if let Some(p) = &a.mascota {
+                poner(&mut c, q.montura, [modelo(p.grupo, p.numero)]);
+            }
+        }
+        poner(&mut c, q.monstruo, [criatura.map_or(-1.0, |c| f32::from(c.numero))]);
+        Self { persona: c, habilidad: h.habilidad, blanco: h.blanco }
+    }
+}
+
 /// Un efecto con modelo propio, o que solo suelta otros.
 struct Efecto {
     /// Van creciendo: siempre estan en orden.
@@ -301,6 +336,7 @@ pub struct Efectos {
     suyas: Vec<Vec<f32>>,
     /// La de cada monstruo que esta a la vista.
     criaturas: HashMap<Entity, Vec<f32>>,
+    golpes: HashMap<Entity, Golpe>,
     particulas: Vec<Particula>,
     estelas: Vec<Estela>,
     efectos: Vec<Efecto>,
@@ -586,6 +622,7 @@ impl Efectos {
             cosas: vec![],
             suyas: vec![],
             criaturas: HashMap::new(),
+            golpes: HashMap::new(),
             particulas: vec![],
             estelas: vec![],
             efectos: vec![],
@@ -621,11 +658,21 @@ impl Efectos {
                 marcas: Marcas::de(&m.nombre_textura),
             });
             let mallas = mallas.collect();
-            let texturas = figura.mallas.iter().map(|m| textura_objeto(dir, m.textura.as_deref(), &m.nombre_textura).map_or(-1, |t| self.suelta(&t, imagenes)));
+            let texturas = figura.mallas.iter().map(|m| self.buscar(dir, m.textura.as_deref(), &m.nombre_textura).map_or(-1, |t| self.suelta(&t, imagenes)));
             Some(Arc::new(Forma { texturas: texturas.collect(), mallas, figura }))
         });
         self.formas.insert(tipo, leida.clone());
         leida
+    }
+
+    /// La imagen de una malla: la que nombra el modelo o, si no dice donde esta, la primera que se llame igual.
+    fn buscar(&self, dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
+        if let Some(t) = junto.and_then(|t| mu_datos::hallar(&dir.join(t))) {
+            return Some(t);
+        }
+        let nombre = nombre.split('.').next().filter(|n| !n.is_empty())?;
+        let otras = ["Skill", "Effect", "Item", "Monster", "NPC", "Object31", "Object1", "Object8", "Object11"].map(|d| self.datos.join(d));
+        std::iter::once(dir.to_owned()).chain(otras).find_map(|d| buscar(&d, nombre, &["jpg", "png", "tga"]))
     }
 
     /// El numero de una textura que solo se conoce por su archivo.
@@ -702,6 +749,7 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
     e.hojas.clear();
     e.efectos.clear();
     e.pendientes.clear();
+    e.golpes.clear();
     // Las que son de un mapa cambian con el: se vuelven a leer.
     let (antes, ahora) = (e.mundo, mundo_de(&t.lugar.mapas));
     e.texturas.retain(|t, _| *t >= SUELTAS || [antes, ahora].iter().all(|m| g.textura(*m, *t).is_some_and(|(_, suya)| !suya)));
@@ -743,6 +791,7 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
         }
         nuevas.push((c, yo));
     }
+    e.pendientes = std::mem::take(&mut escena.efectos);
     (e.cosas, e.suyas) = nuevas.into_iter().unzip();
     for tipo in e.cosas.iter().filter(|c| c.aparte).map(|c| c.tipo).collect::<Vec<_>>() {
         e.forma(tipo, &mut imagenes);
@@ -767,6 +816,8 @@ fn vivir(
     luz: Option<Res<LuzSuelo>>,
     catalogos: Res<Catalogos>,
     (mut animados, mut sueltos): (ResMut<Animados>, ResMut<Sueltos>),
+    mut hechizos: MessageReader<Hechizo>,
+    jugadores: Query<&Jugador>,
     mut puntos: ResMut<Puntos>,
     mut efectos: ResMut<Efectos>,
     mut luces: ResMut<LucesVivas>,
@@ -845,16 +896,26 @@ fn vivir(
     escena.brillos.append(&mut animados.brillos);
     escena.rayos.extend(sueltos.estelas.drain(..).map(|(n, d)| (n, d.map(Dueno::Criatura))));
     escena.nacen.extend(sueltos.particulas.drain(..).map(|(n, d)| (n, d.map(Dueno::Criatura))));
+    // Las habilidades que empiezan.
+    let mut empiezan = HashSet::new();
+    for h in hechizos.read() {
+        let Ok((_, actor, criatura, ..)) = todos.get(h.quien) else { continue };
+        e.golpes.insert(h.quien, Golpe::nuevo(g, h, jugadores.get(h.quien).ok(), criatura, actor.estado.segura));
+        empiezan.insert(h.quien);
+    }
+    e.golpes.retain(|q, _| todos.contains(*q));
     // De quien cuelga algo ahora mismo.
     let duenos: HashSet<Entity> = nacientes.iter().map(|n| n.1).chain(e.efectos.iter().map(|x| x.dueno)).chain(e.particulas.iter().map(|x| x.dueno)).chain(e.estelas.iter().map(|x| x.dueno)).chain(escena.nacen.iter().map(|n| n.1)).chain(escena.rayos.iter().map(|n| n.1))
         .filter_map(|d| if let Some(Dueno::Criatura(c)) = d { Some(c) } else { None })
+        .chain(e.golpes.iter().flat_map(|(q, g)| [Some(*q), g.blanco]).flatten())
         .collect();
     for (entidad, actor, criatura, cuerpo, lugar) in &todos {
         let numero = criatura.map(|c| c.numero);
         let programa = numero.and_then(|n| g.monstruo(e.mundo, n));
         let p = lugar.translation();
         let visto = se_ve(p, 1.2, 1.3);
-        if !duenos.contains(&entidad) && (programa.is_none() || !visto) {
+        let aparece = numero.and_then(|n| g.aparece(n)).filter(|_| !e.criaturas.contains_key(&entidad) && cuerpo.is_some());
+        if !duenos.contains(&entidad) && aparece.is_none() && (programa.is_none() || !visto) {
             continue;
         }
         let monstruo = numero.and_then(|n| catalogos.monstruos.de(n));
@@ -873,11 +934,52 @@ fn vivir(
         let Some((gesto, huesos)) = cuerpo else { continue };
         poner(suyo, o.accion, [gesto.accion as f32]);
         poner(suyo, o.fotograma, [huesos.cuadro()]);
-        if let Some(programa) = programa.filter(|_| visto) {
+        for programa in programa.filter(|_| visto).into_iter().chain(aparece) {
             escena.turno(Quien::Criatura(huesos, &donde), Quien::Nadie, Some(Dueno::Criatura(entidad)), Some(Dueno::Criatura(entidad)));
             programa.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
         }
     }
+
+    // Las habilidades en marcha: el paquete, lo que dura el ataque y el golpe (`MoveCharacter`).
+    let huesos_persona = |p: Entity| todos.get(p).ok().and_then(|c| c.3).map_or(Quien::Nadie, |c| Quien::Criatura(c.1, &donde));
+    for (q, golpe) in &mut e.golpes {
+        let Some([dirigida, suelta, dura, da]) = g.habilidad(golpe.habilidad) else { continue };
+        let Some(mut yo) = e.criaturas.get_mut(q).map(std::mem::take) else { continue };
+        // Sobre si mismo trabaja con una copia.
+        let mut otro = golpe.blanco.and_then(|b| if b == *q { Some(yo.clone()) } else { e.criaturas.get_mut(&b).map(std::mem::take) });
+        escena.turno(huesos_persona(*q), golpe.blanco.map_or(Quien::Nadie, huesos_persona), Some(Dueno::Criatura(*q)), golpe.blanco.map(Dueno::Criatura));
+        std::mem::swap(&mut e.memoria.persona, &mut golpe.persona);
+        let a = g.de_persona.ataque;
+        let mut corre = |p: Option<&Guion>, m: &mut Memoria, yo: &mut Vec<f32>| {
+            if let Some(p) = p {
+                p.correr(&mut escena, m, yo, otro.as_deref_mut(), &[]);
+            }
+        };
+        if empiezan.contains(q) {
+            if golpe.blanco.is_some() {
+                corre(dirigida, &mut e.memoria, &mut yo);
+            } else {
+                poner(&mut e.memoria.persona, a, [1.0]);
+                corre(suelta, &mut e.memoria, &mut yo);
+            }
+        }
+        if leer(&e.memoria.persona, a) >= 1.0 {
+            poner(&mut e.memoria.globales, c.limite, [15.0]);
+            corre(dura, &mut e.memoria, &mut yo);
+            let lleva = leer(&e.memoria.persona, a) + paso;
+            poner(&mut e.memoria.persona, a, [lleva]);
+            if lleva.floor() >= leer(&e.memoria.globales, c.limite) {
+                corre(da, &mut e.memoria, &mut yo);
+                poner(&mut e.memoria.persona, a, [0.0]);
+            }
+        }
+        std::mem::swap(&mut e.memoria.persona, &mut golpe.persona);
+        if let Some((b, otro)) = golpe.blanco.filter(|b| b != q).zip(otro) {
+            e.criaturas.insert(b, otro);
+        }
+        e.criaturas.insert(*q, yo);
+    }
+    e.golpes.retain(|_, x| leer(&x.persona, g.de_persona.ataque) >= 1.0);
 
     // Los efectos que ya estaban, y los que nacen.
     let quien = |d: Option<Dueno>, efectos: &[Efecto]| match d {
@@ -976,6 +1078,9 @@ fn vivir(
         escena.turno(suyos, suyos, dueno, dueno);
         let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
         crear.correr(&mut escena, &mut e.memoria, &mut p.yo, de, &[x, y, z, dx, dy, dz, a, b, c, n.sub as f32, n.escala, n.clave as f32, e.estelas.len() as f32]);
+        if let Some(c) = n.color {
+            poner(&mut p.yo, s.luz, c);
+        }
         escena.rayos.clear();
         e.estelas.push(p);
     }

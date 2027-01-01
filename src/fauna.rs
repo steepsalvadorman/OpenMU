@@ -232,7 +232,7 @@ fn nacer(
         if let Some((tipo, sub, escala)) = estela {
             let p = sitio.to_array();
             animados.sitios.insert(e.id(), p);
-            animados.estelas.push((e.id(), NaceEstela { tipo, sub, pos: p, destino: p, angulo: [0.0, 0.0, giro], escala, clave: -1, de: De::Yo }));
+            animados.estelas.push((e.id(), NaceEstela { tipo, sub, pos: p, destino: p, angulo: [0.0, 0.0, giro], escala, clave: -1, de: De::Yo, color: None }));
         }
     }
 }

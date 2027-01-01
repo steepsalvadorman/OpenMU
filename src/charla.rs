@@ -571,7 +571,12 @@ fn usar(
         }
         Uso::Pasiva => return None,
     }
-    commands.write_message(crate::hechizos::Hechizo { habilidad: n, de: yo.pos, a: if uso == Uso::Propio { yo.pos } else { hacia }, giro: yo.giro });
+    let (blanco, a) = match uso {
+        Uso::Propio => (Some(e), yo.pos),
+        Uso::Lugar => (None, hacia),
+        _ => (objetivo.and_then(|id| red.actor(id)), hacia),
+    };
+    commands.write_message(crate::hechizos::Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a, exito: true });
     yo.camino.clear();
     Some(gesticular(commands, e, j, g, h, n, ficha.velocidad).clamp(0.15, 1.5))
 }
@@ -609,8 +614,12 @@ fn ordenes(
                 }
             }
             "lanzar" => {
-                if let (Ok(n), Ok((e, mut yo, j, mut g, h))) = (o.resto.trim().parse(), heroe.single_mut()) {
-                    usar(&mut commands, n, None, None, &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &[]);
+                // `lanzar n cerca` apunta al monstruo mas proximo.
+                let (n, donde) = o.resto.trim().split_once(' ').unwrap_or((o.resto.trim(), ""));
+                if let (Ok(n), Ok((e, mut yo, j, mut g, h))) = (n.parse(), heroe.single_mut()) {
+                    let todos: Vec<&Actor> = otros.iter().map(|o| o.0).collect();
+                    let cerca = todos.iter().min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
+                    usar(&mut commands, n, cerca, None, &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &todos);
                 }
             }
             "cazar" | "subir" => {

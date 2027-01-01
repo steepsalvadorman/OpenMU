@@ -258,10 +258,6 @@ pub struct Chispa {
 }
 
 impl Chispa {
-    /// Una luz que no cuelga de ningun hueso.
-    pub fn suelta(escala: Numero, lado: f32) -> Self {
-        Self { escala, giro: Numero::Fijo(0.0), lado: Vec2::splat(lado), aparte: false }
-    }
 }
 
 /// Despues de mover los huesos: cada destello se queda en su sitio, de cara a la camara y con su tamano.
@@ -285,7 +281,6 @@ struct Montaje;
 
 #[derive(Clone)]
 enum Materia {
-    Normal(Handle<StandardMaterial>),
     Cuerpo(Handle<MaterialCuerpo>),
     Reflejo(Handle<MaterialReflejo>),
 }
@@ -293,7 +288,6 @@ enum Materia {
 impl Materia {
     fn poner(&self, e: &mut EntityCommands) {
         match self {
-            Self::Normal(h) => e.insert(MeshMaterial3d(h.clone())),
             Self::Cuerpo(h) => e.insert(MeshMaterial3d(h.clone())),
             Self::Reflejo(h) => e.insert(MeshMaterial3d(h.clone())),
         };
@@ -407,7 +401,6 @@ struct Base {
 
 /// Donde se crean los materiales.
 struct Taller<'a> {
-    normales: &'a mut Assets<StandardMaterial>,
     reflejos: &'a mut Assets<MaterialReflejo>,
     cuerpos: &'a mut Assets<MaterialCuerpo>,
     luz: Option<&'a crate::mapas::LuzSuelo>,
@@ -450,16 +443,17 @@ impl Taller<'_> {
                 let recorta = u32::from(c.textura.is_none() && !matches!(modo, 1 | 8));
                 Materia::Reflejo(self.reflejos.add(ExtendedMaterial { base: m, extension: Reflejo { datos: DatosReflejo { modo, recorta } } }))
             }
-            None if m.alpha_mode != AlphaMode::Add => {
+            None => {
                 let (suelo, alto) = self.luz.map_or((Handle::default(), 1.0), |l| (l.imagen.clone(), l.alto));
+                // La malla que brilla no mira hacia donde esta vuelta; la que solo se suma, si.
+                let brilla = m.alpha_mode == AlphaMode::Add && capa.is_none_or(|c| !c.suma || c.brilla != Mallas::Ninguna);
                 let modo = match capa.map_or(Luz::Suelo, |c| c.de_donde) {
-                    Luz::Suelo => f32::from(u8::from(self.plana)),
+                    Luz::Suelo => f32::from(u8::from(self.plana || brilla)),
                     Luz::Propia => 2.0,
                     Luz::Llana => 3.0,
                 };
                 Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { datos: Vec2::new(alto, modo), suelo } }))
             }
-            None => Materia::Normal(self.normales.add(m)),
         };
         if let Some(c) = capa.filter(|c| c.cambia()) {
             self.vivos.0.push((material.clone(), c.clone()));
@@ -569,11 +563,6 @@ impl Figuras {
     /// Una imagen del mundo.
     pub fn lamina(&mut self, ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Handle<Image>> {
         pedir_imagen(&mut self.texturas, ruta, imagenes, crate::preparar::lamina)
-    }
-
-    /// Un archivo de la carpeta de datos.
-    pub fn ruta(&self, archivo: &str) -> PathBuf {
-        self.datos.join(archivo)
     }
 
     /// El cuadrado que comparten todas las luces.
@@ -744,7 +733,6 @@ fn terminar(
     mut figuras: ResMut<Figuras>,
     mut mallas: ResMut<Assets<Mesh>>,
     mut imagenes: ResMut<Assets<Image>>,
-    mut materiales: ResMut<Assets<StandardMaterial>>,
     mut inversas: ResMut<Assets<SkinnedMeshInverseBindposes>>,
     mut vivos: ResMut<Vivos>,
     mut reflejos: ResMut<Assets<MaterialReflejo>>,
@@ -762,7 +750,7 @@ fn terminar(
                     texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::lamina(t)));
                 }
                 let (mut partes, mut bases) = (vec![], vec![]);
-                let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: archivo.starts_with("Item/"), vivos: &mut vivos };
+                let mut taller = Taller { reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: archivo.starts_with("Item/"), vivos: &mut vivos };
                 for (malla, nombre, textura, marcas, numero) in c.mallas {
                     let suya = c.brilla.as_ref().filter(|(m, _)| m.incluye(numero, &nombre)).map(|(_, cuanto)| *cuanto);
                     let suma_luz = marcas.suma_luz || suya.is_some();
@@ -819,7 +807,7 @@ fn pintar(m: &mut StandardMaterial, c: &Capa, t: f32) {
 }
 
 /// Cada cambio vuelve a subir el material a la tarjeta: con treinta por segundo el brillo ya se ve continuo.
-fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>, mut reflejos: ResMut<Assets<MaterialReflejo>>, mut cuerpos: ResMut<Assets<MaterialCuerpo>>) {
+fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mut reflejos: ResMut<Assets<MaterialReflejo>>, mut cuerpos: ResMut<Assets<MaterialCuerpo>>) {
     fn sobra<T: Asset>(h: &Handle<T>) -> bool {
         matches!(h, Handle::Strong(h) if Arc::strong_count(h) == 1)
     }
@@ -831,11 +819,6 @@ fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mu
     vivos.bypass_change_detection().0.retain(|(h, c)| {
         // Cuando nadie mas lo usa, sobra.
         match h {
-            Materia::Normal(h) if !sobra(h) => {
-                if let Some(mut m) = materiales.get_mut(h) {
-                    pintar(&mut m, c, t);
-                }
-            }
             Materia::Cuerpo(h) if !sobra(h) => {
                 if let Some(mut m) = cuerpos.get_mut(h) {
                     pintar(&mut m.base, c, t);
@@ -868,7 +851,7 @@ fn montar(
     catalogos: Res<crate::actores::Catalogos>,
     mut imagenes: ResMut<Assets<Image>>,
     mut mallas: ResMut<Assets<Mesh>>,
-    (mut materiales, mut reflejos, mut cuerpos, mut vivos): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<MaterialReflejo>>, ResMut<Assets<MaterialCuerpo>>, ResMut<Vivos>),
+    (mut reflejos, mut cuerpos, mut vivos): (ResMut<Assets<MaterialReflejo>>, ResMut<Assets<MaterialCuerpo>>, ResMut<Vivos>),
     (luz, negra): (Option<Res<crate::mapas::LuzSuelo>>, Res<Negra>),
 ) {
     // Lo que se desmonta en esta pasada, con todo lo que cuelga de ello.
@@ -900,7 +883,7 @@ fn montar(
             let padre = h.padre.and_then(|p| juntas.get(p)).copied().unwrap_or(raiz);
             juntas.push(commands.spawn((a_transform(h.reposo), Visibility::default(), ChildOf(padre))).id());
         }
-        let luces = figuras.encender(archivo_de(&f.esqueleto), &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: false, vivos: &mut vivos });
+        let luces = figuras.encender(archivo_de(&f.esqueleto), &mut imagenes, &mut mallas, &mut Taller { reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: false, vivos: &mut vivos });
         // Las luces son del que lo lleva puesto: los iconos no las tienen.
         for (donde, chispa, malla, material) in luces.into_iter().filter(|_| f.capa.is_none()) {
             for d in donde {
@@ -916,7 +899,7 @@ fn montar(
         }
         for (nombre, hueso, aparta) in f.brasas.iter().filter(|_| f.capa.is_none()) {
             let Some(hueso) = juntas.get(*hueso).copied() else { continue };
-            let luces = figuras.encender(nombre, &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: false, vivos: &mut vivos });
+            let luces = figuras.encender(nombre, &mut imagenes, &mut mallas, &mut Taller { reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: false, vivos: &mut vivos });
             for (_, chispa, malla, material) in luces {
                 let mut e = commands.spawn((chispa, Mesh3d(malla), Transform::from_translation((*aparta).into()), NotShadowCaster, ChildOf(hueso)));
                 material.poner(&mut e);
@@ -944,7 +927,7 @@ fn montar(
             let partes = encima.map_or_else(
                 || l.partes.clone(),
                 |(archivo, lustre, encima)| {
-                    let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: archivo.starts_with("Item/"), vivos: &mut vivos };
+                    let mut taller = Taller { reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: archivo.starts_with("Item/"), vivos: &mut vivos };
                     figuras.brillar(archivo, l, lustre, &encima, &mut imagenes, &mut taller)
                 },
             );
@@ -1179,13 +1162,6 @@ impl Plugin for FigurasPlugin {
             ("Skill/fenril_black.glb", fenrir(1)),
         ];
         let monturas = monturas.map(|(a, e)| (a.to_owned(), e));
-        // Los modelos de las habilidades: el original dice en su codigo que malla suma luz.
-        let hechizos = crate::hechizos::BRILLANTES.iter().map(|(a, mallas)| {
-            let brillan: Vec<Malla> = mallas.iter().map(|n| Malla::Numero(*n)).collect();
-            let brilla = Capa { suma: true, mallas: if brillan.is_empty() { Mallas::Todas } else { Mallas::Solo(brillan.clone()) }, ..Capa::simple(Tipo::Textura) };
-            let capas = if brillan.is_empty() { vec![brilla] } else { vec![Capa { mallas: Mallas::Menos(brillan), ..Capa::simple(Tipo::Textura) }, brilla] };
-            ((*a).to_owned(), Estilo { capas })
-        });
         // Un estilo manda sobre un efecto: va despues.
         let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
         let armas = de_las_armas().map(|(n, d)| (n.to_owned(), Arc::new(d)));
@@ -1196,7 +1172,7 @@ impl Plugin for FigurasPlugin {
         let adornos = crate::vestuario::ADORNOS.iter().flat_map(|(_, l)| l.iter()).filter_map(|(a, ..)| Some(((*a).to_owned(), adorno.clone()?)));
         let color = rayos.values().next().map_or([1.0; 3], |r| r.color);
         let relampago = (RELAMPAGO.to_owned(), Estilo { capas: vec![Capa { suma: true, luz: color.map(Numero::Fijo), ..Capa::simple(Tipo::Textura) }] });
-        let estilos = de_efectos.chain(adornos).chain([relampago]).chain(de_monstruos).chain(de_objetos).chain(monturas).chain(hechizos).map(|(a, e)| (a, Arc::new(e))).collect();
+        let estilos = de_efectos.chain(adornos).chain([relampago]).chain(de_monstruos).chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
         app.insert_resource(Figuras { datos, variantes, indice, archivos: HashMap::new(), texturas: HashMap::new(), dibujos: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), rayos, con_brillo: HashMap::new() })
             .insert_resource(Negra(Handle::default()))
             .add_plugins((MaterialPlugin::<MaterialReflejo>::default(), MaterialPlugin::<MaterialCuerpo>::default(), MaterialPlugin::<MaterialSombra>::default()))

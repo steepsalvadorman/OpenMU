@@ -97,7 +97,8 @@ pub fn resolver(p: &Pasada, m: &Malla) -> Option<Hecha> {
         return Some(Hecha { imagen, suma, resta: false, alfa, reflejo, color, luz: propia + 1, mueve: [0.0; 2] });
     }
     if brilla <= -2 || i32::from(m.textura) == brilla {
-        return Some(Hecha { imagen: suya, suma: true, resta: false, alfa: 1.0, reflejo: 0, color: color.map(|c| c * p.fuerza.max(0.0)), luz: propia + 1, mueve });
+        let resta = lleva(RESTA);
+        return Some(Hecha { imagen: suya, suma: !resta, resta, alfa: 1.0, reflejo: 0, color: color.map(|c| c * p.fuerza.max(0.0)), luz: propia + 1, mueve });
     }
     if !lleva(TEXTURA) {
         return None;

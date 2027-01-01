@@ -161,6 +161,8 @@ pub struct NaceEstela {
     pub escala: f32,
     pub clave: i32,
     pub de: De,
+    /// Un color en vez del que le da su programa.
+    pub color: Option<[f32; 3]>,
 }
 
 /// Una vez que se dibuja una malla, o todas (`BMD::RenderMesh` y `RenderBody`).
@@ -276,7 +278,7 @@ enum E {
     Dibujo(Box<E>, Sitio, Box<E>, Box<E>, Sitio, Vec<E>),
     Mezcla(u8),
     Velo(Box<[E; 6]>),
-    Estela(Box<([E; 4], [Sitio; 3], De)>),
+    Estela(Box<([E; 4], [Sitio; 3], De, Option<Sitio>)>),
     Efecto(Box<([E; 7], [Sitio; 3], De)>),
     Borra(Box<E>, De, Box<E>),
     Busca(Box<E>, De, Box<E>),
@@ -288,6 +290,8 @@ enum E {
     Calca(Box<([E; 7], Sitio, bool)>),
     Aro(Box<([E; 7], Sitio)>),
     Objeto(Box<E>, Sitio, Sitio),
+    /// Un trozo que comparten varios programas.
+    Trozo(usize),
     /// La ultima punta de una estela sigue a su cabeza; a veces deja otra detras.
     Cola(Sitio, bool, usize, Box<E>),
     MallaLlamada(String),
@@ -305,6 +309,14 @@ enum S {
     Salir,
     Seguir,
     Vuelve(E),
+    Trozo(usize),
+}
+
+/// Un trozo compartido: unos dan un valor y otros son un paso mas.
+#[derive(Debug)]
+enum Trozo {
+    Valor(E),
+    Paso(S),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -503,6 +515,7 @@ fn expresion(v: &Value) -> Option<E> {
             [expresion(arg(1)?)?, expresion(arg(5)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?],
             [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
             De::leer(arg(6)?)?,
+            arg(9).and_then(sitio),
         ))),
         "cola" => E::Cola(sitio(arg(1)?)?, arg(2)?.as_i64()? == 1, usize::try_from(arg(3)?.as_u64()?).ok()?, caja(arg(4)?)?),
         "efecto" => E::Efecto(Box::new((
@@ -522,6 +535,7 @@ fn expresion(v: &Value) -> Option<E> {
             arg(9)?.as_i64()? == 1,
         ))),
         "aro" => E::Aro(Box::new(([expresion(arg(1)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?, expresion(arg(5)?)?, expresion(arg(6)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?], sitio(arg(2)?)?))),
+        "trozo" => E::Trozo(usize::try_from(arg(1)?.as_u64()?).ok()?),
         "objeto" => E::Objeto(caja(arg(1)?)?, sitio(arg(2)?)?, sitio(arg(3)?)?),
         _ => return None,
     })
@@ -545,6 +559,7 @@ fn sentencia(v: &Value) -> Option<S> {
             });
             S::Segun(expresion(arg(1)?)?, casos.collect::<Option<_>>()?, sentencias(arg(3)?)?)
         }
+        "trozo" => S::Trozo(usize::try_from(arg(1)?.as_u64()?).ok()?),
         "salir" => S::Salir,
         "seguir" => S::Seguir,
         "ret" => S::Vuelve(expresion(arg(1)?)?),
@@ -601,6 +616,8 @@ pub struct Memoria {
     local: Vec<f32>,
     pub globales: Vec<f32>,
     pub heroe: Vec<f32>,
+    /// Lo que guarda de su ataque quien lanza una habilidad.
+    pub persona: Vec<f32>,
     pub azar: Azar,
 }
 
@@ -638,6 +655,7 @@ impl<J: Juego> Maquina<'_, J> {
             1 => self.yo,
             2 => self.dueno.as_deref().unwrap_or_default(),
             3 => &self.m.heroe,
+            5 => &self.m.persona,
             _ => &self.m.globales,
         };
         de.get(i).copied().unwrap_or(0.0)
@@ -652,6 +670,7 @@ impl<J: Juego> Maquina<'_, J> {
                 None => return,
             },
             4 => &mut self.m.globales,
+            5 => &mut self.m.persona,
             _ => return,
         };
         if let Some(d) = de.get_mut(i) {
@@ -845,7 +864,7 @@ impl<J: Juego> Maquina<'_, J> {
                 CERO
             }
             E::Estela(e) => {
-                let ([tipo, sub, escala, clave], [pos, destino, angulo], dueno) = &**e;
+                let ([tipo, sub, escala, clave], [pos, destino, angulo], dueno, color) = &**e;
                 let n = NaceEstela {
                     tipo: self.val(tipo).i(),
                     sub: self.val(sub).i(),
@@ -855,6 +874,7 @@ impl<J: Juego> Maquina<'_, J> {
                     escala: self.val(escala).f(),
                     clave: self.val(clave).i(),
                     de: *dueno,
+                    color: color.as_ref().map(|c| self.vector(c)),
                 };
                 self.juego.estela(n);
                 CERO
@@ -973,6 +993,14 @@ impl<J: Juego> Maquina<'_, J> {
                 self.juego.aro(a);
                 CERO
             }
+            E::Trozo(i) => match GUIONES.trozos.get(*i) {
+                Some(Trozo::Valor(e)) => self.val(e),
+                Some(Trozo::Paso(s)) => match self.corre(std::slice::from_ref(s)) {
+                    Sigue::Vuelve(n) => n,
+                    _ => CERO,
+                },
+                None => CERO,
+            },
             E::Objeto(t, p, a) => {
                 let (t, p, a) = (self.val(t).i(), self.vector(p), self.vector(a));
                 self.juego.objeto(t, p, a);
@@ -1113,6 +1141,14 @@ impl<J: Juego> Maquina<'_, J> {
                         Some(r) => r,
                     }
                 }
+                S::Trozo(i) => match GUIONES.trozos.get(*i) {
+                    Some(Trozo::Paso(s)) => self.corre(std::slice::from_ref(s)),
+                    Some(Trozo::Valor(e)) => {
+                        self.val(e);
+                        Sigue::Si
+                    }
+                    None => Sigue::Si,
+                },
                 S::Salir => Sigue::Salir,
                 S::Seguir => Sigue::Seguir,
                 S::Vuelve(e) => Sigue::Vuelve(self.val(e)),
@@ -1215,6 +1251,8 @@ pub struct Tipos {
     pub resplandor: i32,
     pub cifras: i32,
     pub jugador: i32,
+    /// Desde aqui van los modelos de los objetos, 512 por grupo.
+    pub objeto: i32,
 }
 
 #[derive(Deserialize)]
@@ -1237,6 +1275,9 @@ struct Crudos {
     efectos: HashMap<i32, [Option<usize>; 4]>,
     modelos: HashMap<i32, String>,
     especies: HashMap<u16, i32>,
+    aparecen: HashMap<u16, usize>,
+    habilidades: HashMap<u16, [Option<usize>; 4]>,
+    trozos: Vec<Value>,
     programas: Vec<Value>,
 }
 
@@ -1305,6 +1346,27 @@ pub struct CamposObjeto {
     pub ojo: usize,
 }
 
+/// Donde guarda lo de su ataque quien lanza una habilidad.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct CamposPersona {
+    /// Los fotogramas que lleva el ataque.
+    pub ataque: usize,
+    pub ultimo: usize,
+    pub exito: usize,
+    pub blanco: usize,
+    /// La casilla a la que apunta.
+    pub casilla: [usize; 2],
+    pub destino: usize,
+    pub monstruo: usize,
+    pub clase: usize,
+    pub segura: usize,
+    pub a_si_mismo: usize,
+    pub arma: usize,
+    pub hueso_arma: usize,
+    pub nivel_arma: usize,
+    pub montura: usize,
+}
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Globales {
     pub reloj: usize,
@@ -1329,6 +1391,8 @@ pub struct Globales {
     /// Un efecto pide dar otro paso.
     pub otra: usize,
     pub terremoto: usize,
+    /// Cuantos fotogramas pasan hasta el golpe.
+    pub limite: usize,
 }
 
 /// Lo que nace, lo que se mueve y como se pinta.
@@ -1338,10 +1402,12 @@ pub struct Guiones {
     pub de_particula: CamposParticula,
     pub de_objeto: CamposObjeto,
     pub de_estela: CamposEstela,
+    pub de_persona: CamposPersona,
     pub globales: Globales,
     pub tamano_particula: usize,
     pub tamano_objeto: usize,
     pub tamano_estela: usize,
+    pub tamano_persona: usize,
     pub iniciales: Vec<f32>,
     texturas: HashMap<i32, String>,
     particulas: HashMap<i32, [Option<usize>; 3]>,
@@ -1360,6 +1426,10 @@ pub struct Guiones {
     modelos: HashMap<i32, String>,
     /// El tipo de cada monstruo por su numero.
     especies: HashMap<u16, i32>,
+    /// Lo que cuelga de un monstruo desde que aparece.
+    aparecen: HashMap<u16, usize>,
+    habilidades: HashMap<u16, [Option<usize>; 4]>,
+    trozos: Vec<Trozo>,
     programas: Vec<Guion>,
     /// Programas que no se entendieron: una prueba comprueba que es cero.
     pub rotos: usize,
@@ -1368,9 +1438,12 @@ pub struct Guiones {
 static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
     let Ok(c) = serde_json::from_str::<Crudos>(include_str!("../reglas/efectos.json")) else { return Guiones::default() };
     let campo = |que: &str, n: &str| c.campos.get(que).and_then(|t| t.get(n)).copied().unwrap_or(usize::MAX / 2);
-    let (p, o, t) = (|n: &str| campo("particula", n), |n: &str| campo("objeto", n), |n: &str| campo("estela", n));
+    let (p, o, t, q) = (|n: &str| campo("particula", n), |n: &str| campo("objeto", n), |n: &str| campo("estela", n), |n: &str| campo("persona", n));
     let g = |n: &str| c.globales.get(n).copied().unwrap_or(usize::MAX / 2);
     let leidos: Vec<_> = c.programas.iter().map(Guion::leer).collect();
+    // Lo que da un valor es `llama`; lo demas son pasos.
+    let uno = |v: &Value| if v.get(0).and_then(Value::as_str) == Some("llama") { expresion(v).map(Trozo::Valor) } else { sentencia(v).map(Trozo::Paso) };
+    let trozos: Vec<_> = c.trozos.iter().map(uno).collect();
     Guiones {
         tipos: c.tipos,
         de_particula: CamposParticula {
@@ -1427,6 +1500,22 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             tope_base: t("ReferenceMaxTails"),
             cola: t("Tails"),
         },
+        de_persona: CamposPersona {
+            ataque: q("AttackTime"),
+            ultimo: q("LastAttackEffectTime"),
+            exito: q("SkillSuccess"),
+            blanco: q("TargetCharacter"),
+            casilla: [q("SkillX"), q("SkillY")],
+            destino: q("TargetPosition"),
+            monstruo: q("MonsterIndex"),
+            clase: q("Class"),
+            segura: q("SafeZone"),
+            a_si_mismo: q("ASiMismo"),
+            arma: q("WeaponType"),
+            hueso_arma: q("WeaponLinkBone"),
+            nivel_arma: q("WeaponLevel"),
+            montura: q("HelperType"),
+        },
         globales: Globales {
             reloj: g("WorldTime"),
             paso: g("FPS_ANIMATION_FACTOR"),
@@ -1446,11 +1535,14 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             sombreada: g("LightEnable"),
             otra: g("Otra"),
             terremoto: g("EarthQuake"),
+            limite: g("g_iLimitAttackTime"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),
+        tamano_persona: c.tamano.get("persona").copied().unwrap_or(0),
         tamano_estela: c.tamano.get("estela").copied().unwrap_or(0),
-        rotos: leidos.iter().filter(|l| l.is_none()).count(),
+        rotos: leidos.iter().filter(|l| l.is_none()).count() + trozos.iter().filter(|l| l.is_none()).count(),
+        trozos: trozos.into_iter().map(|t| t.unwrap_or(Trozo::Paso(S::Seguir))).collect(),
         programas: leidos.into_iter().map(|l| l.unwrap_or(Guion { tope: 0, cuerpo: vec![], con_huesos: false, suelta: false })).collect(),
         iniciales: c.iniciales,
         texturas: c.texturas,
@@ -1466,6 +1558,8 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         efectos: c.efectos,
         modelos: c.modelos,
         especies: c.especies,
+        aparecen: c.aparecen,
+        habilidades: c.habilidades,
     }
 });
 
@@ -1498,6 +1592,11 @@ impl Guiones {
         self.efectos.get(&tipo).map(|p| p.map(|i| self.programa(i)))
     }
 
+    /// Una habilidad: al llegar con un blanco, al llegar sin el, mientras dura y cuando da el golpe.
+    pub fn habilidad(&self, numero: u16) -> Option<[Option<&Guion>; 4]> {
+        self.habilidades.get(&numero).map(|p| p.map(|i| self.programa(i)))
+    }
+
     pub fn modelo(&self, tipo: i32) -> Option<&str> {
         self.modelos.get(&tipo).map(String::as_str)
     }
@@ -1505,6 +1604,11 @@ impl Guiones {
     /// El tipo de un monstruo, o el de los jugadores.
     pub fn especie(&self, numero: Option<u16>) -> i32 {
         numero.and_then(|n| self.especies.get(&n)).copied().unwrap_or(self.tipos.jugador)
+    }
+
+    /// Lo que se cuelga de un monstruo al aparecer.
+    pub fn aparece(&self, numero: u16) -> Option<&Guion> {
+        self.programa(self.aparecen.get(&numero).copied())
     }
 
     /// Coloca los objetos que no estan en el archivo de un mapa.

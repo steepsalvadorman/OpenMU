@@ -147,7 +147,7 @@ impl Imagenes {
     }
 }
 
-fn buscar(dir: &Path, nombre: &str, extensiones: &[&str]) -> Option<PathBuf> {
+pub fn buscar(dir: &Path, nombre: &str, extensiones: &[&str]) -> Option<PathBuf> {
     extensiones.iter().find_map(|e| mu_datos::hallar(&dir.join(format!("{nombre}.{e}"))))
 }
 
@@ -360,7 +360,7 @@ fn archivo_modelo(carpeta: u16, tipo: u8) -> String {
 }
 
 /// La imagen de una malla. Si no esta junto al modelo, el original usa la del mismo nombre que ya tenga leida: la de un objeto.
-pub fn textura_objeto(dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
+fn textura_objeto(dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
     let suya = junto.map(|t| dir.join(t));
     if suya.as_deref().and_then(mu_datos::hallar).is_some() {
         return suya;

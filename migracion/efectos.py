@@ -36,7 +36,7 @@ FUNCIONES = cpp.indice(TEXTOS)
 ARBOLES = {}
 
 # Ambitos de las variables: las del programa, las de quien lo ejecuta, las de su dueno, las del heroe y las globales.
-LOCAL, YO, DUENO, HEROE, GLOBAL = range(5)
+LOCAL, YO, DUENO, HEROE, GLOBAL, QUIEN = range(6)
 ENTEROS = {"int", "bool", "BYTE", "WORD", "DWORD", "BOOL", "short", "long", "char", "unsigned", "wchar_t", "uint32_t", "std::uint32_t", "int32_t", "std::int32_t", "std::uint8_t", "std::uint16_t"}
 
 
@@ -154,7 +154,12 @@ OBJETO = campos(_s[_s.index("class OBJECT"):])
 _s = TEXTOS["Core/Globals/_struct.h"]
 _i = _s.index("} JOINT;")
 ESTELA = campos(_s[_s.rindex("typedef struct", 0, _i):_i])
-CAPAS = {"PARTICLE": PARTICULA, "OBJECT": OBJETO, "JOINT": ESTELA}
+_s = TEXTOS["Engine/Object/w_CharacterInfo.h"]
+PERSONA = campos(_s[_s.index("\nclass CHARACTER\n"):])
+# Los que no son numeros sueltos, y dos que solo sabe el juego: si quien lo lanza es el heroe y si se lo lanza a si mismo.
+for _n, _d in (("MonsterIndex", []), ("Class", []), ("EsHeroe", []), ("ASiMismo", []), ("HelperType", []), ("WingType", []), ("WeaponType", [2]), ("WeaponLinkBone", [2]), ("WeaponLevel", [2])):
+    PERSONA[_n] = (max(v[0] + math.prod(v[2]) for v in PERSONA.values()), 1, _d)
+CAPAS = {"PARTICLE": PARTICULA, "OBJECT": OBJETO, "JOINT": ESTELA, "CHARACTER": PERSONA}
 
 SUELTAS = {}
 GLOBALES = {}
@@ -218,6 +223,15 @@ class Armas:
         self.cual = cual
 
 
+class Prenda:
+    def __init__(self, cual):
+        self.cual = cual
+
+
+class Gente:
+    """`CharactersClient`: aqui solo se busca a quien recibe la habilidad."""
+
+
 # De un personaje que no es jugador solo se sabe esto de antemano; lo demas que tenga no se usa aqui.
 PERSONAJE = {"Dead": 0, "SafeZone": 0, "Class": 0, "ExtendState": 0, "GuildTeam": 0, "MonsterSkill": -1, "armas": (33, 42)}
 
@@ -271,6 +285,8 @@ class Traductor:
         self.rafaga = False
         # Si lo ejecuta un efecto con modelo propio.
         self.efecto = False
+        # Si lo ejecuta un personaje al lanzar una habilidad: su dueno es quien la recibe.
+        self.golpe = False
 
     # Variables
     def local(self, nombre, entero, dims):
@@ -296,6 +312,10 @@ class Traductor:
             return c
         if corto == "b" or corto == "Models":
             return Modelo()
+        if self.golpe and corto == "CharactersClient":
+            return Gente()
+        if self.golpe and corto in PERSONA:
+            return Lugar(QUIEN, *PERSONA[corto])
         # Un vector constante del archivo.
         for archivo in reversed(self.archivo):
             if m := re.search(rf"\bvec3_t\s+{re.escape(corto)}\s*=\s*\{{([^{{}}]*)\}}\s*;", TEXTOS[archivo]) if re.match(r"k[A-Z]|[vg]_", corto) else None:
@@ -345,8 +365,11 @@ class Traductor:
             a = self.cosa(e[1])
             if isinstance(a, Modelo):
                 return a
+            if isinstance(a, Gente):
+                return Obj(DUENO, "CHARACTER")
             if isinstance(a, Armas):
-                return Armas(int(self.val(e[2])))
+                n = self.val(e[2])
+                return Armas(int(n) if isinstance(n, (int, float)) else n)
             if isinstance(a, Lugar):
                 return a.indice(self.val(e[2]))
             raise NoSe("indice")
@@ -362,6 +385,15 @@ class Traductor:
                 if a.capa == "CHARACTER":
                     if e[2] == "Object":
                         return Obj(a.ambito, "OBJECT")
+                    if self.golpe and a.ambito == YO:
+                        if e[2] == "Skill":
+                            return self.personaje["Skill"]
+                        if e[2] == "Weapon":
+                            return Armas()
+                        if e[2] in ("Helper", "Wing"):
+                            return Prenda(e[2])
+                        if e[2] in PERSONA:
+                            return Lugar(QUIEN, *PERSONA[e[2]])
                     if a.ambito == YO and e[2] in self.personaje:
                         return self.personaje[e[2]]
                     if a.ambito == YO and e[2] == "Weapon":
@@ -379,6 +411,14 @@ class Traductor:
                 if c is None:
                     raise NoSe(f"campo {e[2]}")
                 return Lugar(a.ambito, *c)
+            if isinstance(a, Prenda) and e[2] == "Type":
+                return Lugar(QUIEN, *PERSONA[a.cual + "Type"])
+            if self.golpe and isinstance(a, Armas) and a.cual is not None and "Weapon" + e[2] in PERSONA:
+                return Lugar(QUIEN, *PERSONA["Weapon" + e[2]]).indice(a.cual)
+            if isinstance(a, Modelo) and e[2] == "Bones":
+                return a
+            if isinstance(a, Modelo) and e[2] == "Dummy":
+                return 0
             if isinstance(a, Armas) and e[2] == "LinkBone" and a.cual is not None:
                 return self.personaje["armas"][a.cual]
             if isinstance(a, Modelo) and e[2] == "NumBones":
@@ -468,6 +508,18 @@ class Traductor:
 
     def binaria(self, e):
         op = e[1]
+        if self.golpe and op in ("==", "!="):
+            # Comparar personas: quien lanza, quien recibe y el heroe.
+            lados = []
+            for x in e[2:4]:
+                try:
+                    c = self.cosa(x) if x[0] in ("id", "un", "[]", ".") else None
+                except NoSe:
+                    c = None
+                lados.append(c.ambito if isinstance(c, Obj) else None)
+            if None not in lados:
+                r = 1 if lados[0] == lados[1] else Lugar(QUIEN, *PERSONA["EsHeroe" if HEROE in lados else "ASiMismo"]).leer()
+                return r if op == "==" else int(not r) if isinstance(r, int) else ["no", r]
         a = self.val(e[2])
         if op in ("&&", "||") and isinstance(a, (int, float)):
             if bool(a) == (op == "||"):
@@ -687,7 +739,7 @@ class Traductor:
         return ["luz", self.val(a[0]), self.val(a[1]), self.ref(a[2]), self.val(a[3])]
 
     def f_CreateJoint(self, a):
-        return ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0, self.val(a[7]) if len(a) > 7 else -1]
+        return ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0, self.val(a[7]) if len(a) > 7 else -1] + ([self.ref(a[11])] if len(a) > 11 and cte(a[11]) != 0 else [])
 
     def f_CreateJointFpsChecked(self, a):
         return ["y", ["fps", 1], self.f_CreateJoint(a)]
@@ -748,6 +800,14 @@ class Traductor:
         return ["int", Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer()]
 
     f_GetTickCount = f_timeGetTime
+
+    def f_memcpy(self, a):
+        return ["cp", self.ref(a[1]), self.ref(a[0])]
+
+    def f_FindHotKey(self, a):
+        return 0
+
+    f_getTargetCharacterKey = f_FindHotKey
 
     def f_DrawRand(self, a):
         return ["azar"]
@@ -1413,6 +1473,67 @@ def modelos():
     return r
 
 
+def compartir(indices):
+    """Lo que se repite en estos programas se guarda una vez: queda una referencia, `["trozo", numero]`."""
+    veces, tamano = collections.Counter(), {}
+
+    def huella(x):
+        if not isinstance(x, list):
+            return json.dumps(x)
+        h = f"[{','.join(huella(y) for y in x)}]"
+        if x and x[0] in ("llama", "si", "para", "segun", "una") and len(h) > 250:
+            veces[h] += 1
+        return h
+    for i in indices:
+        huella(PROGRAMAS[i][1])
+    trozos, numero = [], {}
+
+    def cambiar(x):
+        if not isinstance(x, list):
+            return x, json.dumps(x)
+        pares = [cambiar(y) for y in x]
+        y, h = [p[0] for p in pares], f"[{','.join(p[1] for p in pares)}]"
+        if veces[h] < 2:
+            return y, h
+        if h not in numero:
+            numero[h] = len(trozos)
+            trozos.append(y)
+        return ["trozo", numero[h]], h
+    for i in indices:
+        PROGRAMAS[i][1] = cambiar(PROGRAMAS[i][1])[0]
+    return trozos
+
+
+def habilidades():
+    """{habilidad: [al llegar su paquete con un blanco, sin el, mientras dura, el golpe]}"""
+    def rama(funcion, cual):
+        cuerpo = cpp.analizar([x for x in FUNCIONES[funcion] if x[0] == funcion][0][3])
+        return buscar(cuerpo, cual)
+    def conmuta(a):
+        return a[0] == "switch" and a[1] == ["id", "MagicNumber"]
+    dirigida, suelta = rama("ReceiveMagic", conmuta), rama("ReceiveMagicContinue", conmuta)
+    def reloj(op):
+        return lambda a: a[0] == "si" and a[1][0] == "bin" and a[1][1] == op and a[1][2] == ["molde", ["int"], [".", ["id", "c"], "AttackTime"]]
+    dura = cpp.analizar("AttackStage(c, o); AttackEffect(c);")
+    golpe = rama("MoveCharacter", reloj(">="))[2]
+    antes = cpp.analizar("vec3_t p, Position; vec3_t Light; float Luminosity = (float)(Random::Rand() % 6 + 2) * 0.1f; Vector(0.f, 0.f, 0.f, p); Vector(1.f, 1.f, 1.f, Light);")
+    r = {}
+    for n in sorted({v for k, v in CTES.items() if k.startswith("AT_SKILL_") and (k.upper() == k or k == "AT_SKILL_BerserkerProficiency") and isinstance(v, int) and 0 < v < 1000}):
+        ps = []
+        for cuerpo, archivo in (([dirigida], "Network/Server/WSclient.cpp"), ([suelta], "Network/Server/WSclient.cpp"), (dura, "Engine/Object/ZzzCharacter.cpp"), (antes + [golpe], "Engine/Object/ZzzCharacter.cpp")):
+            T = Traductor(mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+            T.golpe, T.personaje = True, {"Skill": n}
+            T.archivo.append(archivo)
+            yo, otro = Obj(YO, "CHARACTER"), Obj(DUENO, "CHARACTER")
+            T.sabidas |= {"c": yo, "sc": yo, "o": Obj(YO, "OBJECT"), "so": Obj(YO, "OBJECT"), "tc": otro, "to": Obj(DUENO, "OBJECT"), "b": Modelo(), "MagicNumber": n, "SceneFlag": CTES["SceneFlag"]}
+            a = []
+            T.bloque(cuerpo, a)
+            ps.append(guardar(a, T.tope))
+        if any(p is not None and util(PROGRAMAS[p][1]) for p in ps):
+            r[n] = ps
+    return r
+
+
 HAY = {str(f.relative_to(DATOS)).lower(): str(f.relative_to(DATOS)) for f in DATOS.rglob("*.glb")}
 
 
@@ -1545,6 +1666,43 @@ def monstruos():
     return r
 
 
+def al_aparecer():
+    """{numero: programa} de lo que cuelga de un monstruo desde que aparece (`spawnEffects` y los efectos de `appear`)."""
+    def uno(e, suyo=True):
+        suyo = "o" if suyo and "bone" not in e else "NULL"
+        if "eyes" in e:
+            return f"MoveEye(o, b, {', '.join(f'FindBoneOrRoot({json.dumps(h)})' for h in e['eyes'])});"
+        clase = next((k for k in ("joint", "effect", "particle") if k in e), None)
+        if clase is None:
+            return ""
+        t, sub, n, clave = e[clase], e.get("subType", 0), e.get("count", 1), e.get("key")
+        escala = f"{e.get('scale', 0)}.0f" + (f" + Random::Rand() % {e['scaleRandom']}" if "scaleRandom" in e else "")
+        r = "VectorCopy(o->Position, Position);"
+        if "bone" in e:
+            r = f"b->TransformByObjectBone(Position, o, FindBoneOrRoot({json.dumps(e['bone'])}));"
+        mas = lambda v, d: "".join(f"{v}[{i}] += {x};" for i, x in enumerate(d))
+        r += mas("Position", e.get("offset", [])) + "VectorCopy(Position, Target);" + mas("Target", e.get("targetOffset", []))
+        color = ", ".join(f"{c}f" for c in map(float, e.get("color", [1, 1, 1])))
+        r += f"Vector({color}, Light);"
+        llama = {"joint": f"CreateJoint({t}, Position, Target, o->Angle, {sub}, {suyo}, {escala}, {-1 if clave is None else clave}{', 0, 0, -1, Light' if 'color' in e else ''});",
+                 "effect": f"CreateEffect({t}, Position, o->Angle, Light, {sub}, {suyo}, {-1 if clave is None else clave});",
+                 "particle": f"CreateParticle({t}, Position, o->Angle, Light, {sub}, {escala if 'scale' in e else '1.0f'});"}[clase]
+        return "{" + r + f"for (int i = 0; i < {n}; i++) {{ {llama} }}" + "}"
+    r = {}
+    for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
+        texto = "".join(uno(e) for e in m.get("spawnEffects", [])) + "".join(uno(e, False) for e in m.get("appear", {}).get("effects", []))
+        if not texto:
+            continue
+        T = Traductor(mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+        T.archivo.append("Engine/Object/ZzzCharacter.cpp")
+        T.sabidas |= {"o": Obj(YO, "OBJECT"), "b": Modelo()}
+        a = []
+        T.bloque(cpp.analizar("vec3_t Position, Target, Light;" + texto), a)
+        if util(a):
+            r |= {n["number"]: guardar(a, T.tope) for n in m["numbers"]}
+    return r
+
+
 def especies():
     """{numero: tipo} de los monstruos: algunos efectos preguntan de quien son."""
     r = {}
@@ -1604,14 +1762,21 @@ if __name__ == "__main__":
     print("estelas", len(colas), "programas", len(PROGRAMAS), file=sys.stderr)
     bichos = monstruos()
     print("monstruos", len(bichos), "programas", len(PROGRAMAS), file=sys.stderr)
+    aparecen = al_aparecer()
+    print("aparecen", len(aparecen), file=sys.stderr)
+    primero = len(PROGRAMAS)
     con_modelo = efectos()
     print("efectos", len(con_modelo), "programas", len(PROGRAMAS), file=sys.stderr)
+    hechizos = habilidades()
+    print("habilidades", len(hechizos), "programas", len(PROGRAMAS), file=sys.stderr)
+    # Los de antes no: el juego mira en ellos si sueltan algo.
+    trozos = compartir(range(primero, len(PROGRAMAS)))
     figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa}
     print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0))}
-    salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "estelas": colas, "puestos": puestos, "efectos": con_modelo, "modelos": figuras, "programas": PROGRAMAS}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0))}
+    salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}, "persona": {k: v[0] for k, v in PERSONA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values()), "persona": max(v[0] + math.prod(v[2]) for v in PERSONA.values())},
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):
