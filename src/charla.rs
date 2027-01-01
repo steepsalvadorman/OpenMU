@@ -73,8 +73,9 @@ pub enum Panel {
     Misiones,
     /// El menu corto que abre el ultimo boton de la barra.
     Menu,
-    /// El mapa grande, que se abre y se olvida.
+    /// El mapa grande y la lista de amigos, que se abren y se olvidan.
     Mapa,
+    Amigos,
 }
 
 #[derive(Component)]
@@ -369,8 +370,8 @@ fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
 }
 
 /// Las filas del menu corto: las que aun no existen en este cliente no salen.
-fn menu() -> [(&'static str, Option<Panel>); 6] {
-    [(di("Sistema (Esc)", "System (Esc)"), None), (di("Gremio (G)", "Guild (G)"), Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), (di("Viajar (M)", "Warp (M)"), Some(Panel::Viajar)), (di("Mapa (Tab)", "Map (Tab)"), Some(Panel::Mapa)), (di("Misiones (T)", "Quests (T)"), Some(Panel::Misiones))]
+fn menu() -> [(&'static str, Option<Panel>); 7] {
+    [(di("Sistema (Esc)", "System (Esc)"), None), (di("Gremio (G)", "Guild (G)"), Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), (di("Viajar (M)", "Warp (M)"), Some(Panel::Viajar)), (di("Mapa (Tab)", "Map (Tab)"), Some(Panel::Mapa)), (di("Misiones (T)", "Quests (T)"), Some(Panel::Misiones)), (di("Amigos (F)", "Friends (F)"), Some(Panel::Amigos))]
 }
 
 /// Lo que pulsa el jugador en la pantalla del personaje.
@@ -412,7 +413,7 @@ fn pintar_panel(
         commands.entity(v).try_despawn();
     }
     match *p {
-        Panel::Ninguno | Panel::Mapa => {}
+        Panel::Ninguno | Panel::Mapa | Panel::Amigos => {}
         Panel::Personaje => {
             let datos = ficha_rml(&f, red.elegido());
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "character_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
@@ -609,6 +610,11 @@ fn ordenes(
             "sumar" => {
                 if let Some((a, n)) = o.resto.split_once(' ').and_then(|(a, n)| Some((a.parse::<u8>().ok()?, n.trim().parse::<u16>().ok()?))) {
                     (0..n).for_each(|_| red.enviar(envio::increase_character_stat_point(a)));
+                }
+            }
+            "lanzar" => {
+                if let (Ok(n), Ok((e, mut yo, j, mut g, h))) = (o.resto.trim().parse(), heroe.single_mut()) {
+                    usar(&mut commands, n, None, None, &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &[]);
                 }
             }
             "cazar" | "subir" => {

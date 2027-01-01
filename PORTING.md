@@ -172,4 +172,10 @@ tiempo de espera y las órdenes de la mascota.
 - **Idiomas** (`src/idioma.rs`): español e inglés. Cada texto del programa se escribe junto a su traducción con `di` o `frase!`, así que no
   compila si falta una. Mapas, objetos, monstruos y misiones salen de los datos del original. Empieza con el idioma de Windows y se cambia
   en las opciones sin reiniciar. Los avisos que escribe el servidor llegan en su propio idioma.
+- **Tienda personal** (`src/puestos.rs`): comprobada entre dos clientes, con el zen que pasa de uno a otro. El rótulo sobre el vendedor la
+  abre con un clic. Los precios de otra sesión los guarda el servidor y el cliente no los recibe hasta que se vuelven a poner.
+- **Amigos y cartas** (`src/amigos.rs`): pedir amistad, aceptarla, enviar, recibir y leer, comprobado entre dos clientes. Falta la sala
+  de chat, que necesita conectarse al servidor de chat. Una carta a alguien desconectado se envía, pero en el servidor de prueba en memoria
+  no aparece al entrar; falta verlo con la base de datos.
+- **Mejoras** (`src/estados.rs`) y **carteles de ayuda** (`src/ayuda.rs`): la tira de arriba y la explicación de botones y habilidades.
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

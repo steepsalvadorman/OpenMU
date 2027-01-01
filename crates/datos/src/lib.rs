@@ -6,6 +6,7 @@
 mod archivo;
 pub mod brillo;
 pub mod catalogo;
+pub mod estados;
 pub mod estilos;
 pub mod figura;
 pub mod habilidades;

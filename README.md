@@ -3,7 +3,7 @@
 Entra en el servidor OpenMU con una cuenta, elige o crea un personaje y camina, pelea, sube de nivel, usa objetos, compra, vende,
 guarda en el baul, habla y viaja entre mapas. Usa los datos de `MuMain/src/bin/Data`.
 
-Teclas: clic para caminar, atacar, hablar y recoger; boton derecho para la habilidad elegida (1 a 5); Enter para el chat
+Teclas: clic para caminar, atacar, hablar y recoger; boton derecho para la habilidad elegida (1 a 5); Enter para el chat, I inventario, C personaje, G gremio, P party, F amigos, T misiones, M viajar, Tab mapa y U menu
 (`@nombre texto` susurra); I o V inventario; C personaje; M viajar; Q, W, E y R pociones.
 
 - `crates/datos`: lectura de mapas, modelos, texturas y reglas. Sin motor, sin `unsafe` y con cada archivo tratado como

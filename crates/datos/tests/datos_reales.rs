@@ -195,3 +195,14 @@ fn cada_sonido_esta_en_su_tabla() {
     let toro = m.de(0).unwrap().sonidos.as_deref().unwrap();
     assert!(!s.monstruo(toro, Momento::Ataque).is_empty() && !s.monstruo(toro, Momento::Muerte).is_empty());
 }
+
+#[test]
+fn los_estados_tienen_nombre_en_los_dos_idiomas() {
+    let e = mu_datos::estados::Estados::cargar(&datos()).unwrap();
+    assert!(e.todos().count() > 150);
+    for (n, x) in e.todos().filter(|(_, x)| !x.hidden) {
+        assert!(!x.nombre("es").is_empty() && !x.nombre("en").is_empty(), "{n}");
+    }
+    assert!(e.de(1).is_some_and(|x| !x.malo()));
+    assert_eq!((mu_datos::estados::recorte(1), mu_datos::estados::recorte(81)), ("atlas1-0".into(), "atlas2-0".into()));
+}

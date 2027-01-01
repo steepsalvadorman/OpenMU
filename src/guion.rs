@@ -166,6 +166,7 @@ fn seguir(
                 "i" => manos.tecla(Key::Character("i".into()), KeyCode::KeyI),
                 "p" => manos.tecla(Key::Character("p".into()), KeyCode::KeyP),
                 "g" => manos.tecla(Key::Character("g".into()), KeyCode::KeyG),
+                "f" => manos.tecla(Key::Character("f".into()), KeyCode::KeyF),
                 "t" => manos.tecla(Key::Character("t".into()), KeyCode::KeyT),
                 "u" => manos.tecla(Key::Character("u".into()), KeyCode::KeyU),
                 "m" => manos.tecla(Key::Character("m".into()), KeyCode::KeyM),
@@ -177,6 +178,11 @@ fn seguir(
         "rueda" => {
             let window = manos.ventana.0;
             manos.rueda.write(MouseWheel { unit: MouseScrollUnit::Line, x: 0.0, y: resto.parse().unwrap_or(-1.0), window, phase: TouchPhase::Moved });
+        }
+        "raton" => {
+            if let Some((x, y)) = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?))) {
+                manos.mover(Vec2::new(x, y));
+            }
         }
         "clic" => {
             if let Some((x, y)) = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?))) {

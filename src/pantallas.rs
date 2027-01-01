@@ -1,7 +1,7 @@
 //! Dibuja las pantallas originales que interpreta `mu-rml`: convierte sus cajas en nodos del motor.
 
 use crate::{figuras::Figuras, guion::{Orden, decir}, ventanas::Tapa};
-use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{Justify, LineHeight, LineBreak}};
+use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{EditableText, Justify, LineHeight, LineBreak}};
 use mu_rml::{Caja, Contenido, Estilo, Pantalla, Recorte, Valor, evaluar};
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
@@ -39,6 +39,18 @@ pub struct Suceso {
 #[derive(Component)]
 struct Pulsable(Vec<(String, Vec<Valor>)>, &'static str);
 
+/// Lo que avisa al entrar y salir el raton.
+#[derive(Component)]
+struct Sobre {
+    entra: Vec<(String, Vec<Valor>)>,
+    sale: Vec<(String, Vec<Valor>)>,
+    pantalla: &'static str,
+}
+
+/// Lo que explica una pieza cuando el raton se para en ella.
+#[derive(Component)]
+pub struct Pista(pub String);
+
 /// Lo que responde al apretar, sin esperar a soltar; tambien al pasar por encima con el boton apretado si es para dibujar.
 #[derive(Component)]
 struct Apretable {
@@ -63,6 +75,8 @@ struct Cambia {
 struct Aspecto {
     fondo: Color,
     imagen: Option<(Handle<Image>, Rect, Color)>,
+    /// Los bordes que no se estiran: izquierda, derecha, arriba y abajo.
+    bordes: Option<[f32; 4]>,
 }
 
 #[derive(Resource)]
@@ -94,6 +108,8 @@ impl Plugin for PantallasPlugin {
             .add_observer(pulsar)
             .add_observer(apretar)
             .add_observer(arrastrar)
+            .add_observer(|e: On<PointerOver>, q: Query<&Sobre>, s: MessageWriter<Suceso>| avisar(q.get(e.entity).ok().map(|x| (&x.entra, x.pantalla)), s))
+            .add_observer(|e: On<PointerOut>, q: Query<&Sobre>, s: MessageWriter<Suceso>| avisar(q.get(e.entity).ok().map(|x| (&x.sale, x.pantalla)), s))
             .configure_sets(PostUpdate, (Montar, Adornar).chain().before(bevy::ui::UiSystems::Prepare))
             // Cuando las ventanas ya estan abiertas o cerradas del todo: montar una que se cierra en el mismo instante falla.
             .add_systems(PostUpdate, montar.in_set(Montar))
@@ -269,6 +285,18 @@ pub fn color(t: &str) -> Option<Color> {
     })
 }
 
+/// No tiene ningun texto dentro.
+fn vacia(c: &Caja) -> bool {
+    c.hijos.iter().all(|h| match h {
+        Contenido::Texto(t) => t.trim().is_empty(),
+        Contenido::Caja(c) => vacia(c),
+    })
+}
+
+fn flex_propio(e: &Estilo) -> bool {
+    e.get("display").is_some_and(|d| d.contains("flex"))
+}
+
 fn nodo(e: &Estilo, solo_texto: bool) -> Node {
     let es = |k: &str, v: &str| e.get(k).is_some_and(|x| x == v);
     let flex = es("display", "flex") || es("display", "inline-flex");
@@ -287,7 +315,9 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
         Some("auto" | "scroll") => OverflowAxis::Scroll,
         _ => OverflowAxis::Visible,
     };
-    let crece = e.get("flex").and_then(|f| f.split_whitespace().next()?.parse().ok());
+    // `flex: crece encoge medida`.
+    let flexible = |i: usize| e.get("flex").and_then(|f| f.split_whitespace().nth(i));
+    let crece = flexible(0).and_then(|f| f.parse().ok());
     Node {
         display: match e.get("display").map(String::as_str) {
             Some("none") => Display::None,
@@ -331,7 +361,8 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
             _ => JustifyContent::default(),
         },
         flex_grow: crece.or_else(|| e.get("flex-grow")?.parse().ok()).unwrap_or(0.0),
-        flex_shrink: e.get("flex-shrink").and_then(|f| f.parse().ok()).unwrap_or(1.0),
+        flex_basis: flexible(2).and_then(medida).or_else(|| medida(e.get("flex-basis")?)).unwrap_or(Val::Auto),
+        flex_shrink: e.get("flex-shrink").map(String::as_str).or_else(|| flexible(1)).and_then(|f| f.parse().ok()).unwrap_or(1.0),
         row_gap: e.get("row-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
         column_gap: e.get("column-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
         ..default()
@@ -420,12 +451,26 @@ impl Pintor<'_> {
             }
             Some((h, rect, tinte))
         });
-        Aspecto { fondo, imagen }
+        let (mut imagen, mut bordes) = (imagen, None);
+        // `ninepatch(todo, centro)`: solo se estira el centro.
+        let partes = e.get("decorator").and_then(|d| d.split_once("ninepatch(")?.1.split(')').next()?.split_once(','));
+        if let Some((todo, centro)) = partes
+            && let (Some(t), Some(c)) = (self.pantalla.hoja.recortes.get(todo.trim()).cloned(), self.pantalla.hoja.recortes.get(centro.trim()))
+        {
+            let ([tx, ty, tw, ta], [cx, cy, cw, ca]) = (t.caja, c.caja);
+            bordes = Some([cx - tx, tx + tw - cx - cw, cy - ty, ty + ta - cy - ca]);
+            imagen = self.recorte(&t).map(|(h, r)| (h, r, tinte));
+        }
+        Aspecto { fondo, imagen, bordes }
     }
 
     fn caja(&mut self, p: &mut ChildSpawnerCommands, c: &Caja) {
         let e = &c.estilo;
         if e.get("display").is_some_and(|d| d == "none") || e.get("visibility").is_some_and(|v| v == "hidden") {
+            return;
+        }
+        // Un boton sin texto es de algo que aqui no existe.
+        if c.etiqueta == "button" && c.clases.iter().any(|x| x == "btn") && vacia(c) {
             return;
         }
         let normal = self.aspecto(e);
@@ -449,6 +494,11 @@ impl Pintor<'_> {
         if !c.hijos.is_empty() && c.hijos.iter().all(flota) {
             (n.display, n.flex_wrap, n.align_content) = (Display::Flex, FlexWrap::Wrap, AlignContent::FlexStart);
         }
+        // Una fila de cajas en linea.
+        let en_fila = |h: &Contenido| matches!(h, Contenido::Caja(c) if c.estilo.get("display").is_some_and(|d| d == "inline-block") && !c.estilo.contains_key("float"));
+        if !flex_propio(e) && c.hijos.len() > 1 && c.hijos.iter().all(en_fila) {
+            (n.display, n.flex_wrap, n.align_items) = (Display::Flex, FlexWrap::NoWrap, AlignItems::FlexStart);
+        }
         let borde = e.iter().filter(|(k, _)| k.starts_with("border")).find_map(|(_, v)| v.split_whitespace().find_map(color).or_else(|| color(v)));
         if borde.is_none() {
             n.border = UiRect::ZERO;
@@ -464,12 +514,15 @@ impl Pintor<'_> {
         if let Some((image, rect, color)) = &normal.imagen {
             let d = e.get("decorator").map_or("", String::as_str);
             let (flip_x, flip_y) = (d.contains("flip-horizontal") || d.contains("rotate-180"), d.contains("flip-vertical") || d.contains("rotate-180"));
-            nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode: NodeImageMode::Stretch, flip_x, flip_y, ..default() });
+            let image_mode = normal.bordes.map_or(NodeImageMode::Stretch, |[l, r, t, b]| {
+                NodeImageMode::Sliced(TextureSlicer { border: BorderRect { min_inset: Vec2::new(l, t), max_inset: Vec2::new(r, b) }, max_corner_scale: 1.0, ..default() })
+            });
+            nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode, visual_box: VisualBox::BorderBox, flip_x, flip_y, ..default() });
         }
         if c.etiqueta == "img"
             && let Some(h) = c.atributo("src").filter(|s| !s.is_empty()).and_then(|s| archivo(&self.carpeta.join(s))).and_then(|r| self.figuras.textura(&r, self.imagenes))
         {
-            nuevo.insert(ImageNode { image_mode: NodeImageMode::Stretch, ..ImageNode::new(h) });
+            nuevo.insert(ImageNode { image_mode: NodeImageMode::Stretch, visual_box: VisualBox::BorderBox, ..ImageNode::new(h) });
         }
         if let Some(t) = e.get("transform").and_then(|t| colocar(t, ancho, alto)) {
             nuevo.insert(t);
@@ -487,6 +540,14 @@ impl Pintor<'_> {
             self.campos += 1;
             return;
         }
+        if c.etiqueta == "textarea" {
+            let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
+            crate::ventanas::campo(&mut nuevo, self.campos, 900, false, c.atributo("value").unwrap_or_default(), LETRA, color);
+            nuevo.entry::<EditableText>().and_modify(|mut t| t.allow_newlines = true);
+            nuevo.insert(TextLayout::linebreak(LineBreak::WordBoundary));
+            self.campos += 1;
+            return;
+        }
         // Los objetos los dibuja el juego en 3D sobre su hueco.
         if let Some(i) = c.id.strip_prefix("item_icon_").and_then(|n| n.parse().ok()) {
             nuevo.insert(HuecoIcono(self.nombre, i));
@@ -495,7 +556,16 @@ impl Pintor<'_> {
             nuevo.insert(ZIndex(z as i32));
         }
         let de = |k: &str| -> Vec<_> { c.sucesos.iter().filter(|(n, _)| n == k).flat_map(|(_, l)| l.iter().cloned()).collect() };
-        let (clic, sucesos) = (de("click"), de("mousedown"));
+        let (mut clic, sucesos) = (de("click"), de("mousedown"));
+        // El unico que espera a soltar sin ser un clic es quitarse una mejora.
+        clic.extend(de("mouseup"));
+        let (entra, sale) = (de("mouseover"), de("mouseout"));
+        if sucesos.is_empty() && !(entra.is_empty() && sale.is_empty()) {
+            nuevo.insert(Sobre { entra, sale, pantalla: self.nombre });
+        }
+        if let Some(t) = c.atributo("data-hint").filter(|t| !t.trim().is_empty()) {
+            nuevo.insert(Pista(t.to_owned()));
+        }
         if !sucesos.is_empty() {
             nuevo.insert((Apretable { sucesos, pantalla: self.nombre, arrastra: c.sucesos.iter().any(|(n, _)| n == "mouseover") }, Tapa));
         }
@@ -657,6 +727,12 @@ fn resaltar(mut cambian: Query<(&Hovered, &Cambia, &mut BackgroundColor, Option<
         if let (Some(mut i), Some((imagen, rect, tinte))) = (i, &a.imagen) {
             (i.image, i.rect, i.color) = (imagen.clone(), Some(*rect), *tinte);
         }
+    }
+}
+
+fn avisar(que: Option<(&Vec<(String, Vec<Valor>)>, &'static str)>, mut sucesos: MessageWriter<Suceso>) {
+    if let Some((l, pantalla)) = que {
+        sucesos.write_batch(l.iter().map(|(nombre, argumentos)| Suceso { pantalla, nombre: nombre.clone(), argumentos: argumentos.clone() }));
     }
 }
 

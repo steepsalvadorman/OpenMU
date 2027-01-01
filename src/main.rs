@@ -7,6 +7,8 @@
 mod acciones;
 mod actores;
 mod ajustes;
+mod amigos;
+mod ayuda;
 mod bolsa;
 mod camara;
 mod charla;
@@ -16,6 +18,7 @@ mod combate;
 mod efectos;
 mod ejes;
 mod entrada;
+mod estados;
 mod figuras;
 mod gremio;
 mod guion;
@@ -30,6 +33,7 @@ mod misiones;
 mod mundo;
 mod pantallas;
 mod preparar;
+mod puestos;
 mod sonido;
 mod ventanas;
 mod vestuario;
@@ -190,7 +194,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, idioma::IdiomaPlugin, pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

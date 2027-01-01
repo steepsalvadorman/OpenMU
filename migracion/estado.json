@@ -11641,7 +11641,7 @@
  },
  "pantalla:buff_strip": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Mejoras y males del heroe con su barra y cuenta atras, su explicacion y quitarselos."
  },
  "pantalla:castle_window": {
   "estado": "parcial",
@@ -11737,7 +11737,7 @@
  },
  "pantalla:friend_shell": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Amigos y cartas. Falta la sala de chat: hablar con un amigo es susurrarle."
  },
  "pantalla:gate_switch": {
   "estado": "parcial",
@@ -11825,11 +11825,11 @@
  },
  "pantalla:letter_read": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Leer, responder, borrar y pasar de una a otra. Falta el retrato de quien escribe."
  },
  "pantalla:letter_write": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Escribir y enviar. Falta elegir la postura del retrato."
  },
  "pantalla:loading": {
   "estado": "parcial",
@@ -11917,7 +11917,7 @@
  },
  "pantalla:my_shop": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Poner objetos con precio en zen, abrirla y cerrarla. Falta vender por joyas o WCoin."
  },
  "pantalla:notices": {
   "estado": "parcial",
@@ -11957,7 +11957,7 @@
  },
  "pantalla:purchase_shop": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Ver la tienda de otro jugador, sus precios y comprar."
  },
  "pantalla:quest_progress": {
   "estado": "parcial",

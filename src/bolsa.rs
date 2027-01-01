@@ -25,6 +25,8 @@ use std::collections::BTreeMap;
 pub const PUESTOS: u8 = 12;
 /// Lo que bebe cada tecla: vida, mana, escudo y antidoto, por su numero en el grupo de las pociones.
 pub const POCIONES: [std::ops::RangeInclusive<u16>; 4] = [0..=3, 4..=6, 35..=40, 8..=8];
+/// La tienda personal va detras de la mochila y sus ampliaciones.
+pub const PUESTO: u8 = 204;
 const COLUMNAS: u8 = 8;
 const FILAS: u8 = 8;
 
@@ -38,6 +40,9 @@ pub enum Almacen {
     Ajeno,
     /// Lo puesto en la maquina del caos y las demas mezclas.
     Mezcla,
+    /// La tienda personal propia, y la de otro jugador.
+    Puesto,
+    Escaparate,
 }
 
 impl Almacen {
@@ -49,6 +54,16 @@ impl Almacen {
             Self::Tienda => 5,
             Self::Trato | Self::Ajeno => 1,
             Self::Mezcla => 3,
+            Self::Puesto | Self::Escaparate => 4,
+        }
+    }
+
+    /// El numero de su primera casilla.
+    fn primero(self) -> u8 {
+        match self {
+            Self::Mochila => PUESTOS,
+            Self::Puesto | Self::Escaparate => PUESTO,
+            _ => 0,
         }
     }
 }
@@ -77,6 +92,40 @@ pub struct Bolsa {
     recoge: bool,
     /// El martillo esta en la mano: el siguiente clic repara. Dice si lo hace uno mismo o el herrero.
     repara: Option<bool>,
+    puesto: BTreeMap<u8, Objeto>,
+    pub escaparate: BTreeMap<u8, Objeto>,
+    /// Lo que cuesta cada cosa en la tienda propia y en la que se mira.
+    pub precios: BTreeMap<u8, Precio>,
+    pub costes: BTreeMap<u8, Precio>,
+    quitado: Option<(u8, Objeto)>,
+    precio_pedido: std::sync::Arc<AtomicU32>,
+    /// La tienda propia esta abierta, y como se llama.
+    pub atiende: bool,
+    pub rotulo: String,
+    pub rotulo_ajeno: String,
+    /// De quien es la tienda que se mira.
+    pub vendedor: Option<(u16, String)>,
+}
+
+/// Un precio de una tienda personal: zen, u objetos si `cuantos` no es cero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Precio {
+    pub zen: u32,
+    pub tipo: u16,
+    pub cuantos: u16,
+}
+
+impl Precio {
+    fn texto(self, c: &Catalogos) -> String {
+        let moneda = |m: &str| format!("{} {m}", dinero(self.zen).0);
+        match (self.cuantos, self.tipo) {
+            (0, 0xFFF0) => moneda("WCoin C"),
+            (0, 0xFFF1) => moneda("WCoin P"),
+            (0, 0xFFF2) => moneda(di("puntos Goblin", "Goblin points")),
+            (0, _) => moneda("zen"),
+            (n, t) => format!("{n} x {}", c.objetos.objeto((t >> 12) as u8, t & 0xFFF).map_or("?", |o| o.nombre(codigo()))),
+        }
+    }
 }
 
 /// Lo que se sabe de un comercio.
@@ -106,6 +155,25 @@ struct Receta {
 const ESPERA_TRATO: f32 = 1.5;
 
 impl Bolsa {
+    /// Quita de la tienda propia algo que se vendio.
+    pub fn vender(&mut self, hueco: u8) -> Option<Objeto> {
+        self.precios.remove(&hueco);
+        // Lo normal es que el servidor lo haya quitado justo antes.
+        self.puesto.remove(&hueco).or_else(|| self.quitado.take().filter(|q| q.0 == hueco).map(|q| q.1))
+    }
+
+    /// Cierra todo y conserva lo que es del jugador.
+    fn recoger(&mut self) -> Self {
+        Self {
+            mochila: std::mem::take(&mut self.mochila),
+            puesto: std::mem::take(&mut self.puesto),
+            precios: std::mem::take(&mut self.precios),
+            rotulo: std::mem::take(&mut self.rotulo),
+            atiende: self.atiende,
+            ..Default::default()
+        }
+    }
+
     fn de(&mut self, a: Almacen) -> &mut BTreeMap<u8, Objeto> {
         match a {
             Almacen::Mochila => &mut self.mochila,
@@ -114,10 +182,12 @@ impl Bolsa {
             Almacen::Trato => &mut self.ofrecido,
             Almacen::Ajeno => &mut self.ajeno,
             Almacen::Mezcla => &mut self.mezclado,
+            Almacen::Puesto => &mut self.puesto,
+            Almacen::Escaparate => &mut self.escaparate,
         }
     }
 
-    fn ver(&self, a: Almacen) -> &BTreeMap<u8, Objeto> {
+    pub fn ver(&self, a: Almacen) -> &BTreeMap<u8, Objeto> {
         match a {
             Almacen::Mochila => &self.mochila,
             Almacen::Baul => &self.baul,
@@ -125,6 +195,8 @@ impl Bolsa {
             Almacen::Trato => &self.ofrecido,
             Almacen::Ajeno => &self.ajeno,
             Almacen::Mezcla => &self.mezclado,
+            Almacen::Puesto => &self.puesto,
+            Almacen::Escaparate => &self.escaparate,
         }
     }
 
@@ -236,7 +308,7 @@ fn recibir(
     };
     for Recibido(m) in recibidos.read() {
         if let Some(l) = juego::CharacterInventory::leer(m) {
-            bolsa.mochila = Objeto::lista(l.items(), l.item_count()).into_iter().collect();
+            (bolsa.puesto, bolsa.mochila) = Objeto::lista(l.items(), l.item_count()).into_iter().partition(|(h, _)| *h >= PUESTO);
         } else if juego::InventoryMoneyUpdate::leer(m).is_some() {
             // Lo lleva la ficha. Comparte codigo con el siguiente, que lo tomaria por un hueco.
         } else if let Some(a) = juego::ItemAddedToInventory::leer(m).filter(|a| a.inventory_slot() < 0xFD) {
@@ -256,6 +328,7 @@ fn recibir(
                 1 => Almacen::Trato,
                 2 => Almacen::Baul,
                 3 => Almacen::Mezcla,
+                _ if a.target_slot() >= PUESTO => Almacen::Puesto,
                 _ => Almacen::Mochila,
             };
             if let Some((de, hueco)) = bolsa.moviendo.take() {
@@ -264,12 +337,27 @@ fn recibir(
                 if de == Almacen::Trato || destino == Almacen::Trato {
                     bolsa.reofrecer(&red);
                 }
+                let precio = if de == Almacen::Puesto { bolsa.precios.remove(&hueco) } else { None };
+                match (destino, precio) {
+                    // El servidor guarda el precio con el objeto.
+                    (Almacen::Puesto, Some(p)) => _ = bolsa.precios.insert(a.target_slot(), p),
+                    (Almacen::Puesto, None) => poner_precio(&bolsa, &mut dialogos, a.target_slot()),
+                    _ => {}
+                }
             }
             if let Some((o, _)) = Objeto::leer(a.item_data()) {
                 bolsa.de(destino).insert(a.target_slot(), o);
             }
         } else if let Some(r) = juego::ItemRemoved::leer(m) {
             bolsa.mochila.remove(&r.inventory_slot());
+            bolsa.quitado = bolsa.puesto.remove(&r.inventory_slot()).map(|o| (r.inventory_slot(), o));
+        } else if let Some(r) = juego::PlayerShopSetItemPriceResponse::leer(m) {
+            if r.result() == 1 {
+                let zen = bolsa.precio_pedido.load(Ordering::Relaxed);
+                bolsa.precios.insert(r.inventory_slot(), Precio { zen, tipo: 0, cuantos: 0 });
+            } else {
+                charla.decir(if r.result() == 4 { di("Te falta nivel para tener una tienda", "Your level is too low to have a store") } else { di("No se pudo poner ese precio", "That price could not be set") }, "error");
+            }
         } else if let Some(r) = juego::ItemDropResponse::leer(m) {
             if r.success() {
                 bolsa.mochila.remove(&r.inventory_slot());
@@ -325,7 +413,7 @@ fn recibir(
         } else if let Some(r) = juego::TradeRequestAnswer::leer(m) {
             if r.accepted() {
                 let t = Trato { quien: r.name(), nivel: r.trade_partner_level(), ..default() };
-                *bolsa = Bolsa { mochila: std::mem::take(&mut bolsa.mochila), visible: true, abierto: Some(Almacen::Trato), trato: Some(t), ..default() };
+                *bolsa = Bolsa { visible: true, abierto: Some(Almacen::Trato), trato: Some(t), ..bolsa.recoger() };
             } else {
                 charla.decir(di("El otro jugador no quiere comerciar ahora", "The other player does not want to trade now"), "error");
             }
@@ -358,7 +446,7 @@ fn recibir(
             }
         } else if let Some(f) = juego::TradeFinished::leer(m) {
             if bolsa.trato.is_some() {
-                *bolsa = Bolsa { mochila: std::mem::take(&mut bolsa.mochila), ..default() };
+                *bolsa = bolsa.recoger();
             }
             charla.decir(match f.result() {
                 1 => di("Comercio terminado", "Trade completed"),
@@ -483,7 +571,8 @@ fn dinero(zen: u32) -> (String, &'static str) {
 }
 
 /// Las casillas de una rejilla: el color de las ocupadas y cuantos hay en cada monton.
-fn rejilla(b: &Bolsa, a: Almacen, primero: u8, filas: u8, c: &Catalogos) -> Valor {
+pub fn rejilla(b: &Bolsa, a: Almacen, filas: u8, c: &Catalogos) -> Valor {
+    let primero = a.primero();
     let celdas = (0..COLUMNAS * filas).map(|i| {
         let h = primero + i;
         let dueno = objeto_en(b, Hueco(a, h), c);
@@ -540,7 +629,7 @@ fn mezcla_rml(b: &Bolsa, c: &Catalogos, textos: &Mezclas) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(8.0)),
         ("title", titulo.into()),
-        ("grid_cells", rejilla(b, Almacen::Mezcla, 0, 4, c)),
+        ("grid_cells", rejilla(b, Almacen::Mezcla, 4, c)),
         ("show_recipe", true.into()),
         ("recipe_ready", receta.is_some().into()),
         ("recipe_line1", nombre.into()),
@@ -572,8 +661,8 @@ fn trato_rml(b: &Bolsa, c: &Catalogos, yo: &str) -> Valor {
         ("text_px", Valor::Numero(8.0)),
         ("big_text_px", Valor::Numero(9.0)),
         ("title", di("Comercio", "Trade").into()),
-        ("partner_cells", rejilla(b, Almacen::Ajeno, 0, 4, c)),
-        ("grid_cells", rejilla(b, Almacen::Trato, 0, 4, c)),
+        ("partner_cells", rejilla(b, Almacen::Ajeno, 4, c)),
+        ("grid_cells", rejilla(b, Almacen::Trato, 4, c)),
         ("your_guild_visible", false.into()),
         ("your_id_text", t.quien.as_str().into()),
         ("your_level_text", frase!("Nivel {}", "Level {}", t.nivel).into()),
@@ -616,26 +705,35 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             ("gold_text".into(), zen.clone().into()),
             ("gold_tier".into(), tono.into()),
             ("slot_states".into(), vec![Valor::from(""); 12].into()),
+            ("exit_tooltip".into(), di("Cerrar (I)", "Close (I)").into()),
+            ("repair_tooltip".into(), di("Reparar", "Repair").into()),
+            ("myshop_tooltip".into(), di("Tienda personal", "Personal store").into()),
             ("repair_visible".into(), true.into()),
             ("myshop_visible".into(), true.into()),
-            ("grid_cells".into(), rejilla(&b, Almacen::Mochila, PUESTOS, FILAS, &catalogos)),
+            ("grid_cells".into(), rejilla(&b, Almacen::Mochila, FILAS, &catalogos)),
         ])));
         match b.abierto {
             Some(Almacen::Baul) => quiero.push(("storage", 190.0, Valor::mapa([
                 letra,
                 ("title".into(), di("Baúl", "Vault").into()),
+                ("insert_tooltip".into(), di("Guardar zen", "Store zen").into()),
+                ("take_tooltip".into(), di("Sacar zen", "Take out zen").into()),
                 ("zen_text".into(), dinero(b.zen_baul).0.into()),
                 ("zen_tier".into(), dinero(b.zen_baul).1.into()),
-                ("grid_cells".into(), rejilla(&b, Almacen::Baul, 0, 15, &catalogos)),
+                ("grid_cells".into(), rejilla(&b, Almacen::Baul, 15, &catalogos)),
             ]))),
+            Some(Almacen::Puesto) => quiero.push(("my_shop", 190.0, crate::puestos::propia(&b, &catalogos))),
+            Some(Almacen::Escaparate) => quiero.push(("purchase_shop", 190.0, crate::puestos::ajena(&b, &catalogos))),
             Some(Almacen::Mezcla) => quiero.push(("mix_inventory", 190.0, mezcla_rml(&b, &catalogos, &textos))),
             Some(Almacen::Trato | Almacen::Ajeno) => quiero.push(("trade", 190.0, trato_rml(&b, &catalogos, yo.single().map_or("", |j| &j.nombre)))),
             Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
                 letra,
                 ("title".into(), di("Tienda", "Shop").into()),
+                ("repair_tooltip".into(), di("Reparar", "Repair").into()),
+                ("repair_all_tooltip".into(), di("Reparar lo que llevas puesto", "Repair what you wear").into()),
                 ("repair_visible".into(), true.into()),
                 ("repair_all_label".into(), di("Reparar todo", "Repair all").into()),
-                ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 0, 15, &catalogos)),
+                ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 15, &catalogos)),
             ]))),
             None => {}
         }
@@ -684,16 +782,18 @@ fn decorar(
             "trade" if p.id == "partner_grid" || (p.id == "celda" && p.numero < 32) => Almacen::Ajeno,
             "trade" => Almacen::Trato,
             "mix_inventory" => Almacen::Mezcla,
+            "my_shop" => Almacen::Puesto,
+            "purchase_shop" => Almacen::Escaparate,
             _ => continue,
         };
-        let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
+        let primero = a.primero();
         let mut poner = |h: u8, o: &Objeto, n: Node| {
             // Lo que se lleva en la mano queda como una sombra en su sitio.
             let imagen = iconos.de(lustre(o), b.en_mano == Some((a, h)));
             commands.spawn((imagen, n, Pickable::IGNORE, ChildOf(e)));
         };
         if matches!(p.id.as_str(), "item_grid" | "partner_grid") {
-            for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero) {
+            for (h, o) in b.ver(a).iter().filter(|(h, _)| **h >= primero && (a != Almacen::Mochila || **h < PUESTOS + COLUMNAS * FILAS)) {
                 let i = h - primero;
                 let t = catalogos.objetos.objeto(o.grupo, o.numero);
                 let (w, al) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
@@ -758,7 +858,7 @@ struct Llevado;
 
 /// Los botones de estas pantallas.
 fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Red>, mut dialogos: ResMut<Dialogos>) {
-    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop" | "trade" | "mix_inventory")) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "my_inventory" | "storage" | "npc_shop" | "trade" | "mix_inventory" | "my_shop" | "purchase_shop")) {
         match s.nombre.as_str() {
             "mix_inventory_mix_click" => {
                 if let Some(r) = b.receta {
@@ -769,7 +869,12 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
                     );
                 }
             }
-            "window_close" | "my_inventory_exit_click" | "trade_exit_click" => cerrar(&mut b, &red),
+            "my_inventory_myshop_click" => match b.abierto {
+                None => b.abierto = Some(Almacen::Puesto),
+                Some(Almacen::Puesto) => b.abierto = None,
+                _ => {}
+            },
+            "window_close" | "my_inventory_exit_click" | "trade_exit_click" | "my_shop_exit_click" | "purchase_shop_exit_click" => cerrar(&mut b, &red),
             "my_inventory_repair_click" => b.repara = if b.repara.is_none() { Some(true) } else { None },
             "npc_shop_repair_click" => b.repara = if b.repara.is_none() { Some(false) } else { None },
             // 255 es todo lo que se lleva puesto.
@@ -796,7 +901,7 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
     }
 }
 
-fn cerrar(b: &mut Bolsa, red: &Red) {
+pub fn cerrar(b: &mut Bolsa, red: &Red) {
     // Como en el original, primero hay que recoger lo que queda en la mezcla.
     if b.abierto == Some(Almacen::Mezcla) && !b.mezclado.is_empty() {
         return;
@@ -804,7 +909,13 @@ fn cerrar(b: &mut Bolsa, red: &Red) {
     b.visible = false;
     (b.en_mano, b.repara) = (None, None);
     match b.abierto.take() {
-        None => {}
+        // La tienda propia sigue atendiendo con la ventana cerrada.
+        None | Some(Almacen::Puesto) => {}
+        Some(Almacen::Escaparate) => {
+            if let Some((id, nombre)) = b.vendedor.take() {
+                red.enviar(envio::player_shop_close_other(id, &nombre));
+            }
+        }
         // Lo ofrecido vuelve cuando el servidor lo confirma.
         Some(Almacen::Trato | Almacen::Ajeno) => red.enviar(envio::trade_cancel()),
         Some(Almacen::Mezcla) => red.enviar(envio::crafting_dialog_close_request()),
@@ -815,7 +926,7 @@ fn cerrar(b: &mut Bolsa, red: &Red) {
 /// El objeto que ocupa una casilla, aunque empiece en otra.
 fn objeto_en(b: &Bolsa, Hueco(a, h): Hueco, c: &Catalogos) -> Option<u8> {
     let lista = b.ver(a);
-    let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
+    let primero = a.primero();
     if h < primero || lista.contains_key(&h) {
         return lista.contains_key(&h).then_some(h);
     }
@@ -855,8 +966,18 @@ fn mover(b: &mut Bolsa, red: &Red, de: (Almacen, u8), a: (Almacen, u8)) {
     red.enviar(envio::item_move_request_extended(de.0.numero(), de.1, a.0.numero(), a.1));
 }
 
+/// Pregunta cuanto pedir por algo de la tienda propia.
+fn poner_precio(b: &Bolsa, dialogos: &mut Dialogos, hueco: u8) {
+    let pedido = b.precio_pedido.clone();
+    dialogos.pedir(di("¿Por cuánto zen lo vendes?", "How much zen do you sell it for?"), move |t| {
+        let n = crate::dialogos::cifras(t).filter(|n| *n > 0)?;
+        pedido.store(n, Ordering::Relaxed);
+        Some(envio::player_shop_set_item_price_extended(n, 0, 0, hueco))
+    });
+}
+
 /// Clic: coger y dejar. Boton derecho: usar, ponerse o quitarse. En una tienda, comprar y vender.
-fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, red: Option<Res<Red>>) {
+fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, red: Option<Res<Red>>, mut dialogos: ResMut<Dialogos>, mut charla: ResMut<crate::charla::Charla>) {
     let Some(red) = red else { return };
     let Ok(&hueco) = huecos.get(clic.entity) else { return };
     let hay = objeto_en(&b, hueco, &c);
@@ -869,8 +990,23 @@ fn pulsar(clic: On<PointerClick>, huecos: Query<&Hueco>, mut b: ResMut<Bolsa>, c
         }
         return;
     }
+    let puesto = Almacen::Puesto;
+    if b.atiende && (hueco.0 == puesto || b.en_mano.is_some_and(|m| m.0 == puesto)) {
+        charla.decir(di("Cierra la tienda para cambiar lo que vende", "Close the store to change what it sells"), "error");
+        b.en_mano = None;
+        return;
+    }
     match (hueco.0, hay, b.en_mano) {
         (Almacen::Ajeno, ..) => {}
+        (Almacen::Escaparate, Some(h), None) => {
+            if let (Some((id, quien)), Some(o)) = (&b.vendedor, b.escaparate.get(&h)) {
+                let precio = b.costes.get(&h).map_or(String::new(), |p| p.texto(&c));
+                let lineas = vec![di("¿Comprar este objeto?", "Buy this item?").into(), nombre(o, &c), precio];
+                dialogos.preguntar(lineas, Accion::Enviar(envio::player_shop_item_buy_request(*id, quien, h)), Accion::Nada);
+            }
+        }
+        (Almacen::Escaparate, ..) => {}
+        (Almacen::Puesto, Some(h), None) if derecho => poner_precio(&b, &mut dialogos, h),
         (Almacen::Tienda, Some(h), None) => red.enviar(envio::buy_item_from_npc_request(h)),
         (Almacen::Tienda, _, Some((Almacen::Mochila, h))) => {
             (b.moviendo, b.en_mano) = (Some((Almacen::Mochila, h)), None);
@@ -964,14 +1100,26 @@ fn describir(o: &Objeto, c: &Catalogos) -> String {
 
 fn mirar(sobre: On<PointerOver>, huecos: Query<&Hueco>, b: Res<Bolsa>, c: Res<Catalogos>, ventana: Single<&Window, With<PrimaryWindow>>, escala: Res<UiScale>, mut detalle: Query<(&mut Text, &mut Node), With<Detalle>>) {
     let Ok((mut t, mut n)) = detalle.single_mut() else { return };
-    let o = huecos.get(sobre.entity).ok().and_then(|h| b.ver(h.0).get(&objeto_en(&b, *h, &c)?));
-    let Some(o) = o else {
+    let o = huecos.get(sobre.entity).ok().and_then(|h| {
+        let i = objeto_en(&b, *h, &c)?;
+        let precio = match h.0 {
+            Almacen::Puesto => Some(b.precios.get(&i)),
+            Almacen::Escaparate => Some(b.costes.get(&i)),
+            _ => None,
+        };
+        Some((b.ver(h.0).get(&i)?, precio))
+    });
+    let Some((o, precio)) = o else {
         if huecos.contains(sobre.entity) {
             n.display = Display::None;
         }
         return;
     };
     t.0 = describir(o, &c);
+    if let Some(p) = precio {
+        let p = p.map_or_else(|| di("¿? (botón derecho para ponerlo)", "? (right click to set it)").to_owned(), |p| p.texto(&c));
+        t.0 = format!("{}\n{}", frase!("Precio: {p}", "Price: {p}"), t.0);
+    }
     if let Some(p) = ventana.cursor_position() {
         n.display = Display::Flex;
         // A la izquierda del raton: las ventanas estan a la derecha.
@@ -1087,6 +1235,12 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
             "ofrecer" => {
                 if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
                     mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Trato, a));
+                }
+            }
+            "puesto" => {
+                if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
+                    (b.visible, b.abierto) = (true, Some(Almacen::Puesto));
+                    mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Puesto, a));
                 }
             }
             "trato" => decir(&serde_json::json!({"trato": b.trato.as_ref().map(|t| format!("{t:?}")), "ofrecido": b.ofrecido.len(), "ajeno": b.ajeno.values().map(|o| nombre(o, &c)).collect::<Vec<_>>(), "mochila": b.mochila.len()})),
