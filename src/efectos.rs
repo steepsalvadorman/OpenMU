@@ -815,9 +815,9 @@ fn estelar(g: &Guiones, p: &Estela, reloj: f32, origen: Vec3, juntos: &mut HashM
     let repite = leer(yo, s.repite) != 0.0;
     let al_reves = leer(yo, s.al_reves) as i32;
     let mezcla = match leer(yo, s.mezcla) as i32 {
-        1 => RECORTE,
-        2 => RESTA,
-        3 => SUAVE,
+        2 => RECORTE,
+        3 => RESTA,
+        4 => SUAVE,
         _ => SUMA,
     };
     let textura = leer(yo, s.textura) as i32;

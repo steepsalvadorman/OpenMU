@@ -28,6 +28,8 @@ enum Clase {
     Escarabajo,
     /// El de Icaro: una cinta de luz.
     Cinta,
+    /// Los que vuelan muy por debajo en Icaro.
+    Dragon,
 }
 
 /// Lo que hace un pajaro.
@@ -117,7 +119,7 @@ fn de_bandada(mundo: u16, i: usize, heroe: Vec3, segura: bool, azar: &mut Azar) 
         1 | 4 => Clase::Murcielago,
         3 => Clase::Mariposa,
         11..=17 | 52 => Clase::Cuervo,
-        10 if i >= 3 => Clase::Cinta,
+        10 => if i >= 3 { Clase::Cinta } else { Clase::Dragon },
         7 | 67 if !segura && heroe.y < 12_800.0 => Clase::Banco(2 + u8::from(azar.unidad() < 0.5)),
         _ => return None,
     })
@@ -128,13 +130,14 @@ fn archivo(c: Clase) -> Option<String> {
         Clase::Pajaro => "Object1/Bird01.glb".into(),
         Clase::Cuervo => "Object12/Crow01.glb".into(),
         Clase::Murcielago => "Object2/Bat01.glb".into(),
-        Clase::Mariposa => "Object1/Butterfly01.glb".into(),
-        Clase::Banco(n) => format!("Object8/Fish{n:02}.glb"),
+        Clase::Mariposa => "Object1/Butterfly01.glb#luz".into(),
+        Clase::Banco(n) => format!("Object8/Fish{n:02}.glb#luz"),
         Clase::Pez(1) => "Object1/Fish01.glb".into(),
-        Clase::Pez(n) => format!("Object8/Fish{n:02}.glb"),
+        Clase::Pez(n) => format!("Object8/Fish{n:02}.glb{}", if n >= 8 { "#suma" } else { "" }),
         Clase::Rata => "Object2/Rat01.glb".into(),
         Clase::Cucaracha => "Object7/Bug01.glb".into(),
         Clase::Escarabajo => "Object9/Bug02.glb".into(),
+        Clase::Dragon => "Monster/Monster32.glb#icaro".into(),
         Clase::Cinta => return None,
     })
 }
@@ -172,6 +175,10 @@ fn nacer(
         match clase {
             Clase::Mariposa => a.velocidad = 0.3,
             Clase::Banco(_) => (a.velocidad, a.vira) = (if otro < 90.0 { 0.3 } else { 0.25 }, 15.0),
+            Clase::Dragon => {
+                a.pos = Vec3::new(centro.x + al(4000.0) - 2000.0, centro.y + al(4000.0) - 2000.0, centro.z - 600.0);
+                (a.escala, a.velocidad, a.vira, a.giro) = ((al(3.0) + 6.0) * 0.05, (al(10.0) + 10.0) * 0.02, (al(10.0) + 10.0) * 0.05, al(360.0));
+            }
             Clase::Cinta => (a.velocidad, a.vida, a.pos.z, a.giro, a.vuelo) = (2.2, 9600.0, centro.z, al(360.0), Vuelo::Posado),
             _ => {}
         }
@@ -201,19 +208,25 @@ fn nacer(
         });
     }
     for a in nuevos {
-        let (clase, sitio, giro, velocidad, escala) = (a.clase, a.pos, a.giro, a.velocidad, a.escala);
+        let (clase, sitio, giro, velocidad) = (a.clase, a.pos, a.giro, a.velocidad);
         let mut e = commands.spawn((a, Transform::from_translation(pos(sitio.x, sitio.y, sitio.z)).with_scale(Vec3::splat(0.001)), Visibility::default()));
         if let Some(esqueleto) = archivo(clase) {
             let rapidez = match clase {
                 Clase::Pez(_) | Clase::Rata | Clase::Cucaracha | Clase::Escarabajo => velocidad * 0.5,
+                Clase::Dragon => 0.5,
                 _ => 1.0,
             };
-            e.insert((Figurante { esqueleto, sombra: Sombra::Ninguna, ..default() }, Gesto { accion: usize::from(clase == Clase::Cucaracha), velocidad: rapidez * 25.0, repite: true }));
+            let accion = match clase {
+                Clase::Dragon => 7,
+                Clase::Cucaracha => 1,
+                _ => 0,
+            };
+            e.insert((Figurante { esqueleto, sombra: Sombra::Ninguna, ..default() }, Gesto { accion, velocidad: rapidez * 25.0, repite: true }));
         }
         let t = guiones().tipos;
         let estela = match clase {
             Clase::Cinta => Some((t.cinta, 1, 25.0)),
-            Clase::Escarabajo => Some((t.energia, 4, 30.0 * escala / escala)),
+            Clase::Escarabajo => Some((t.energia, 4, 30.0)),
             _ => None,
         };
         if let Some((tipo, sub, escala)) = estela {
@@ -324,7 +337,7 @@ fn vivir(
                 let d: Vec3 = rotar([a.velocidad * avanza, 0.0, a.sube], &matriz([0.0, 0.0, a.giro])).into();
                 a.pos += d * t;
                 a.rumbo = a.pos.truncate() + d.truncate() * 3.0;
-                a.vive &= r.unidad() * 512.0 >= t;
+                a.vive &= a.clase == Clase::Dragon || r.unidad() * 512.0 >= t;
             }
             if agua && a.vida <= 0.0 && terreno.mapa.atributo(heroe.casilla().0, heroe.casilla().1) == ZONA_SEGURA {
                 (a.giro, a.vida) = ((a.giro + 180.0) % 360.0, 10.0);
@@ -333,7 +346,7 @@ fn vivir(
             a.vive &= a.choques < 2;
             a.vida -= t;
         }
-        a.vive &= a.pos.truncate().distance(centro) < 1500.0;
+        a.vive &= a.pos.truncate().distance(centro) < if a.clase == Clase::Dragon { 4000.0 } else { 1500.0 };
         if let (Some(posado), Some(mut g)) = (posa, gesto) {
             g.set_if_neq(Gesto { accion: usize::from(posado), ..*g });
         }

@@ -706,6 +706,8 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
             (minimo, maximo) = (minimo.min(p), maximo.max(p));
         }
         let junto = m.textura.and_then(|t| mu_datos::hallar(&dir.join(t)));
+        // Algunos modelos no dicen su ruta: suele estar a su lado.
+        let junto = junto.or_else(|| ["jpg", "png"].iter().find_map(|e| mu_datos::hallar(&dir.join(format!("{nombre}.{e}")))));
         let textura = junto.or_else(|| {
             let iguales = indice.get(&nombre.to_lowercase())?;
             iguales.iter().find(|p| p.parent() == Some(dir)).or_else(|| iguales.first()).cloned()
@@ -1136,7 +1138,18 @@ impl Plugin for FigurasPlugin {
             let estilo = m.estilo.as_deref().or_else(|| catalogos.monstruos.estilo_de(&archivo)).and_then(|e| estilos.de(e, &serde_json::Map::new())).map(Arc::new);
             Some((figura, Variante { archivo, estilo, brilla: m.brilla.clone(), brillo: m.brillo }))
         });
-        let variantes = variantes.collect();
+        // Los peces y las mariposas llevan toda su luz (`LightEnable` apagado), y los del fondo de Atlans suman la suya.
+        let claros = |archivo: String, suma: bool| {
+            let capa = Capa { de_donde: Luz::Llana, ..Capa::simple(Tipo::Textura) };
+            let figura = format!("{archivo}#{}", if suma { "suma" } else { "luz" });
+            let estilo = (!suma).then(|| Arc::new(Estilo { capas: vec![capa] }));
+            (figura, Variante { archivo, estilo, brilla: suma.then(|| Mallas::Solo(vec![Malla::Numero(0)])), brillo: 0.5 })
+        };
+        let peces = [2, 3, 8, 9].map(|n| claros(format!("Object8/Fish{n:02}.glb"), n >= 8));
+        // Los dragones que vuelan por debajo de Icaro.
+        let oscura = Capa { luz: [0.02, 0.05, 0.15].map(Numero::Fijo), de_donde: Luz::Propia, ..Capa::simple(Tipo::Textura) };
+        let dragon = ("Monster/Monster32.glb#icaro".to_owned(), Variante { archivo: "Monster/Monster32.glb".into(), estilo: Some(Arc::new(Estilo { capas: vec![oscura] })), brilla: None, brillo: 1.0 });
+        let variantes = variantes.chain([dragon]).chain(peces).chain([claros("Object1/Butterfly01.glb".into(), false)]).collect();
         let de_monstruos = catalogos.monstruos.con_estilo().filter_map(|(a, n)| Some((a.to_owned(), estilos.de(n, &serde_json::Map::new())?)));
         let de_objetos = catalogos
             .objetos
