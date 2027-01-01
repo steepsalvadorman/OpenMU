@@ -80,7 +80,7 @@ pub struct EnSuelo {
 
 /// Lo que el heroe va a recoger al llegar.
 #[derive(Resource, Default)]
-struct Recoger(Option<u16>);
+pub struct Recoger(pub Option<u16>);
 
 #[derive(Component)]
 struct Ventana;
@@ -143,7 +143,7 @@ fn recibir(
 ) {
     let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), nombre: String, modelo: Option<&str>, giro: [f32; 3]| {
         for (e, _) in suelo.iter().filter(|(_, s)| s.id == id) {
-            commands.entity(e).despawn();
+            commands.entity(e).try_despawn();
         }
         let c = crate::actores::centro((x.into(), y.into()));
         let Some(t) = &terreno else { return };
@@ -236,7 +236,7 @@ fn recibir(
 fn limpiar_suelo(mut commands: Commands, mut llegadas: MessageReader<Llegada>, suelo: Query<Entity, With<EnSuelo>>) {
     if llegadas.read().last().is_some() {
         for e in &suelo {
-            commands.entity(e).despawn();
+            commands.entity(e).try_despawn();
         }
     }
 }
@@ -322,7 +322,7 @@ fn pintar(
     viejas: Query<Entity, With<Ventana>>,
 ) {
     for v in &viejas {
-        commands.entity(v).despawn();
+        commands.entity(v).try_despawn();
     }
     if !b.visible {
         return;
@@ -624,7 +624,7 @@ fn carteles(
     }
     for (e, c, mut n) in &mut carteles {
         let Ok(t) = lugares.get(c.0) else {
-            commands.entity(e).despawn();
+            commands.entity(e).try_despawn();
             continue;
         };
         if let Ok(p) = camara.0.world_to_viewport(camara.1, t.translation() + Vec3::Y * 0.4) {

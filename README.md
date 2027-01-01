@@ -1,7 +1,10 @@
 # Cliente de MU en Rust
 
-Entra en el servidor OpenMU con una cuenta, elige o crea un personaje y camina por el mapa viendo a otros jugadores, NPC y
-monstruos. Usa los datos de `MuMain/src/bin/Data`. Aun no se puede pelear ni usar objetos.
+Entra en el servidor OpenMU con una cuenta, elige o crea un personaje y camina, pelea, sube de nivel, usa objetos, compra, vende,
+guarda en el baul, habla y viaja entre mapas. Usa los datos de `MuMain/src/bin/Data`.
+
+Teclas: clic para caminar, atacar, hablar y recoger; boton derecho para la habilidad elegida (1 a 5); Enter para el chat
+(`@nombre texto` susurra); I o V inventario; C personaje; M viajar; Q, W, E y R pociones.
 
 - `crates/datos`: lectura de mapas, modelos, texturas y reglas. Sin motor, sin `unsafe` y con cada archivo tratado como
   no fiable.

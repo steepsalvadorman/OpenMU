@@ -274,12 +274,12 @@ fn vestir(
     for (e, a, j, antes) in &jugadores {
         let f = vestuario::jugador(&j.aspecto, a.estado, &catalogos.objetos);
         if antes != Some(&f) {
-            commands.entity(e).insert(f);
+            commands.entity(e).try_insert(f);
         }
     }
     for (e, c) in &criaturas {
         if let Some(f) = catalogos.monstruos.de(c.numero).and_then(|m| vestuario::monstruo(m, &catalogos.objetos)) {
-            commands.entity(e).insert(f);
+            commands.entity(e).try_insert(f);
         }
     }
 }
@@ -298,7 +298,7 @@ fn gestos(
             if !h.termino() && !a.estado.anda {
                 continue;
             }
-            commands.entity(e).remove::<Una>();
+            commands.entity(e).try_remove::<Una>();
         }
         let nuevo = if let Some(j) = jugador {
             vestuario::postura(&j.aspecto, a.estado, &catalogos.objetos)

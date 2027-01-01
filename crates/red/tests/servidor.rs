@@ -3,7 +3,7 @@
 //! Necesita OpenMU encendido: `MU_SERVIDOR=localhost cargo test -p mu-red --test servidor`. Sin esa variable no hace nada.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use mu_red::{Aspecto, Conexion, paquetes::{envio, juego}, sesion};
+use mu_red::{Aspecto, Conexion, Objeto, paquetes::{envio, juego}, sesion};
 
 fn entrar(servidor: &str, cuenta: &str) -> (Conexion, String) {
     let b = sesion::conectar(servidor, sesion::PUERTO, None).unwrap();
@@ -107,4 +107,78 @@ fn dos_jugadores_se_ven_y_caminan() {
 
     drop(b);
     a.esperar(|p| juego::MapObjectOutOfScope::leer(p)?.objects().any(|o| o.id() & 0x7FFF == id).then_some(())).unwrap();
+}
+
+#[test]
+fn la_mochila_el_suelo_el_chat_y_los_viajes() {
+    let Ok(servidor) = std::env::var("MU_SERVIDOR") else {
+        println!("sin MU_SERVIDOR: no se prueba");
+        return;
+    };
+    let (c, nombre) = entrar(&servidor, "test6");
+    c.enviar(envio::select_character(&nombre)).unwrap();
+    // La ficha y la mochila llegan en cualquier orden.
+    let (ficha, bolsa) = (std::cell::Cell::new(None), std::cell::RefCell::new(None));
+    c.esperar(|p| {
+        if let Some(i) = juego::CharacterInformationExtended::leer(p) {
+            ficha.set(Some((i.x(), i.y(), i.current_health(), i.maximum_health(), i.money())));
+        }
+        if let Some(l) = juego::CharacterInventory::leer(p) {
+            let objetos = Objeto::lista(l.items(), l.item_count());
+            assert_eq!(objetos.len(), usize::from(l.item_count()), "algun objeto no se entendio");
+            *bolsa.borrow_mut() = Some(objetos);
+        }
+        (ficha.get().is_some() && bolsa.borrow().is_some()).then_some(())
+    })
+    .unwrap();
+    let (x, y, vida, tope, zen) = ficha.get().unwrap();
+    let bolsa = bolsa.into_inner().unwrap();
+    assert!(vida > 0 && vida <= tope);
+    c.enviar(envio::client_ready_after_map_change()).unwrap();
+
+    // Mueve una joya a un hueco libre y la devuelve a su sitio.
+    let (hueco, joya) = bolsa.iter().find(|(h, o)| *h >= 12 && (o.grupo, o.numero) == (14, 13)).expect("sin Joya de Bendicion").clone();
+    // La ultima fila suele estar vacia; lo ocupado se rechaza sin danos.
+    let libre = (12..76).rev().find(|l| bolsa.iter().all(|(h, _)| h != l)).unwrap();
+    for (de, a) in [(hueco, libre), (libre, hueco)] {
+        c.enviar(envio::item_move_request_extended(0, de, 0, a)).unwrap();
+        let movido = c
+            .esperar(|p| {
+                // El mensaje de fallo comparte codigo: su almacen es 255.
+                let m = juego::ItemMoved::leer(p)?;
+                Some((m.target_storage_type() != 0xFF).then(|| (m.target_slot(), Objeto::leer(m.item_data()).map(|o| o.0))))
+            })
+            .unwrap()
+            .expect("el servidor rechazo el movimiento");
+        assert_eq!(movido, (a, Some(joya.clone())));
+    }
+
+    // La tira y la recoge.
+    c.enviar(envio::drop_item_request(x, y, hueco)).unwrap();
+    let id = c
+        .esperar(|p| {
+            let d = juego::ItemsDropped::leer(p)?;
+            Objeto::suelo(d.items(), d.item_count()).into_iter().find(|s| s.3.grupo == 14 && s.3.numero == 13).map(|s| s.0)
+        })
+        .unwrap();
+    c.enviar(envio::pickup_item_request(id)).unwrap();
+    let recogida = c
+        .esperar(|p| juego::ItemAddedToInventory::leer(p).filter(|a| a.inventory_slot() < 0xFD).and_then(|a| Objeto::leer(a.item_data())))
+        .unwrap();
+    assert_eq!(recogida.0, joya);
+
+    // Lo que se dice vuelve con el nombre de quien lo dijo, tildes incluidas.
+    c.enviar(envio::public_chat_message(&nombre, "¿qué tal, señor?")).unwrap();
+    let dicho = c.esperar(|p| juego::ChatMessage::leer(p).map(|m| (m.sender(), m.message()))).unwrap();
+    assert_eq!(dicho, (nombre, "¿qué tal, señor?".to_owned()));
+
+    // Viaja a Noria y vuelve a Lorencia, pagando.
+    for (destino, mapa) in [(3, 3), (2, 0)] {
+        c.enviar(envio::warp_command_request(0, destino)).unwrap();
+        let llegada = c.esperar(|p| juego::MapChangedExtended::leer(p).map(|m| m.map_number())).unwrap();
+        assert_eq!(llegada, mapa);
+        c.enviar(envio::client_ready_after_map_change()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(600));
+    }
+    assert!(zen >= 4000, "las cuentas de prueba tienen zen de sobra");
 }

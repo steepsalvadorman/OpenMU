@@ -211,7 +211,7 @@ fn gesticular(commands: &mut Commands, e: Entity, j: &Jugador, g: &mut Gesto, h:
         h.reiniciar();
     }
     *g = Gesto { accion, velocidad: v, repite: false };
-    commands.entity(e).insert(Una);
+    commands.entity(e).try_insert(Una);
     claves / v
 }
 
@@ -227,7 +227,7 @@ fn escribir(
 ) {
     if teclas.just_pressed(KeyCode::Escape) {
         for (e, _) in &cuadros {
-            commands.entity(e).despawn();
+            commands.entity(e).try_despawn();
         }
         return;
     }
@@ -239,7 +239,7 @@ fn escribir(
         if let Some(t) = campo {
             hablar(&red, &t.value().into_iter().collect::<String>());
         }
-        commands.entity(e).despawn();
+        commands.entity(e).try_despawn();
         foco.clear();
         return;
     }
@@ -329,7 +329,7 @@ fn pintar_panel(
     viejos: Query<Entity, With<VentanaPanel>>,
 ) {
     for v in &viejos {
-        commands.entity(v).despawn();
+        commands.entity(v).try_despawn();
     }
     let sitio = Node { position_type: PositionType::Absolute, left: px(0), top: px(20), width: px(190), ..default() };
     match *p {
@@ -490,7 +490,7 @@ fn ordenes(
     (charla, viajes, saberes): (Res<Charla>, Res<Viajes>, Res<Saberes>),
     ficha: Res<Ficha>,
     catalogos: Res<Catalogos>,
-    mias: Res<MisHabilidades>,
+    mut mias: ResMut<MisHabilidades>,
     mut objetivo: ResMut<Objetivo>,
     otros: Query<(&Actor, &crate::actores::Criatura), (Without<Heroe>, Without<crate::combate::Muerto>)>,
     mut heroe: Query<(Entity, &mut Actor, &Jugador, &mut Gesto, Option<&mut Huesos>), With<Heroe>>,
@@ -498,12 +498,14 @@ fn ordenes(
     terreno: Res<Terreno>,
     bolsa: Res<crate::bolsa::Bolsa>,
     mut andar: MessageWriter<crate::actores::Andar>,
+    (suelo, mut recoger): (Query<&crate::bolsa::EnSuelo>, ResMut<crate::bolsa::Recoger>),
 ) {
     for o in recibidas.read() {
         match o.nombre.as_str() {
             "decir" => hablar(&red, &o.resto),
             "charla" => decir(&serde_json::json!(charla.lineas.iter().rev().take(8).map(|l| &l.0).collect::<Vec<_>>())),
             "habilidades" => decir(&serde_json::json!(mias.lista.iter().map(|(i, n)| (i, n, saberes.0.de(*n).map(|h| (h.nombre("es"), format!("{:?}", h.uso))))).collect::<Vec<_>>())),
+            "elegir" => mias.elegida = o.resto.trim().parse().ok(),
             "viajes" => decir(&serde_json::json!(viajes.0.iter().map(|v| (v.indice, &v.nombre, v.nivel, v.zen)).collect::<Vec<_>>())),
             "viajar" => red.enviar(envio::warp_command_request(0, o.resto.trim().parse().unwrap_or_default())),
             "sumar" => {
@@ -530,7 +532,7 @@ fn ordenes(
         caza.cuidado = 0.5;
         cuidarse(&red, &ficha, &bolsa);
         // Cada tramo de niveles tiene su sitio: el primero que admite el servidor y tiene monstruos de su talla.
-        let meta = [(260, 34), (150, 21), (90, 13), (60, 17), (30, 8), (12, 4)].into_iter().find(|(n, _)| ficha.nivel >= *n);
+        let meta = [(260, 34), (150, 21), (90, 13), (60, 17), (30, 8), (12, 4)].into_iter().find(|(n, i)| ficha.nivel >= *n && viajes.0.iter().any(|v| v.indice == *i && ficha.zen >= v.zen && ficha.nivel >= v.nivel));
         if let Some((_, indice)) = meta.filter(|m| caza.viaja && caza.lugar != m.1) {
             caza.lugar = indice;
             red.enviar(envio::warp_command_request(0, indice));
@@ -543,6 +545,14 @@ fn ordenes(
         .filter(|(_, c)| catalogos.monstruos.de(c.numero).is_some_and(|m| m.clase == mu_datos::monstruos::Clase::Monster))
         .filter(|(a, _)| !a.estado.segura)
         .min_by(|a, b| a.0.pos.distance(yo.pos).total_cmp(&b.0.pos.distance(yo.pos)));
+    // El zen paga los viajes: lo recoge entre un monstruo y otro.
+    if objetivo.0.is_none() && ficha.zen < 1_000_000 {
+        let zen = suelo.iter().find(|s| s.nombre.ends_with("Zen") && crate::actores::centro(s.casilla).distance(yo.pos) < 600.0);
+        if let Some(z) = zen {
+            recoger.0 = recoger.0.or(Some(z.id));
+            return;
+        }
+    }
     // Sin nada que cazar, o atascado con lo que ve, se va a otra parte.
     if objetivo.0.is_none() && (cerca.is_none() || yo.estado.segura || caza.sin_ver > 12.0) {
         if yo.camino.is_empty() {

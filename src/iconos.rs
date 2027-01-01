@@ -68,7 +68,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<I
         *quedan -= 1;
         if *quedan == 0 {
             for e in entidades.drain(..) {
-                commands.entity(e).despawn();
+                commands.entity(e).try_despawn();
             }
             iconos.ahora = None;
         }

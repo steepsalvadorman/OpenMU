@@ -89,3 +89,20 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
 - **Las cinco piezas de un personaje comparten un esqueleto**, como en el original; antes cada una animaba el suyo.
 - El usuario y la clave viajan con el cifrado del MU, cuyas claves son públicas. Para abrir el servidor a internet hace falta otra
   protección.
+
+## Verificación de la fase 3
+
+| Comprobación | Resultado |
+|---|---|
+| Objetos, suelo, chat y viajes contra el servidor | Prueba automática: mueve una joya y la devuelve, la tira y la recoge, habla con tildes y viaja a Noria y vuelta |
+| Combate | Jugando: daño, fallos, muerte del monstruo y experiencia, contra el servidor real |
+| Tienda y baúl | Jugando: comprar resta el precio, vender lo suma, guardar y sacar |
+| Atributos, pociones, equipo | Jugando: repartir puntos, beber, quitarse y ponerse armadura con sus requisitos |
+| Reset | Jugando: con nivel 400 y 10 millones de zen, vuelve a la lista en nivel 1 |
+
+Errores que salieron al probar, ya corregidos: la raíz del esqueleto avanzaba al andar y el personaje se veía desplazado; la mochila
+llegaba antes que el mapa y se perdía; y el juego se cerraba, en la versión de desarrollo, si alguien cambiaba de ropa mientras se montaba su
+arma.
+
+**Falta de la fase 3:** sockets y opciones detalladas de los objetos, reparar, mover zen al baúl, ampliaciones de la mochila, mezclas, diálogos de
+misiones, el gesto exacto de cada habilidad y probar las de área.

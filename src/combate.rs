@@ -187,7 +187,7 @@ fn golpear(commands: &mut Commands, e: Entity, gesto: &mut Gesto, huesos: Option
         h.reiniciar();
     }
     *gesto = Gesto { accion, velocidad, repite: false };
-    commands.entity(e).insert(Una);
+    commands.entity(e).try_insert(Una);
 }
 
 fn atacar(
@@ -342,7 +342,7 @@ fn recibir(
             };
             golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad * CUADROS);
             if id != red.yo() {
-                commands.entity(e).insert(Muerto(Timer::from_seconds(3.0, TimerMode::Once)));
+                commands.entity(e).try_insert(Muerto(Timer::from_seconds(3.0, TimerMode::Once)));
             }
         } else if let Some(s) = juego::ObjectAnimation::leer(m) {
             let id = s.object_id() & 0x7FFF;
@@ -389,7 +389,7 @@ fn subir_danos(
     for (e, mut d, mut n, mut c) in &mut danos {
         d.edad += tiempo.delta_secs();
         if d.edad > 1.1 {
-            commands.entity(e).despawn();
+            commands.entity(e).try_despawn();
             continue;
         }
         if let Ok(p) = camara.0.world_to_viewport(camara.1, d.lugar + Vec3::Y * d.edad * 0.9) {

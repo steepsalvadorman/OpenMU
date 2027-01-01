@@ -12,7 +12,7 @@ use bevy::{
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
 use mu_datos::{Error, Figura, Textura, estilos::{Capa, Estilo, Tipo}, figura::Postura, textura::Marcas};
-use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
+use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
 const MEZCLA: f32 = 0.18;
@@ -345,7 +345,10 @@ fn montar(
     cambiados: Query<Entity, Changed<Figurante>>,
     figurantes: Query<(&Figurante, Option<&Children>, Option<&Gesto>)>,
     montajes: Query<(), With<Montaje>>,
+    padres: Query<&ChildOf>,
 ) {
+    // Lo que se desmonta en esta pasada, con todo lo que cuelga de ello.
+    let mut sueltos: HashSet<Entity> = HashSet::new();
     for e in &cambiados {
         if !pendientes.contains(&e) {
             pendientes.push(e);
@@ -354,12 +357,17 @@ fn montar(
     let figuras = figuras.bypass_change_detection();
     pendientes.retain(|&e| {
         let Ok((f, hijos, gesto)) = figurantes.get(e) else { return false };
+        // Un arma cuyo dueno se acaba de volver a montar: ya tiene otra en su lugar.
+        if padres.iter_ancestors(e).any(|p| sueltos.contains(&p)) {
+            return false;
+        }
         // Se piden todos antes de esperar a ninguno.
         let cuerpo = figuras.pedir(&f.esqueleto);
         let piezas: Vec<_> = f.piezas.iter().map(|p| figuras.pedir(p)).collect();
         let (Some(cuerpo), Some(piezas)) = (cuerpo, piezas.into_iter().collect::<Option<Vec<_>>>()) else { return true };
         for h in hijos.into_iter().flatten().filter(|h| montajes.contains(**h)) {
-            commands.entity(*h).despawn();
+            sueltos.insert(*h);
+            commands.entity(*h).try_despawn();
         }
         let Some(cuerpo) = cuerpo else { return false };
         let raiz = commands.spawn((Montaje, Transform::from_matrix(cuerpo.figura.raiz), Visibility::default(), ChildOf(e))).id();
@@ -404,7 +412,7 @@ fn montar(
                 ChildOf(*hueso),
             ));
         }
-        commands.entity(e).insert(Huesos {
+        commands.entity(e).try_insert(Huesos {
             fuente: cuerpo,
             juntas,
             accion: gesto.map_or(0, |g| g.accion),
@@ -413,7 +421,7 @@ fn montar(
             resto: 0.0,
         });
         if gesto.is_none() {
-            commands.entity(e).insert(Gesto::default());
+            commands.entity(e).try_insert(Gesto::default());
         }
         false
     });
