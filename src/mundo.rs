@@ -478,6 +478,20 @@ fn atender(
             if id == red.yo {
                 red.enviado = None;
             }
+        } else if let Some(s) = juego::LogoutResponse::leer(&m) {
+            // 0 cierra el juego, 1 vuelve a los personajes y 2 a los servidores.
+            for e in red.actores.drain().map(|(_, e)| e) {
+                commands.entity(e).try_despawn();
+            }
+            red.elegido = None;
+            red.enviado = None;
+            if s.type_() == 1 {
+                red.enviar(envio::request_character_list(0));
+            } else {
+                commands.remove_resource::<Red>();
+                fase.set(Fase::Entrada);
+                return;
+            }
         } else {
             otros.write(Recibido(m));
         }

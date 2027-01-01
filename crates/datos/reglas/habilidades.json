@@ -1,0 +1,1550 @@
+{
+"1": {
+"tipo": "DirectHit",
+"a": ""
+},
+"2": {
+"tipo": "DirectHit",
+"a": ""
+},
+"3": {
+"tipo": "DirectHit",
+"a": ""
+},
+"4": {
+"tipo": "DirectHit",
+"a": ""
+},
+"5": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"6": {
+"tipo": "Other",
+"a": ""
+},
+"7": {
+"tipo": "DirectHit",
+"a": ""
+},
+"8": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"9": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"10": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"11": {
+"tipo": "DirectHit",
+"a": ""
+},
+"12": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"13": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"14": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"15": {
+"tipo": "Other",
+"a": ""
+},
+"16": {
+"tipo": "Buff",
+"a": ""
+},
+"17": {
+"tipo": "DirectHit",
+"a": ""
+},
+"18": {
+"tipo": "Buff",
+"a": ""
+},
+"19": {
+"tipo": "DirectHit",
+"a": ""
+},
+"20": {
+"tipo": "DirectHit",
+"a": ""
+},
+"21": {
+"tipo": "DirectHit",
+"a": ""
+},
+"22": {
+"tipo": "DirectHit",
+"a": ""
+},
+"23": {
+"tipo": "DirectHit",
+"a": ""
+},
+"24": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"26": {
+"tipo": "Regeneration",
+"a": ""
+},
+"27": {
+"tipo": "Buff",
+"a": ""
+},
+"28": {
+"tipo": "Buff",
+"a": ""
+},
+"30": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"31": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"32": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"33": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"34": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"35": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"36": {
+"tipo": "SummonMonster",
+"a": ""
+},
+"38": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"39": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"40": {
+"tipo": "DirectHit",
+"a": ""
+},
+"41": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"42": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"43": {
+"tipo": "DirectHit",
+"a": "ExplicitWithImplicitInRange"
+},
+"44": {
+"tipo": "DirectHit",
+"a": ""
+},
+"45": {
+"tipo": "DirectHit",
+"a": ""
+},
+"46": {
+"tipo": "DirectHit",
+"a": ""
+},
+"47": {
+"tipo": "DirectHit",
+"a": ""
+},
+"48": {
+"tipo": "Buff",
+"a": "ImplicitParty"
+},
+"49": {
+"tipo": "DirectHit",
+"a": ""
+},
+"50": {
+"tipo": "DirectHit",
+"a": ""
+},
+"51": {
+"tipo": "DirectHit",
+"a": ""
+},
+"52": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"55": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"56": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"57": {
+"tipo": "DirectHit",
+"a": ""
+},
+"58": {
+"tipo": "Other",
+"a": ""
+},
+"60": {
+"tipo": "DirectHit",
+"a": ""
+},
+"61": {
+"tipo": "DirectHit",
+"a": "ExplicitWithImplicitInRange"
+},
+"62": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"63": {
+"tipo": "Other",
+"a": ""
+},
+"64": {
+"tipo": "Buff",
+"a": "ImplicitParty"
+},
+"65": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"66": {
+"tipo": "DirectHit",
+"a": "ExplicitWithImplicitInRange"
+},
+"67": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"68": {
+"tipo": "Other",
+"a": ""
+},
+"69": {
+"tipo": "DirectHit",
+"a": ""
+},
+"70": {
+"tipo": "DirectHit",
+"a": ""
+},
+"71": {
+"tipo": "DirectHit",
+"a": ""
+},
+"72": {
+"tipo": "DirectHit",
+"a": ""
+},
+"73": {
+"tipo": "DirectHit",
+"a": ""
+},
+"74": {
+"tipo": "DirectHit",
+"a": ""
+},
+"76": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"77": {
+"tipo": "Buff",
+"a": ""
+},
+"78": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"79": {
+"tipo": "DirectHit",
+"a": ""
+},
+"150": {
+"tipo": "Other",
+"a": ""
+},
+"200": {
+"tipo": "DirectHit",
+"a": ""
+},
+"201": {
+"tipo": "DirectHit",
+"a": ""
+},
+"202": {
+"tipo": "DirectHit",
+"a": ""
+},
+"203": {
+"tipo": "DirectHit",
+"a": ""
+},
+"204": {
+"tipo": "DirectHit",
+"a": ""
+},
+"210": {
+"tipo": "DirectHit",
+"a": ""
+},
+"211": {
+"tipo": "DirectHit",
+"a": ""
+},
+"212": {
+"tipo": "DirectHit",
+"a": ""
+},
+"213": {
+"tipo": "DirectHit",
+"a": ""
+},
+"214": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"215": {
+"tipo": "AreaSkillExplicitTarget",
+"a": "Explicit"
+},
+"217": {
+"tipo": "Buff",
+"a": ""
+},
+"218": {
+"tipo": "Buff",
+"a": ""
+},
+"219": {
+"tipo": "Buff",
+"a": ""
+},
+"221": {
+"tipo": "Buff",
+"a": ""
+},
+"222": {
+"tipo": "Buff",
+"a": ""
+},
+"223": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"224": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"225": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"230": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"232": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"233": {
+"tipo": "Buff",
+"a": "ImplicitPlayer"
+},
+"234": {
+"tipo": "Regeneration",
+"a": ""
+},
+"235": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"236": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"237": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"238": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"239": {
+"tipo": "DirectHit",
+"a": ""
+},
+"250": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"251": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"252": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"253": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"260": {
+"tipo": "DirectHit",
+"a": ""
+},
+"261": {
+"tipo": "DirectHit",
+"a": ""
+},
+"262": {
+"tipo": "DirectHit",
+"a": ""
+},
+"263": {
+"tipo": "DirectHit",
+"a": ""
+},
+"264": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"265": {
+"tipo": "DirectHit",
+"a": ""
+},
+"266": {
+"tipo": "Buff",
+"a": "ImplicitPlayer"
+},
+"267": {
+"tipo": "Buff",
+"a": "ImplicitParty"
+},
+"268": {
+"tipo": "Buff",
+"a": "ImplicitParty"
+},
+"269": {
+"tipo": "DirectHit",
+"a": ""
+},
+"270": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"300": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"301": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"302": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"303": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"304": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"305": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"306": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"307": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"308": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"309": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"310": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"311": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"312": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"313": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"314": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"315": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"316": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"317": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"318": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"319": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"320": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"321": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"322": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"323": {
+"tipo": "DirectHit",
+"a": ""
+},
+"324": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"325": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"326": {
+"tipo": "DirectHit",
+"a": ""
+},
+"327": {
+"tipo": "DirectHit",
+"a": ""
+},
+"328": {
+"tipo": "DirectHit",
+"a": ""
+},
+"329": {
+"tipo": "DirectHit",
+"a": ""
+},
+"330": {
+"tipo": "DirectHit",
+"a": ""
+},
+"331": {
+"tipo": "DirectHit",
+"a": ""
+},
+"332": {
+"tipo": "DirectHit",
+"a": ""
+},
+"333": {
+"tipo": "DirectHit",
+"a": ""
+},
+"334": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"335": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"336": {
+"tipo": "DirectHit",
+"a": ""
+},
+"337": {
+"tipo": "DirectHit",
+"a": ""
+},
+"338": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"339": {
+"tipo": "DirectHit",
+"a": ""
+},
+"340": {
+"tipo": "DirectHit",
+"a": ""
+},
+"341": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"342": {
+"tipo": "DirectHit",
+"a": ""
+},
+"343": {
+"tipo": "DirectHit",
+"a": ""
+},
+"344": {
+"tipo": "DirectHit",
+"a": ""
+},
+"345": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"346": {
+"tipo": "DirectHit",
+"a": ""
+},
+"347": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"348": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"349": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"350": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"351": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"352": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"353": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"354": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"355": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"356": {
+"tipo": "DirectHit",
+"a": ""
+},
+"357": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"358": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"359": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"360": {
+"tipo": "DirectHit",
+"a": ""
+},
+"361": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"362": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"363": {
+"tipo": "DirectHit",
+"a": ""
+},
+"364": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"366": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"367": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"368": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"369": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"370": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"371": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"372": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"373": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"374": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"375": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"377": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"378": {
+"tipo": "DirectHit",
+"a": ""
+},
+"379": {
+"tipo": "DirectHit",
+"a": ""
+},
+"380": {
+"tipo": "DirectHit",
+"a": ""
+},
+"381": {
+"tipo": "DirectHit",
+"a": ""
+},
+"382": {
+"tipo": "DirectHit",
+"a": ""
+},
+"383": {
+"tipo": "DirectHit",
+"a": ""
+},
+"384": {
+"tipo": "DirectHit",
+"a": ""
+},
+"385": {
+"tipo": "DirectHit",
+"a": ""
+},
+"386": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"387": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"388": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"389": {
+"tipo": "DirectHit",
+"a": ""
+},
+"390": {
+"tipo": "DirectHit",
+"a": ""
+},
+"391": {
+"tipo": "DirectHit",
+"a": ""
+},
+"392": {
+"tipo": "DirectHit",
+"a": ""
+},
+"393": {
+"tipo": "DirectHit",
+"a": ""
+},
+"394": {
+"tipo": "DirectHit",
+"a": ""
+},
+"395": {
+"tipo": "DirectHit",
+"a": ""
+},
+"397": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"398": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"399": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"400": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"401": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"402": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"403": {
+"tipo": "DirectHit",
+"a": ""
+},
+"404": {
+"tipo": "DirectHit",
+"a": ""
+},
+"405": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"406": {
+"tipo": "DirectHit",
+"a": ""
+},
+"407": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"409": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"410": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"411": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"412": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"413": {
+"tipo": "DirectHit",
+"a": ""
+},
+"414": {
+"tipo": "DirectHit",
+"a": ""
+},
+"415": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"416": {
+"tipo": "DirectHit",
+"a": ""
+},
+"417": {
+"tipo": "DirectHit",
+"a": ""
+},
+"418": {
+"tipo": "DirectHit",
+"a": ""
+},
+"419": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"420": {
+"tipo": "DirectHit",
+"a": ""
+},
+"421": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"422": {
+"tipo": "DirectHit",
+"a": ""
+},
+"423": {
+"tipo": "DirectHit",
+"a": ""
+},
+"424": {
+"tipo": "DirectHit",
+"a": ""
+},
+"425": {
+"tipo": "DirectHit",
+"a": ""
+},
+"426": {
+"tipo": "DirectHit",
+"a": ""
+},
+"427": {
+"tipo": "DirectHit",
+"a": ""
+},
+"428": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"429": {
+"tipo": "DirectHit",
+"a": ""
+},
+"430": {
+"tipo": "DirectHit",
+"a": ""
+},
+"431": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"432": {
+"tipo": "DirectHit",
+"a": ""
+},
+"433": {
+"tipo": "DirectHit",
+"a": ""
+},
+"434": {
+"tipo": "DirectHit",
+"a": ""
+},
+"435": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"436": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"437": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"438": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"439": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"440": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"441": {
+"tipo": "Buff",
+"a": ""
+},
+"442": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"443": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"445": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"446": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"447": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"448": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"449": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"450": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"451": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"452": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"453": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"454": {
+"tipo": "DirectHit",
+"a": ""
+},
+"455": {
+"tipo": "AreaSkillExplicitTarget",
+"a": "Explicit"
+},
+"456": {
+"tipo": "DirectHit",
+"a": ""
+},
+"457": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"458": {
+"tipo": "DirectHit",
+"a": ""
+},
+"459": {
+"tipo": "DirectHit",
+"a": ""
+},
+"460": {
+"tipo": "DirectHit",
+"a": ""
+},
+"461": {
+"tipo": "DirectHit",
+"a": ""
+},
+"462": {
+"tipo": "DirectHit",
+"a": ""
+},
+"463": {
+"tipo": "DirectHit",
+"a": ""
+},
+"465": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"466": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"467": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"468": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"469": {
+"tipo": "DirectHit",
+"a": ""
+},
+"470": {
+"tipo": "DirectHit",
+"a": ""
+},
+"471": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"472": {
+"tipo": "DirectHit",
+"a": ""
+},
+"473": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"475": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"476": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"478": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"479": {
+"tipo": "DirectHit",
+"a": ""
+},
+"480": {
+"tipo": "DirectHit",
+"a": ""
+},
+"481": {
+"tipo": "DirectHit",
+"a": ""
+},
+"482": {
+"tipo": "DirectHit",
+"a": ""
+},
+"483": {
+"tipo": "DirectHit",
+"a": ""
+},
+"484": {
+"tipo": "DirectHit",
+"a": ""
+},
+"485": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"486": {
+"tipo": "DirectHit",
+"a": ""
+},
+"487": {
+"tipo": "DirectHit",
+"a": ""
+},
+"488": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"489": {
+"tipo": "DirectHit",
+"a": ""
+},
+"490": {
+"tipo": "DirectHit",
+"a": ""
+},
+"491": {
+"tipo": "DirectHit",
+"a": ""
+},
+"492": {
+"tipo": "DirectHit",
+"a": ""
+},
+"493": {
+"tipo": "DirectHit",
+"a": ""
+},
+"494": {
+"tipo": "DirectHit",
+"a": ""
+},
+"495": {
+"tipo": "DirectHit",
+"a": ""
+},
+"496": {
+"tipo": "DirectHit",
+"a": ""
+},
+"497": {
+"tipo": "DirectHit",
+"a": ""
+},
+"504": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"505": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"506": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"507": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"508": {
+"tipo": "DirectHit",
+"a": ""
+},
+"509": {
+"tipo": "DirectHit",
+"a": ""
+},
+"510": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"511": {
+"tipo": "DirectHit",
+"a": ""
+},
+"512": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"513": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"514": {
+"tipo": "DirectHit",
+"a": ""
+},
+"515": {
+"tipo": "DirectHit",
+"a": ""
+},
+"516": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"517": {
+"tipo": "DirectHit",
+"a": ""
+},
+"518": {
+"tipo": "DirectHit",
+"a": ""
+},
+"519": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"520": {
+"tipo": "DirectHit",
+"a": ""
+},
+"521": {
+"tipo": "DirectHit",
+"a": ""
+},
+"522": {
+"tipo": "DirectHit",
+"a": ""
+},
+"523": {
+"tipo": "AreaSkillAutomaticHits",
+"a": ""
+},
+"524": {
+"tipo": "DirectHit",
+"a": ""
+},
+"526": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"527": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"528": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"529": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"530": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"531": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"532": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"533": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"534": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"535": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"536": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"538": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"539": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"551": {
+"tipo": "DirectHit",
+"a": ""
+},
+"552": {
+"tipo": "DirectHit",
+"a": ""
+},
+"554": {
+"tipo": "DirectHit",
+"a": ""
+},
+"555": {
+"tipo": "DirectHit",
+"a": ""
+},
+"557": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"558": {
+"tipo": "DirectHit",
+"a": ""
+},
+"559": {
+"tipo": "DirectHit",
+"a": ""
+},
+"560": {
+"tipo": "AreaSkillExplicitTarget",
+"a": ""
+},
+"568": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"569": {
+"tipo": "DirectHit",
+"a": ""
+},
+"571": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"572": {
+"tipo": "DirectHit",
+"a": ""
+},
+"573": {
+"tipo": "DirectHit",
+"a": ""
+},
+"578": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"579": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"580": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"581": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"582": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"583": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"584": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"585": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"586": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"587": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"588": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"589": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"590": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"591": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"592": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"599": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"600": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"601": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"602": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"603": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"604": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"605": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"606": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"607": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"608": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"609": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"610": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"611": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"612": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"613": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"614": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"615": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"616": {
+"tipo": "PassiveBoost",
+"a": ""
+},
+"617": {
+"tipo": "PassiveBoost",
+"a": ""
+}
+}

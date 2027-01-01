@@ -7,6 +7,7 @@ mod archivo;
 pub mod catalogo;
 pub mod estilos;
 pub mod figura;
+pub mod habilidades;
 pub mod mapa;
 pub mod modelo;
 pub mod monstruos;

@@ -83,6 +83,11 @@ fn el_jugador_tiene_sus_huesos_y_acciones() {
     assert_eq!((f.huesos.len(), f.acciones.len()), (60, 284));
     assert_eq!(f.huesos[47].nombre, "Bone05");
     assert_eq!(f.acciones[4].claves, 7);
+    // Andando, la raiz no se mueve del sitio y la clave que cierra la vuelta es como la primera.
+    let anda = &f.acciones[15];
+    assert_eq!(anda.claves, 6);
+    assert!((0..=6).all(|k| anda.postura(0, k as f32).unwrap().mover.truncate().distance(anda.postura(0, 0.0).unwrap().mover.truncate()) < 1e-3));
+    assert!((1..40).all(|h| anda.postura(h, 6.0).unwrap().girar.dot(anda.postura(h, 0.0).unwrap().girar).abs() > 0.995));
     // Cada accion vuelve al principio, y un instante imposible no la rompe.
     let a = &f.acciones[1];
     assert!(a.postura(20, 6.0).unwrap().girar.dot(a.postura(20, 0.0).unwrap().girar).abs() > 0.9999);

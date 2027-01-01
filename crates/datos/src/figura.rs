@@ -215,7 +215,17 @@ impl Figura {
                 }
             }
             let claves = entero(&format!("/animations/{}/extras/bmd_keys", a.index())).and_then(|k| usize::try_from(k).ok());
-            acciones.push(Accion { claves: claves.unwrap_or(muestras).clamp(1, muestras), huesos: huesos.len(), posturas });
+            let mut claves = claves.unwrap_or(muestras).clamp(1, muestras);
+            // Al andar, el hueso raiz avanza con el paso. El original lo deja en su sitio, porque a los personajes los mueve el
+            // juego, y da la vuelta una clave antes: la ultima repite a la primera, pero adelantada.
+            if extra.pointer(&format!("/animations/{}/extras/lock_positions", a.index())).and_then(|l| l.as_bool()) == Some(true) {
+                let primera = posturas.first().map_or(Vec3::ZERO, |p: &Postura| p.mover);
+                for p in posturas.iter_mut().step_by(huesos.len()) {
+                    (p.mover.x, p.mover.y) = (primera.x, primera.y);
+                }
+                claves = claves.saturating_sub(1).max(1);
+            }
+            acciones.push(Accion { claves, huesos: huesos.len(), posturas });
         }
 
         let mut mallas = vec![];

@@ -241,7 +241,11 @@ fn limpiar_suelo(mut commands: Commands, mut llegadas: MessageReader<Llegada>, s
     }
 }
 
-fn teclas(teclas: Res<ButtonInput<KeyCode>>, mut b: ResMut<Bolsa>, red: Res<Red>) {
+fn teclas(teclas: Res<ButtonInput<KeyCode>>, foco: Res<bevy::input_focus::InputFocus>, cuadros: Query<(), With<crate::ventanas::Cuadro>>, mut b: ResMut<Bolsa>, red: Res<Red>) {
+    // Mientras se escribe, las letras son letras.
+    if foco.get().is_some_and(|f| cuadros.contains(f)) {
+        return;
+    }
     let cerrar = teclas.just_pressed(KeyCode::Escape) && b.visible;
     if cerrar || teclas.any_just_pressed([KeyCode::KeyI, KeyCode::KeyV]) {
         b.visible = !b.visible && !cerrar;

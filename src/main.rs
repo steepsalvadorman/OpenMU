@@ -6,6 +6,7 @@ mod acciones;
 mod actores;
 mod bolsa;
 mod camara;
+mod charla;
 mod combate;
 mod efectos;
 mod ejes;
@@ -149,7 +150,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)
