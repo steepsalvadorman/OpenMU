@@ -24,11 +24,17 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Los tejados desaparecen al entrar en una casa
 - [ ] Ventanas que faltan por comparar: baúl, comercio, mezclas, tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
 - [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
-- [x] Comparados con el original 13 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra, Atlans, Torre perdida, Tarkán, Ícaro, Aída, Kanturu, Ruinas de Kanturu, Elveland y Karutan
-- [ ] De esos mapas falta: los rayos y las estelas (`CreateJoint`), los efectos con modelo propio (`CreateEffect`), el reflejo metálico de 52 objetos (las lámparas de las Ruinas de Kanturu) y los monstruos demasiado oscuros de Ícaro
-- [ ] Mapas que aún no se compararon: Arena, Plaza del Diablo, castillos, Crywolf, Raklion, pantano, Vulcanus, santuarios y demás
+- [x] Comparados con el original 25 puntos de 18 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra (2), Atlans (3), Torre perdida (2), Arena, Tarkán (2), Ícaro, Aída (2), Kanturu (3), Ruinas de Kanturu, Elveland (2), Pantano, Raklion y Karutan
+- [x] Cómo se dibuja cada objeto (reflejos, mallas que suman luz, las que corren y las que laten) y lo que sueltan 241 monstruos también salen del código traducido; los rayos y estelas (`CreateJoint`), igual
+- [x] La luz: los objetos grandes reciben más, las luces del suelo se suman sin tope y una capa con luz propia no se oscurece
+- [x] Los monstruos llevan su malla luminosa, su estilo (los dorados), su sombra y su equipo excelente
+- [x] Animales del ambiente: pájaros, murciélagos, mariposas, cuervos, ratas, bichos, peces, y las cintas y dragones de Ícaro. Aparecen creciendo, no aclarándose, y no dan la sombra tenue del original
+- [x] Los daños y «Miss» con las cifras del original, y el orbe de vida verde con veneno
+- [ ] Los efectos con modelo propio (`CreateEffect`): nube del veneno, piedras que caen, mariposas de Aída y de Kanturu, portales de Noria y Devias, y casi todas las habilidades
+- [ ] El reflejo que oscurece (`RENDER_DARK`) de algunos objetos, y el clima que manda el servidor en Crywolf y en los fuertes del Imperio
+- [ ] Mapas que aún no se compararon: Plaza del Diablo, castillos, Kalima, Crywolf, Vulcanus, mercado de Loren y los de eventos
 - [ ] Los iconos con brillo cambian de tono sin parar en el original, y aquí son una foto
-- [ ] Animales del mapa (pájaros, peces, murciélagos), las chispas del herrero y la luz de las habilidades sobre el suelo
+- [ ] La luz de las habilidades sobre el suelo
 - [ ] En la ficha, lo que suman las pociones y las mejoras pasajeras, y los avisos al pasar el ratón por el daño, los críticos y el mando
 - [ ] Las alas alrededor del +15 completo y las estelas de sus articulaciones
 
@@ -63,7 +69,6 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 
 ## 4. Mapas y eventos (fase 6)
 
-- [ ] De los 6 sistemas de mapa faltan los animales; el clima y las reglas de los objetos ya están
 - [ ] Jugar de principio a fin cada evento
 
 ## 5. Comunidad (fase 7)

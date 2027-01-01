@@ -24,6 +24,12 @@ struct Catalogo(Estados);
 #[derive(Resource, Default)]
 pub struct Activos(BTreeMap<u8, Option<(f32, f32)>>);
 
+impl Activos {
+    pub fn tiene(&self, cual: u8) -> bool {
+        self.0.contains_key(&cual)
+    }
+}
+
 #[derive(Component)]
 struct Tira;
 

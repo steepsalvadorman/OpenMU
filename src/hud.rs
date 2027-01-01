@@ -45,7 +45,7 @@ fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes
     // La barra del juego, de su pantalla original.
     commands.spawn((
         Barra,
-        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default(), (&mias, &saberes, &atajos, &catalogos)) },
+        Abierta { nombre: "main_frame", datos: datos(&Ficha::default(), &Bolsa::default(), false, (&mias, &saberes, &atajos, &catalogos)) },
         Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() },
         Pickable::IGNORE,
         GlobalZIndex(-1),
@@ -64,14 +64,18 @@ pub fn experiencia_de(nivel: u16) -> u64 {
     (9 + n) * n * n * 10 + if extra > 0 { (9 + extra) * extra * extra * 1000 } else { 0 }
 }
 
+/// El estado que pone verde la vida.
+const VENENO: u8 = 55;
+
 /// Lo que ensena la barra.
-fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes, &Atajos, &Catalogos)) -> Valor {
+fn datos(f: &Ficha, b: &Bolsa, veneno: bool, habilidades: (&MisHabilidades, &Saberes, &Atajos, &Catalogos)) -> Valor {
     let (mias, saberes, atajos, catalogos) = habilidades;
     let base = experiencia_de(f.nivel.saturating_sub(1));
     let tramo = f.siguiente.saturating_sub(base).max(1);
     let exp = (f.experiencia.saturating_sub(base) as f64 / tramo as f64).clamp(0.0, 1.0);
     let mut m: Vec<(String, Valor)> = vec![
         // La barra se llena diez veces por nivel, y el numero dice cuantas van.
+        ("poisoned".into(), veneno.into()),
         ("exp_fraction".into(), (exp * 10.0).fract().into()),
         ("exp_digit".into(), ((exp * 10.0).floor().min(9.0).to_string()).into()),
     ];
@@ -125,9 +129,9 @@ fn datos(f: &Ficha, b: &Bolsa, habilidades: (&MisHabilidades, &Saberes, &Atajos,
 }
 
 #[allow(clippy::too_many_arguments)]
-fn medir(f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>, mut barra: Single<&mut Abierta, With<Barra>>) {
-    if f.is_changed() || b.is_changed() || mias.is_changed() || atajos.is_changed() {
-        let nuevos = datos(&f, &b, (&mias, &saberes, &atajos, &catalogos));
+fn medir(activos: Res<crate::estados::Activos>, f: Res<Ficha>, b: Res<Bolsa>, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>, mut barra: Single<&mut Abierta, With<Barra>>) {
+    if f.is_changed() || activos.is_changed() || b.is_changed() || mias.is_changed() || atajos.is_changed() {
+        let nuevos = datos(&f, &b, activos.tiene(VENENO), (&mias, &saberes, &atajos, &catalogos));
         if barra.datos != nuevos {
             barra.datos = nuevos;
         }

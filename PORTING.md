@@ -27,7 +27,8 @@ Mientras se migra no se mejora: una mejora se anota abajo y se hace cuando la pa
 | `Render/Terrain/ZzzLodTerrain.cpp`, `MapFileCipher.h`, `TerrainFileFormat.cpp` | `crates/datos/src/mapa.rs`, `src/preparar.rs` |
 | `World/MapInfra/MapManager.cpp` | `crates/datos/src/catalogo.rs`, `src/mapas.rs` |
 | `Engine/Object/ZzzObject.cpp` y `World/GameMaps/*.cpp`, reglas de objetos | `crates/datos/reglas/objetos.json`, extraído con `migracion/reglas.py` |
-| `Render/Effects/ZzzEffectParticle.cpp`, `ZzzEffectFireLeave.cpp` y lo que hace cada objeto de mapa | `crates/datos/reglas/efectos.json`, traducido con `migracion/efectos.py` (analizador en `cpp.py`); lo ejecuta `crates/datos/src/guiones.rs` y lo dibuja `src/efectos.rs` |
+| `Render/Effects/ZzzEffectParticle.cpp`, `ZzzEffectFireLeave.cpp` y lo que hace cada objeto de mapa | `crates/datos/reglas/efectos.json`, traducido con `migracion/efectos.py` (analizador en `cpp.py`); lo ejecuta `crates/datos/src/guiones.rs`, lo dibuja `src/efectos.rs`, y `src/pasadas.rs` aplica `BMD::DrawMesh` |
+| `Engine/AI/GOBoid.cpp`, animales del ambiente | `src/fauna.rs` |
 | `Render/Sprites/TextureScript.cpp` | `crates/datos/src/textura.rs`, `Marcas` |
 | `Render/Models/Gltf/*` | `crates/datos/src/modelo.rs` |
 | `Camera/DefaultCamera.cpp` | `src/camara.rs` |
