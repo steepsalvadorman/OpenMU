@@ -98,6 +98,7 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
 | Combate | Jugando: daño, fallos, muerte del monstruo y experiencia, contra el servidor real |
 | Tienda y baúl | Jugando: comprar resta el precio, vender lo suma, guardar y sacar |
 | Atributos, pociones, equipo | Jugando: repartir puntos, beber, quitarse y ponerse armadura con sus requisitos |
+| Subida de nivel | Un jugador automático fue del nivel 1 al 57 y otro murió, perdió experiencia y reapareció. **No se ha llegado a 400**: caza cerca de los guardias, que matan a los monstruos antes |
 | Reset | Jugando: con nivel 400 y 10 millones de zen, vuelve a la lista en nivel 1 |
 
 Errores que salieron al probar, ya corregidos: la raíz del esqueleto avanzaba al andar y el personaje se veía desplazado; la mochila
