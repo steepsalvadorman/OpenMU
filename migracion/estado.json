@@ -1,0 +1,206 @@
+{
+ "mapa:0": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mundo:terreno": {
+  "estado": "parcial",
+  "nota": "Todos los mapas, con alturas de 8 y 24 bits. Falta el suelo especial de la Torre de Refineria."
+ },
+ "mundo:agua": {
+  "estado": "parcial",
+  "nota": "Corrientes de cada mapa y olas de Atlans. Falta la superficie de Kalima."
+ },
+ "mundo:hierba": {
+  "estado": "parcial",
+  "nota": "Todos los mapas, con viento. En algunos sale hierba donde el original no la muestra."
+ },
+ "mundo:objetos fijos": {
+  "estado": "parcial",
+  "nota": "2.303 modelos leidos y dibujados con la luz del suelo. Faltan los reflejos metalicos."
+ },
+ "mundo:objetos animados": {
+  "estado": "parcial",
+  "nota": "385 modelos animados en la tarjeta grafica. Falta el brillo que late."
+ },
+ "mundo:fuegos y luces": {
+  "estado": "parcial",
+  "nota": "Prototipo: llamas, humo, farolas y velas de Lorencia."
+ },
+ "mundo:camino y colisiones": {
+  "estado": "parcial",
+  "nota": "Camino propio y probado; falta contrastarlo con el del servidor en la fase 2."
+ },
+ "particula:BITMAP_FIRE": {
+  "estado": "parcial",
+  "nota": "Prototipo: solo la variante de los fuegos de mapa."
+ },
+ "particula:BITMAP_SMOKE": {
+  "estado": "parcial",
+  "nota": "Prototipo: solo el humo de chimenea."
+ },
+ "pantalla:main_frame": {
+  "estado": "parcial",
+  "nota": "Prototipo: imagenes en su sitio, sin datos ni botones."
+ },
+ "mapa:1": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:2": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:3": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:4": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:5": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: el original tampoco trae sus datos. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:6": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:7": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:8": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:9": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:10": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: nubes. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:11": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:18": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: objetos de los pozos. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:24": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: agua con olas. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:30": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:31": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:33": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:34": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:36": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: agua con olas. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:37": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:38": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:39": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Falta: nubes y suelo especial. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:40": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:41": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:42": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:45": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:51": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:56": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:57": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:58": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:62": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:63": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:64": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:65": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:69": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:79": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mapa:80": {
+  "estado": "parcial",
+  "nota": "Terreno, objetos, luz y colisiones cargados y comparados con el original. Faltan NPC, monstruos, particulas propias, sonido y reglas."
+ },
+ "mundo:objetos con reglas propias": {
+  "estado": "parcial",
+  "nota": "480 reglas extraidas del codigo. Faltan puertas, portales y estados de evento."
+ },
+ "mundo:niebla": {
+  "estado": "parcial",
+  "nota": "Color de fondo y niebla por mapa. Falta el ajuste fino de distancia."
+ },
+ "modulo:Render/Terrain/TerrainFileFormat.cpp": {
+  "estado": "hecho",
+  "prueba": "crates/datos/tests/datos_reales.rs::todos_los_mapas_se_cargan"
+ },
+ "modulo:Render/Sprites/TextureScript.cpp": {
+  "estado": "hecho",
+  "prueba": "crates/datos/tests/datos_reales.rs::las_marcas_de_las_texturas_son_las_del_original"
+ }
+}

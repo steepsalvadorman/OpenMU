@@ -1,0 +1,66 @@
+# Contrato de paridad y notas de la migración
+
+Estado final elegido: **sustitución**. Un programa propio en Rust; el cliente en C++ se retira al terminar y no se
+enlazan el uno con el otro. Se comparan como dos programas que leen los mismos datos y hablan con el mismo servidor.
+
+## Qué se compara
+
+| Unidad | Cómo |
+|---|---|
+| Datos de un mapa | Las mismas casillas, alturas, objetos y luz que lee el cliente en C++ |
+| Imagen | Capturas de los dos clientes en la misma casilla y con la misma cámara |
+| Mensajes de red (fase 2) | Los mismos bytes enviados y aceptados por el servidor |
+| Reglas de juego (fase 3 en adelante) | El mismo resultado contra el servidor real |
+
+**Diferencias aceptadas:** la iluminación (sombras reales en vez de manchas), el instante exacto de cada animación y el
+orden de dibujo cuando no se nota.
+
+**Diferencias no aceptadas:** posición, tamaño u orientación de un objeto, por dónde se puede pasar, textos, tiempos y
+números que el jugador usa para decidir, y que falte algo que el original dibuja.
+
+Mientras se migra no se mejora: una mejora se anota abajo y se hace cuando la paridad esté demostrada.
+
+## Correspondencias
+
+| Original | Aquí |
+|---|---|
+| `Render/Terrain/ZzzLodTerrain.cpp`, `MapFileCipher.h`, `TerrainFileFormat.cpp` | `crates/datos/src/mapa.rs`, `src/preparar.rs` |
+| `World/MapInfra/MapManager.cpp` | `crates/datos/src/catalogo.rs`, `src/mapas.rs` |
+| `Engine/Object/ZzzObject.cpp` y `World/GameMaps/*.cpp`, reglas de objetos | `crates/datos/reglas/objetos.json`, extraído con `migracion/reglas.py` |
+| `Render/Sprites/TextureScript.cpp` | `crates/datos/src/textura.rs`, `Marcas` |
+| `Render/Models/Gltf/*` | `crates/datos/src/modelo.rs` |
+| `Camera/DefaultCamera.cpp` | `src/camara.rs` |
+
+## Divergencias a propósito
+
+- Un archivo roto o que falta da un aviso o un error en pantalla. El original cierra el programa.
+- «A place of exile» se abre como un llano vacío: a sus datos les faltan alturas, luz y objetos. El original muestra un error.
+- El cifrado de mapas de temporadas posteriores (`MAP\x01`, `ATT\x01`) se rechaza: ningún mapa de estos datos lo usa.
+- La animación de los objetos se calcula en la tarjeta gráfica con posiciones ya preparadas, no con huesos.
+
+## Verificación de la fase 1
+
+| Comprobación | Resultado |
+|---|---|
+| Lugares del catálogo | 44; 42 completos, 1 incompleto de origen y 1 sin archivos (Crywolf, mapa 35) |
+| Modelos y texturas de mapas leídos | 2.303 modelos y 1.835 texturas, sin errores; 46 modelos no existen tampoco en el original |
+| Archivos dañados a propósito | 60.000 (20.000 modelos, 20.000 mapas y 20.000 texturas), sin un cierre |
+| Cambios de mapa seguidos | 880, sin un cierre; los recursos vivos no crecen |
+| Comparación con el cliente en C++ | 42 capturas en la misma casilla; 41 útiles (en Karutan 2 el original no cambió de mapa) |
+
+Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test datos_rotos`,
+`mu-rust --recorrer carpeta --vueltas 20 --prisa` y `python migracion/medidas.py carpeta/medidas.csv`.
+
+## Pendiente, visto al migrar
+
+- Nubes de Ícaro y de la Torre de Refinería, y el suelo especial de esta última.
+- Hierba alta donde el original no la muestra (zona de GM y La Cleón).
+- Pozos del castillo del caos, sables de luz del templo de la ilusión y conos de las lámparas de Ruinas de Kanturu.
+- El primer mapa tarda cerca de un segundo en verse mientras se preparan los sombreadores.
+- La memoria oscila entre 765 y 805 MB tras cientos de viajes. Los recursos no crecen; conviene mirarlo en la auditoría.
+- Reflejos metálicos de objetos, partículas propias de cada mapa (`particulas_pendientes` en las reglas) y mallas cuyo
+  brillo late.
+- El agua de Kalima, que en el original es una superficie con olas.
+- Puertas que se abren al acercarse, portales y demás objetos con comportamiento.
+- **Seguridad:** los modelos de personajes todavía pasan por el lector de Bevy, que usa la misma biblioteca `gltf` que se cierra con
+  archivos mal formados. Los de mapas ya no.

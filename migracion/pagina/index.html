@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Migración del MU a Rust</title>
+<meta name="claude:search" content="Plan de migración de un cliente de MU Online de C++ a Rust con Bevy, y de su publicación con instalador y servidor propio. Compara con un deslizador el cliente original y el prototipo de Lorencia, y muestra el inventario de 5.699 elementos, las fases, los riesgos y las decisiones pendientes. Página oscura en tonos de agua y fuego; también sirve como hoja de ruta o checklist.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#0e2329;--hondo:#091a1f;--piedra:#d9cdb4;--tinta:#eef0ea;--suave:#a9bdbd;--linea:#2c4a51;--fuego:#ff6a3a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--tinta);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:14px}
+h3{font-size:19px;margin:0 0 4px}
+p{max-width:68ch;margin:0 0 14px}
+a{color:var(--fuego)}
+.band{padding-block:clamp(32px,5vw,68px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.hondo{background:var(--hondo)}
+.piedra{background:var(--piedra);color:#1c1a15}
+.piedra a{color:#a02c0a}
+nav{background:var(--hondo);border-block:1px solid var(--linea)}
+nav div{display:flex;gap:22px;overflow-x:auto;padding:0 max(5vw,16px);white-space:nowrap}
+nav a{flex:none;color:var(--tinta);text-decoration:none;padding:12px 0;min-height:44px}
+nav a:hover{color:var(--fuego)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:899px){.top{grid-template-columns:minmax(0,1fr)}}
+.top p{font-size:19px}
+.cmp{position:relative;aspect-ratio:4/3;overflow:hidden;background:#000}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cmp .r{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp i{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1px;background:var(--fuego)}
+.cmp span{position:absolute;top:40px;background:#000b;padding:3px 10px;font-size:15px;font-weight:600}
+.cmp .a{left:10px}.cmp .b{right:10px}
+input[type=range]{width:100%;height:44px;accent-color:var(--fuego);margin:0}
+input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--fuego);outline-offset:3px}
+small{color:var(--suave);font-size:15px}
+.piedra small{color:#57503f}
+ol.fix{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:0}
+.fix li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:6px 32px;padding:16px 0;border-top:2px solid #1c1a15}
+.fix b{font-size:19px;line-height:1.25}
+@media(max-width:699px){.fix li{grid-template-columns:minmax(0,1fr)}}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin:22px 0 30px}
+.nums b{display:block;font:700 clamp(30px,4vw,46px)/1 Cinzel,Georgia,serif;margin-bottom:6px}
+.nums .f{color:var(--fuego)}
+.bar{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:4px 18px;align-items:center;padding:9px 0;border-top:1px solid var(--linea)}
+.bar div{display:flex;align-items:center;gap:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.bar i{height:22px;background:#4b8f98;flex:none;max-width:calc(100% - 70px)}
+.bar small{grid-column:2}
+@media(max-width:599px){.bar{grid-template-columns:minmax(0,1fr)}.bar small{grid-column:1}}
+.fase{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:6px 28px;padding:20px 0;border-top:1px solid var(--linea)}
+.fase>b{font:700 34px/1 Cinzel,Georgia,serif;color:var(--piedra)}
+.fase.ya>b{color:var(--fuego)}
+.fase p{margin:0}
+.fase .sal{border-left:0;color:var(--tinta)}
+.fase .sal small{display:block;font-weight:600}
+@media(max-width:799px){.fase{grid-template-columns:44px minmax(0,1fr)}.fase .sal{grid-column:2}.fase>b{font-size:26px}}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,5vw,72px)}
+@media(max-width:799px){.dos{grid-template-columns:minmax(0,1fr)}}
+ul{margin:0;padding-left:20px}li{margin-bottom:8px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:15px;color:var(--suave)}
+th,td{padding:10px 14px 10px 0;border-bottom:1px solid var(--linea);vertical-align:top}
+td:first-child{font-weight:600}
+pre{background:#000;color:#e9efe9;padding:14px 16px;overflow-x:auto;font-size:15px;margin:0 0 14px}
+code{overflow-wrap:anywhere;font-size:.93em}
+details{border-top:1px solid var(--linea);margin-top:18px}
+summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
+.cols{columns:260px;column-gap:36px;font-variant-numeric:tabular-nums}
+.cols div{display:flex;justify-content:space-between;gap:12px;break-inside:avoid;border-bottom:1px solid var(--linea);padding:4px 0}
+.q{display:grid;gap:0}
+.q div{padding:16px 0;border-top:2px solid #1c1a15}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--linea)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em}.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--suave);font-weight:400}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="in top">
+  <div>
+    <h1>Migración del MU a Rust</h1>
+    <p style="margin-top:18px">Los mapas del juego ya se cargan y se recorren en Rust con tus datos originales. Lo siguiente es conectarlo a tu servidor.</p>
+    <p>Decidiste seguir directamente con Rust, porque aún no tienes jugadores y buscas rendimiento, estabilidad y seguridad de memoria.</p>
+    <p><small>Plan del 31 de diciembre de 2026. Las cifras salen del código y de medidas en tu PC.</small></p>
+  </div>
+  <div>
+    <div class="cmp" id="cmp">
+      <img src="original.jpg" alt="Puente de Lorencia en el cliente original en C++">
+      <img class="r" src="rust.jpg" alt="El mismo puente en el prototipo en Rust">
+      <i></i><span class="a">Original, C++</span><span class="b">Prototipo, Rust</span>
+    </div>
+    <input type="range" id="corte" min="0" max="100" value="50" aria-label="Mover la división entre el original y el prototipo">
+    <small>Mismo punto de Lorencia (104, 127), capturas reales a 1024x768. El original lleva otro equipo, con el brillo de +15.</small>
+  </div>
+</div></header>
+
+<nav aria-label="Secciones"><div>
+  <a href="#correcciones">Correcciones</a><a href="#prototipo">Prototipo</a><a href="#fase1">Fase 1</a><a href="#inventario">Qué hay que migrar</a><a href="#fases">Fases</a><a href="#publicar">Publicar</a><a href="#librerias">Librerías</a><a href="#riesgos">Riesgos</a><a href="#verificar">Verificar</a><a href="#decisiones">Decisiones</a>
+</div></nav>
+
+<section class="band piedra" id="correcciones"><div class="in">
+  <h2>Cinco cosas que corregir de la idea inicial</h2>
+  <ol class="fix">
+    <li><b>El instalador no depende de Rust</b><span>El cliente en C++ ya funciona con tu servidor y se puede empaquetar ahora. Esperar a la migración completa solo retrasa a tus jugadores.</span></li>
+    <li><b>«Migrar todo» es migrar el cliente</b><span>El servidor (OpenMU, unas 610.000 líneas en C#) se queda como está. El jugador no lo ve, y reescribirlo no mejora nada de lo que buscas.</span></li>
+    <li><b>Hoy nadie de fuera puede entrar en tu servidor</b><span>Arranca solo para tu PC (<code>-resolveIP:loopback</code>), en modo demo, que borra el progreso al apagarse, y con un panel sin contraseña. Además tiene cuentas públicas, como <code>testgm</code>. Hay que resolverlo antes de repartir nada.</span></li>
+    <li><b>Los modelos, las texturas y la marca MU no son tuyos</b><span>Son de Webzen. Usarlos en tu PC para aprender es una cosa; repartir un instalador que los contiene es otra, y pueden pedirte que lo retires. OpenMU también pide no usar su nombre en servidores privados. Si va en serio, consúltalo con un abogado y planea sustituir recursos por propios.</span></li>
+    <li><b>Rust no lo hace más bonito por sí solo</b><span>El aspecto sale de los modelos, las luces y los efectos. Lo que hagas en <code>.glb</code> para el cliente actual servirá también en el nuevo.</span></li>
+  </ol>
+</div></section>
+
+<section class="band" id="prototipo"><div class="in">
+  <h2>El prototipo de Lorencia confirmó que el camino es viable</h2>
+  <p>Son unas 1.600 líneas de Rust que leen directamente los archivos del cliente. La cámara y la geometría coinciden con el original.</p>
+  <div class="nums">
+    <div><b>2.792</b>objetos dibujados en Lorencia, 334 de ellos animados</div>
+    <div><b>167 FPS</b>igual que el original: ambos llegan al límite del monitor, así que esto no dice cuál es más rápido</div>
+    <div><b>500–630 MB</b>de memoria, frente a 923 MB del original, que carga el juego completo</div>
+  </div>
+  <div class="dos">
+    <div><h3>Ya funciona</h3><ul>
+      <li>Terreno con sus dos capas de textura, agua en movimiento y hierba con viento</li>
+      <li>Casas, muros, árboles animados, llamas, humo y farolas con luz real y sombras</li>
+      <li>Personaje con set, alas de tercer nivel, dos espadas y las animaciones originales</li>
+      <li>Caminar con clic esquivando obstáculos, y volar fuera de la zona segura</li>
+      <li>Barra inferior original, solo como imagen</li></ul></div>
+    <div><h3>Lo que aún no tenía</h3><ul>
+      <li>Conexión con el servidor, NPC, monstruos, combate ni inventario</li>
+      <li>Sonido, animales y lluvia. Los demás mapas llegaron en la fase 1</li>
+      <li>El brillo de los objetos +15 y excelentes</li>
+      <li>La luz pintada del suelo sobre las casas, resuelta ya en la fase 1</li>
+      <li>Las espadas a la espalda dentro de la ciudad</li></ul></div>
+  </div>
+  <p style="margin-top:22px">Para abrirlo: <code>C:\dev\mu\prototipo-rust.cmd</code>. Clic para caminar, rueda para acercar.</p>
+</div></section>
+
+<section class="band" id="fase1" style="padding-top:0"><div class="in">
+  <h2>La fase 1 se probó a fondo</h2>
+  <div class="nums">
+    <div><b>880</b>cambios de mapa seguidos sin un cierre</div>
+    <div><b>60.000</b>archivos dañados a propósito, sin un cierre</div>
+    <div><b>0</b>vulnerabilidades conocidas en las 642 dependencias</div>
+    <div><b>42</b>mapas comparados con el cliente original</div>
+  </div>
+  <p>El código propio tiene prohibido el <code>unsafe</code>. Las pruebas encontraron errores reales, ya corregidos: una carrera que cerraba el juego al viajar, la luz de los mapas leída al revés y una biblioteca que se cerraba con modelos mal formados. Esa biblioteca sigue leyendo los modelos de personajes: es lo primero para tu auditoría.</p>
+</div></section>
+
+<section class="band hondo" id="inventario"><div class="in">
+  <h2>Hay 5.699 elementos que migrar</h2>
+  <p>La lista no está escrita de memoria: un programa la genera desde el código y los datos del cliente. Si aparece una pantalla o un paquete nuevo, entra solo como pendiente.</p>
+  <div class="nums">
+    <div><b>2</b>terminados: exigen una prueba que lo demuestre</div>
+    <div><b class="f">49</b>empezados, casi todos mapas y sus sistemas</div>
+    <div><b>5.648</b>pendientes</div>
+  </div>
+  <div id="barras"></div>
+  <details><summary>Ver las 44 áreas con su número de elementos</summary><div class="cols" id="areas"></div></details>
+</div></section>
+
+<section class="band" id="fases"><div class="in">
+  <h2>Nueve fases, y una parada para decidir en la tercera</h2>
+  <p>Cada fase termina con algo que se puede comprobar jugando. Si tras la fase 3 el resultado no compensa, se para sin haber perdido el cliente actual.</p>
+  <div id="lista"></div>
+</div></section>
+
+<section class="band hondo" id="publicar"><div class="in">
+  <h2>Publicar va por su propio carril y puede empezar ya</h2>
+  <div class="dos">
+    <div><h3>Servidor</h3><ul>
+      <li>Alojarlo en una máquina siempre encendida, con un dominio propio en lugar de una IP</li>
+      <li>Arrancar con la dirección pública y PostgreSQL, no en modo demo</li>
+      <li>Abrir solo los puertos del juego: 44406 (conexión), 45901 a 45906 (juego) y 45980 (chat)</li>
+      <li>Panel de administración con usuario y clave, sin acceso desde internet</li>
+      <li>Quitar las cuentas de prueba, incluidas <code>testgm</code>, <code>test0</code> y <code>test0b</code></li>
+      <li>Registro de cuentas: OpenMU ya trae una API para una web de registro y ranking</li>
+      <li>Copias de seguridad automáticas, y probar que se pueden restaurar</li>
+      <li>Protección contra saturación, avisos de caída y prueba de carga</li></ul></div>
+    <div><h3>Cliente e instalador</h3><ul>
+      <li>Empaquetar el cliente actual, sin editor, con la dirección de tu servidor ya puesta</li>
+      <li>Instalador de Windows con acceso directo y desinstalación. Los datos ocupan 713 MB</li>
+      <li>Actualizador que baje solo lo que cambia: será también la vía para pasar a Rust</li>
+      <li>Firma digital. Sin ella, Windows mostrará un aviso de «editor desconocido». El certificado es de pago</li>
+      <li>Rechazar clientes con una versión vieja</li>
+      <li>Informe de errores, para saber qué le falla a cada jugador</li>
+      <li>Probar en equipos modestos, no solo en una RTX 5080</li>
+      <li>Prueba cerrada con pocos amigos antes de abrirlo a todos</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="librerias"><div class="in">
+  <h2>Librerías elegidas</h2>
+  <table class="stack"><thead><tr><th>Para</th><th>Librería</th><th>Estado</th></tr></thead><tbody id="libs"></tbody></table>
+</div></section>
+
+<section class="band hondo" id="riesgos"><div class="in">
+  <h2>Lo que puede salir mal</h2>
+  <table class="stack"><thead><tr><th>Riesgo</th><th>Qué hacer</th></tr></thead><tbody id="riesgo"></tbody></table>
+</div></section>
+
+<section class="band" id="verificar"><div class="in">
+  <h2>Cómo sabremos que todo se migró</h2>
+  <p>Cuando me pidas la verificación, ejecutaré esto. Solo dará por completa la migración si no queda nada pendiente ni a medias.</p>
+  <pre>cd C:\dev\mu\mu-rust
+python migracion\inventario.py --verificar</pre>
+  <div class="dos">
+    <div><h3>Qué cuenta como hecho</h3><ul>
+      <li>Cada elemento terminado nombra la prueba que lo demuestra, y el programa comprueba que existe</li>
+      <li>Algo a medias exige explicar qué falta</li>
+      <li>Descartar algo exige escribir el motivo, para que lo apruebes tú</li></ul></div>
+    <div><h3>Qué más comprobaré</h3><ul>
+      <li>Ejecutar todas las pruebas, porque que existan no basta</li>
+      <li>Comparar capturas del original y de Rust en los mismos puntos de cada mapa</li>
+      <li>Jugar con las siete clases contra el servidor real</li>
+      <li>Instalar en un PC limpio, actualizar y desinstalar</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band piedra" id="decisiones"><div class="in">
+  <h2>Lo que tienes que decidir</h2>
+  <div class="q">
+    <div><h3>¿Dónde vivirá el servidor y con qué dominio?</h3><p>Un servidor alquilado es más estable que tu PC y no expone tu conexión de casa.</p></div>
+    <div><h3>¿Qué nombre y qué recursos usarás?</h3><p>Conviene un nombre propio, y decidir qué modelos sustituir, antes de repartir el instalador.</p></div>
+    <div><h3>¿Cuál es el PC mínimo que quieres admitir?</h3><p>De eso dependen las sombras, las partículas y las pruebas de rendimiento.</p></div>
+  </div>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i), n=x=>x.toLocaleString('es',{useGrouping:'always'});
+$('corte').addEventListener('input',e=>$('cmp').style.setProperty('--x',e.target.value+'%'));
+const barras=[
+ ['Contenido',2585,'922 objetos, 688 habilidades, 423 monstruos y NPC, 295 modelos, 158 estados y 99 mezclas'],
+ ['Reglas en el código',975,'cada archivo del cliente, para que ninguna regla se quede sin revisar'],
+ ['Efectos',875,'efectos, partículas, estelas, destellos y estilos de brillo'],
+ ['Red',581,'mensajes con los servidores de conexión, juego y chat'],
+ ['Sonidos',391,'música y efectos'],
+ ['Pantallas',113,'inventario, tiendas, baúl, chat, gremio, eventos y demás ventanas'],
+ ['Teclado',80,'acciones configurables'],
+ ['Mundo',78,'37 mapas, 26 con reglas propias y 15 sistemas comunes'],
+ ['Distribución',21,'instalador, actualizaciones y servidor público']];
+$('barras').innerHTML=barras.map(([a,v,t])=>`<div class="bar"><b>${a}</b><div><i style="width:${Math.max(v/2585*100,.6)}%"></i>${n(v)}</div><small>${t}</small></div>`).join('');
+const areas=[['Red: del cliente al servidor',198],['Red: del servidor al cliente',366],['Red: servidor de conexión',10],['Red: servidor de chat',7],['Pantallas',113],['Mapas',37],['Reglas propias de mapas',26],['Sistemas del mundo',15],['Habilidades',399],['Habilidades master',289],['Monstruos y NPC',423],['Modelos de monstruos',295],['Estados y mejoras',158],['Efectos',465],['Partículas',98],['Estelas',31],['Destellos',53],['Estilos de brillo',228],['Mezclas',99],['Acciones de teclado',80],['Archivos de sonido',391],['Objetos',922],['Código: App',20],['Código: Audio',10],['Código: Camera',10],['Código: Character',7],['Código: Core',80],['Código: Data',173],['Código: Dotnet',8],['Código: Engine',42],['Código: ExternalObject',1],['Código: GameLogic',118],['Código: GameShop',32],['Código: Guild',7],['Código: Input',1],['Código: MUHelper',2],['Código: Network',21],['Código: Render',139],['Código: Scenes',14],['Código: UI',245],['Código: World',32],['Código: ClientLibrary',13],['Distribución: cliente',9],['Distribución: servidor',12]];
+$('areas').innerHTML=areas.map(([a,v])=>`<div><span>${a}</span><b>${v}</b></div>`).join('');
+const fases=[
+ ['0','Prototipo de Lorencia','Mapa, personaje, cámara, luces y partículas con los datos originales.','Hecho. Se abre, se camina y coincide con el original.',1],
+ ['1','Mapas','Lectura segura de mapas, modelos y texturas, animación en la tarjeta gráfica y comparación con el original. Falta: nubes, agua de Kalima y partículas propias de cada mapa.','Hecho en lo principal. Se abren 43 de 44 lugares en unos 40 ms; del otro no hay archivos.',1],
+ ['2','Conexión','Código de los mensajes generado desde los XML del servidor, cifrado, inicio de sesión, lista de personajes, creación y entrada al mundo.','Entrar con una cuenta, caminar y ver a otro jugador que usa el cliente actual.'],
+ ['3','Jugar de verdad','Monstruos, combate, vida, experiencia, resets, objetos en el suelo, inventario, equipo, tiendas y baúl.','Subir de nivel 1 a 400 y hacer un reset sin tocar el cliente viejo. Aquí se decide si seguir.'],
+ ['4','Interfaz completa','Las 113 pantallas con el estilo original, teclas, chat, opciones, minimapa y textos en todos los idiomas.','Cada pantalla se abre, funciona y se compara con la original.'],
+ ['5','Contenido y efectos','Todos los objetos con sus opciones, sockets y brillos; habilidades de las siete clases; monstruos, mascotas, alas y mezclas.','Las siete clases usan todas sus habilidades y se ven como en el original.'],
+ ['6','Mapas y eventos','Reglas de cada mapa y Blood Castle, Devil Square, Chaos Castle, Kanturu, Crywolf, Illusion Temple, Doppelganger y demás.','Cada evento se juega de principio a fin.'],
+ ['7','Comunidad','Party, gremio, alianzas, comercio, tienda personal, amigos, cartas, duelos, Gens, asedio, tienda del juego y MU Helper.','Dos jugadores completan cada función, uno con cada cliente.'],
+ ['8','Acabado','Sonido, rendimiento, equipos modestos, reconexión, accesibilidad y estabilidad en sesiones largas.','Horas de juego sin cierres, en el PC mínimo que elijas.'],
+ ['9','Sustitución','Prueba abierta con los dos clientes a la vez y cambio mediante el actualizador, con vuelta atrás.','La verificación da «migración completa» y el cliente en C++ se retira.']];
+$('lista').innerHTML=fases.map(([k,t,d,s,y])=>`<div class="fase${y?' ya':''}"><b>${k}</b><div><h3>${t}</h3><p>${d}</p></div><p class="sal"><small>Termina cuando</small>${s}</p></div>`).join('');
+const fila=a=>a.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+$('libs').innerHTML=fila([
+ ['Motor, dibujo, animación e interfaz','Bevy 0.20.1','En uso en el prototipo'],
+ ['Partículas en la tarjeta gráfica','bevy_hanabi 0.20.0','En uso, con un fallo ya esquivado'],
+ ['Lectura de modelos e imágenes','gltf e image','En uso en el prototipo'],
+ ['Red','tokio 1.55','Publicada; se prueba en la fase 2'],
+ ['Sonido','kira, con bevy_kira_audio','Publicada; falta confirmar que encaja con Bevy 0.20'],
+ ['Herramientas y editor','egui, con bevy_egui','Publicada; falta confirmar que encaja con Bevy 0.20'],
+ ['Instalador y actualizaciones','Velopack','Publicada; serviría para los dos clientes, sin probar aún']]);
+$('riesgo').innerHTML=fila([
+ ['Derechos sobre los recursos y la marca','Nombre propio, consulta legal y sustitución gradual por modelos propios.'],
+ ['El tamaño: el cliente actual tiene unas 710.000 líneas','Fases con salida jugable y una parada para decidir tras la 3. Escribir un volumen similar me llevaría unas 17 horas seguidas; probarlo, bastante más.'],
+ ['Trabajo doble mientras convivan los dos clientes','Hacer lo nuevo en datos y modelos .glb, que sirven en ambos.'],
+ ['Bevy cambia bastante entre versiones','Fijar la versión y actualizar solo entre fases.'],
+ ['Fallos de librerías jóvenes','Ya encontramos uno: Hanabi mezcló las texturas de dos efectos. Se detecta comparando capturas con el original.'],
+ ['Parecer igual sin serlo','Comprobar daño, velocidad y tiempos contra el servidor, no solo la imagen.'],
+ ['Trampas: el jugador controla su cliente','El servidor debe validar todo. Un cliente en Rust no lo evita.']]);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+//! Prepara un mapa entero fuera del hilo principal: lee, decodifica y construye las mallas.
+//!
+//! El juego sigue dibujando mientras tanto, y al terminar solo queda entregar el resultado a la tarjeta grafica.
+
+use crate::ejes::{U, pos, rot};
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::primitives::Aabb,
+    image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
+    mesh::{Indices, PrimitiveTopology},
+    prelude::*,
+    render::render_resource::{Extent3d, ShaderType, TextureDimension, TextureFormat},
+};
+use mu_datos::{
+    Error, Mapa, Modelo, Textura,
+    catalogo::{Disposicion, Lugar},
+    mapa::{CASILLA, LADO, SIN_SUELO, SIN_TEXTURA},
+    reglas::{self, Quien, Regla},
+    textura::Marcas,
+};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+/// El suelo se corta en cuadros de este lado para no dibujar lo que no se ve.
+const TROZO: usize = 32;
+const AGUA: u8 = 5;
+const LAVA: u8 = 11;
+/// Ancho de las texturas que guardan animaciones.
+const ANCHO_POSES: u32 = 2048;
+
+/// Como se dibuja una parte del suelo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Capa {
+    Base,
+    Encima,
+    /// Con huecos transparentes.
+    Recortada,
+    /// Los 32 cuadros de agua que Atlans suma sobre el fondo.
+    Olas,
+    Hierba,
+    HierbaLuminosa,
+}
+
+pub struct Suelo {
+    pub malla: Mesh,
+    pub capa: Capa,
+    pub textura: usize,
+    /// Vueltas por segundo de la textura.
+    pub corre: Vec2,
+}
+
+/// Lo que el sombreador necesita saber de un objeto; igual que `DatosObjeto` en `objeto_comun.wesl`.
+#[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
+pub struct DatosObjeto {
+    pub corre: Vec2,
+    pub fotogramas: u32,
+    pub vertices: u32,
+    pub velocidad: f32,
+    pub por_escala: f32,
+    pub luz: f32,
+    pub ancho: u32,
+}
+
+pub struct Pieza {
+    pub malla: Mesh,
+    pub caja: Aabb,
+    pub textura: Option<usize>,
+    pub suma_luz: bool,
+    pub recorte: bool,
+    pub datos: DatosObjeto,
+    pub poses: Option<Image>,
+}
+
+pub struct Luz {
+    pub pos: Vec3,
+    pub color: Color,
+    /// En metros.
+    pub radio: f32,
+}
+
+pub struct Preparado {
+    pub mapa: Mapa,
+    pub texturas: Vec<Image>,
+    pub suelo: Vec<Suelo>,
+    pub olas: Vec<usize>,
+    pub piezas: Vec<Pieza>,
+    /// Pieza y lugar de cada ejemplar.
+    pub ejemplares: Vec<(usize, Transform)>,
+    pub luz_suelo: Image,
+    pub llamas: Vec<Vec3>,
+    pub humos: Vec<Vec3>,
+    pub luces: Vec<Luz>,
+    pub avisos: Vec<String>,
+}
+
+/// Aplica `f` a cada elemento repartiendo el trabajo entre los nucleos. El resultado conserva el orden.
+fn en_paralelo<T: Sync, R: Send>(xs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let hilos = std::thread::available_parallelism().map_or(4, usize::from).saturating_sub(1).clamp(1, 12);
+    let siguiente = AtomicUsize::new(0);
+    let trabajar = || {
+        let mut hechos = vec![];
+        while let Some((i, x)) = Some(siguiente.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, xs.get(i)?))) {
+            hechos.push((i, f(x)));
+        }
+        hechos
+    };
+    let mut todos: Vec<(usize, R)> = std::thread::scope(|s| {
+        let tareas: Vec<_> = (0..hilos.min(xs.len())).map(|_| s.spawn(trabajar)).collect();
+        tareas.into_iter().flat_map(|t| t.join().unwrap_or_default()).collect()
+    });
+    todos.sort_unstable_by_key(|(i, _)| *i);
+    todos.into_iter().map(|(_, r)| r).collect()
+}
+
+/// Las imagenes que usa el mapa, cada archivo una sola vez.
+#[derive(Default)]
+struct Imagenes {
+    rutas: Vec<PathBuf>,
+    numero: HashMap<PathBuf, usize>,
+}
+
+impl Imagenes {
+    fn pedir(&mut self, ruta: PathBuf) -> usize {
+        *self.numero.entry(ruta).or_insert_with_key(|r| {
+            self.rutas.push(r.clone());
+            self.rutas.len() - 1
+        })
+    }
+}
+
+fn buscar(dir: &Path, nombre: &str, extensiones: &[&str]) -> Option<PathBuf> {
+    extensiones.iter().map(|e| dir.join(format!("{nombre}.{e}"))).find(|r| r.is_file())
+}
+
+/// El archivo de una textura de suelo, y si tiene huecos transparentes.
+fn textura_suelo(datos: &Path, l: &Lugar, t: u8) -> Option<(PathBuf, bool)> {
+    const COMUNES: [&str; 14] = [
+        "TileGrass01", "TileGrass02", "TileGround01", "TileGround02", "TileGround03", "TileWater01", "TileWood01",
+        "TileRock01", "TileRock02", "TileRock03", "TileRock04", "TileRock05", "TileRock06", "TileRock07",
+    ];
+    let dir = datos.join(format!("World{}", l.carpeta));
+    let recortada = match (l.carpeta, t) {
+        (52, 2) => Some("AlphaTileGround01"),
+        (40, 3) => Some("AlphaTileGround02"),
+        (47, 4) => Some("AlphaTileGround03"),
+        (70..=73, 10) | (81 | 82, 12) => Some("AlphaTile01"),
+        _ if l.disposicion == Disposicion::AlphaTileFirst && t == 14 => Some("AlphaTile01"),
+        _ => None,
+    };
+    if let Some(n) = recortada {
+        return Some((buscar(&dir, n, &["png", "tga"])?, true));
+    }
+    if matches!(l.carpeta, 64 | 67) && t == LAVA {
+        return Some((buscar(&datos.join("Object64"), "song_lava1", &["jpg"])?, false));
+    }
+    if let Some(n) = COMUNES.get(usize::from(t)) {
+        return Some((buscar(&dir, n, &["jpg", "png"])?, false));
+    }
+    let primera = if l.disposicion == Disposicion::Classic { 14 } else { 15 };
+    let i = (t - primera).checked_add(1).filter(|&i| i <= l.ext_tiles)?;
+    Some((buscar(&dir, &format!("ExtTile{i:02}"), &["jpg", "png"])?, false))
+}
+
+/// La textura de hierba de una casilla, y si suma luz.
+fn textura_hierba(datos: &Path, l: &Lugar, t: u8) -> Option<(PathBuf, bool)> {
+    // Atlans, los castillos y el segundo mapa submarino no llevan hierba.
+    if t > 2 || matches!(l.carpeta, 8 | 12 | 19 | 31 | 68) {
+        return None;
+    }
+    let dir = datos.join(format!("World{}", l.carpeta));
+    if matches!(l.carpeta, 64 | 67) && t == 0 {
+        return Some((buscar(&dir, "TileGrass01_R", &["jpg"])?, true));
+    }
+    Some((buscar(&dir, &format!("TileGrass0{}", t + 1), &["png", "tga"])?, false))
+}
+
+#[derive(Default)]
+struct Malla {
+    pos: Vec<Vec3>,
+    normal: Vec<Vec3>,
+    uv: Vec<[f32; 2]>,
+    color: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+impl Malla {
+    fn cuadro(&mut self, pos: [Vec3; 4], normal: [Vec3; 4], uv: [[f32; 2]; 4], color: [[f32; 4]; 4]) {
+        // Un mapa entero tiene 65.536 casillas: cabe de sobra en 32 bits.
+        let i = self.pos.len() as u32;
+        self.pos.extend(pos);
+        self.normal.extend(normal);
+        self.uv.extend(uv);
+        self.color.extend(color);
+        self.indices.extend([i, i + 1, i + 2, i, i + 2, i + 3]);
+    }
+
+    fn lista(self) -> Mesh {
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normal)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.color)
+            .with_inserted_indices(Indices::U32(self.indices))
+    }
+}
+
+/// Vueltas por segundo del agua de cada mapa.
+fn corriente(carpeta: u16, t: u8) -> Vec2 {
+    match (carpeta, t) {
+        (64 | 67, LAVA) => Vec2::new(0.05, 0.0),
+        (9, AGUA) => Vec2::new(0.025, 0.0),
+        (31, AGUA) => Vec2::new(-0.05, 0.0),
+        (43, AGUA) => Vec2::new(0.02, 0.0),
+        (_, AGUA) => Vec2::new(0.05, 0.0),
+        _ => Vec2::ZERO,
+    }
+}
+
+fn suelo(mapa: &Mapa, l: &Lugar, datos: &Path, imagenes: &mut Imagenes) -> (Vec<Suelo>, Vec<usize>) {
+    let mut archivos: HashMap<u8, Option<(usize, bool, f32)>> = HashMap::new();
+    let mut hierbas: HashMap<u8, Option<(usize, bool, f32)>> = HashMap::new();
+    let lado = |r: &Path| image::image_dimensions(r).unwrap_or((256, 64));
+    let submarino = matches!(l.carpeta, 8 | 68);
+    let olas: Vec<usize> = (0..32)
+        .filter(|_| submarino)
+        .filter_map(|i| buscar(&datos.join("Object8"), &format!("wt{i:02}"), &["jpg"]))
+        .map(|r| imagenes.pedir(r))
+        .collect();
+
+    let normal = |x: usize, y: usize| {
+        let h = |x: usize, y: usize| mapa.esquina(x.min(LADO - 1), y.min(LADO - 1));
+        let dx = h(x + 1, y) - h(x.saturating_sub(1), y);
+        let dy = h(x, y + 1) - h(x, y.saturating_sub(1));
+        Vec3::new(-dx, 2.0 * CASILLA, dy).normalize()
+    };
+    // El original multiplica la luz sobre el color sRGB; aqui se multiplica en lineal.
+    let luz = |(x, y): (usize, usize), alfa: f32| {
+        let [r, g, b] = mapa.luz(x, y).map(|c| (f32::from(c) / 255.0).powf(2.2));
+        [r, g, b, alfa]
+    };
+
+    let mut hechos = vec![];
+    for ty in (0..LADO).step_by(TROZO) {
+        for tx in (0..LADO).step_by(TROZO) {
+            // Por textura, capa y si corre.
+            let mut mallas: BTreeMap<(usize, Capa, bool), (Malla, u8)> = BTreeMap::new();
+            for y in ty..(ty + TROZO).min(LADO - 1) {
+                for x in tx..(tx + TROZO).min(LADO - 1) {
+                    if mapa.atributo(x as i32, y as i32) & SIN_SUELO != 0 {
+                        continue;
+                    }
+                    let e = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)];
+                    let [e0, _, e2, _] = e;
+                    let p = e.map(|(x, y)| pos(x as f32 * CASILLA, y as f32 * CASILLA, mapa.esquina(x, y)));
+                    let [p0, _, p2, _] = p;
+                    let n = e.map(|(x, y)| normal(x, y));
+                    let alfa = e.map(|(x, y)| mapa.mezcla(x, y));
+                    let uv = |paso: f32| e.map(|(x, y)| [x as f32 * paso, y as f32 * paso]);
+                    let mut archivo = |t: u8| {
+                        *archivos.entry(t).or_insert_with(|| {
+                            let (ruta, recortada) = textura_suelo(datos, l, t)?;
+                            let paso = 64.0 / lado(&ruta).0.max(1) as f32;
+                            Some((imagenes.pedir(ruta), recortada, paso))
+                        })
+                    };
+                    let tapada = alfa.iter().all(|&a| a >= 1.0);
+                    let algo = alfa.iter().any(|&a| a > 0.0);
+                    let (primera, sobre) = (mapa.capa1(x, y), mapa.capa2(x, y));
+                    let base = if tapada { sobre } else { primera };
+                    let corre = !tapada && corriente(l.carpeta, base) != Vec2::ZERO;
+                    if let Some((i, recortada, paso)) = archivo(base) {
+                        let capa = if recortada { Capa::Recortada } else { Capa::Base };
+                        let m = mallas.entry((i, capa, corre)).or_insert_with(|| (Malla::default(), base));
+                        m.0.cuadro(p, n, uv(paso), e.map(|c| luz(c, 1.0)));
+                    }
+                    if algo && submarino && sobre == AGUA {
+                        if let Some(&i) = olas.first() {
+                            let m = mallas.entry((i, Capa::Olas, false)).or_default();
+                            // Con la luz en lineal, el alfa tambien.
+                            m.0.cuadro(p, n, uv(0.25), alfa.map(|a| [a.powf(2.2), a.powf(2.2), a.powf(2.2), 1.0]));
+                        }
+                    } else if algo && !tapada && sobre != SIN_TEXTURA
+                        && let Some((i, _, paso)) = archivo(sobre)
+                    {
+                        let m = mallas.entry((i, Capa::Encima, corre && sobre == AGUA)).or_insert_with(|| (Malla::default(), sobre));
+                        let [a0, a1, a2, a3] = alfa;
+                        let [c0, c1, c2, c3] = e;
+                        m.0.cuadro(p, n, uv(paso), [luz(c0, a0), luz(c1, a1), luz(c2, a2), luz(c3, a3)]);
+                    }
+                    if algo {
+                        continue;
+                    }
+                    let mata = *hierbas.entry(primera).or_insert_with(|| {
+                        let (ruta, suma) = textura_hierba(datos, l, primera)?;
+                        let alto = lado(&ruta).1 as f32 * 2.0 * U;
+                        Some((imagenes.pedir(ruta), suma, alto))
+                    });
+                    if let Some((i, suma, alto)) = mata {
+                        // Como el original: una lamina en la diagonal de la casilla, algo inclinada.
+                        let arriba = Vec3::new(-0.5, alto, 0.0);
+                        let u = x as f32 * 0.25 + ((y * 7919) % 4) as f32 * 0.25;
+                        let capa = if suma { Capa::HierbaLuminosa } else { Capa::Hierba };
+                        let (c0, c2) = (luz(e0, 1.0), luz(e2, 1.0));
+                        mallas.entry((i, capa, false)).or_default().0.cuadro(
+                            [p0 + arriba, p2 + arriba, p2, p0],
+                            [Vec3::Y; 4],
+                            [[u, 0.0], [u + 0.25, 0.0], [u + 0.25, 1.0], [u, 1.0]],
+                            [c0, c2, c2, c0],
+                        );
+                    }
+                }
+            }
+            hechos.extend(mallas.into_iter().map(|((textura, capa, corre), (malla, t))| Suelo {
+                malla: malla.lista(),
+                capa,
+                textura,
+                corre: if corre { corriente(l.carpeta, t) } else { Vec2::ZERO },
+            }));
+        }
+    }
+    (hechos, olas)
+}
+
+/// Los modelos de Lorencia tienen nombre propio: primer numero de tipo, archivo y cuantos hay seguidos.
+const LORENCIA: &[(u8, &str, u8)] = &[
+    (0, "Tree", 13), (20, "Grass", 8), (30, "Stone", 5), (40, "StoneStatue", 3), (43, "SteelStatue", 1),
+    (44, "Tomb", 3), (50, "FireLight", 2), (52, "Bonfire", 1), (55, "DoungeonGate", 1), (56, "MerchantAnimal", 2),
+    (58, "TreasureDrum", 1), (59, "TreasureChest", 1), (60, "Ship", 1), (65, "SteelWall", 3), (68, "SteelDoor", 1),
+    (69, "StoneWall", 6), (75, "StoneMuWall", 4), (80, "Bridge", 1), (81, "Fence", 4), (85, "BridgeStone", 1),
+    (90, "StreetLight", 1), (91, "Cannon", 3), (95, "Curtain", 1), (96, "Sign", 2), (98, "Carriage", 4),
+    (102, "Straw", 2), (105, "Waterspout", 1), (106, "Well", 4), (110, "Hanging", 1), (111, "Stair", 1),
+    (115, "House", 5), (120, "Tent", 1), (121, "HouseWall", 6), (127, "HouseEtc", 3), (130, "Light", 3),
+    (133, "PoseBox", 1), (140, "Furniture", 7), (150, "Candle", 1), (151, "Beer", 3),
+];
+
+fn archivo_modelo(carpeta: u16, tipo: u8) -> String {
+    let propio = LORENCIA.iter().filter(|_| carpeta == 1).find(|(b, _, n)| (*b..b + n).contains(&tipo));
+    match propio {
+        Some((b, nombre, _)) => format!("{nombre}{:02}.glb", tipo - b + 1),
+        None => format!("Object{:02}.glb", u16::from(tipo) + 1),
+    }
+}
+
+/// Convierte un modelo en piezas listas, sin las que no se dibujan.
+fn piezas(m: Modelo, carpeta: u16, tipo: u8, r: &Regla, dir: &Path, imagenes: &mut Imagenes) -> Vec<Pieza> {
+    // Los arboles grandes de Lorencia se mueven mas despacio.
+    let arbol = carpeta == 1 && tipo <= 1;
+    let velocidad = 25.0 * if arbol { 0.4 } else { r.velocidad.unwrap_or(0.16) };
+    let fotogramas = if velocidad > 0.0 { m.fotogramas } else { 1 };
+    m.piezas
+        .into_iter()
+        .filter_map(|p| {
+            let marcas = Marcas::de(&p.nombre_textura);
+            if marcas.oculta || r.mallas_ocultas.contains(&p.numero_malla) {
+                return None;
+            }
+            let nombre = p.nombre_textura.split('.').next().unwrap_or_default();
+            let es = |q: &Quien| match q {
+                Quien::Numero(n) => *n == p.numero_malla,
+                Quien::Nombre(n) => n.eq_ignore_ascii_case(nombre),
+            };
+            let mezclada = r.suma_textura.contains(&p.numero_textura);
+            let suma_luz = r.suma_todo || mezclada || marcas.suma_luz || r.suma_malla.iter().any(es);
+            let corre = mezclada || marcas.corre || r.corre_malla == Some(p.numero_malla);
+            let n = p.posiciones.len();
+            let (minimo, maximo) = (Vec3::from(p.minimo), Vec3::from(p.maximo));
+            let mut malla = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.posiciones)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, p.normales)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.uv)
+                // El sombreador pone aqui la luz del suelo.
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0_f32; 4]; n])
+                .with_inserted_indices(Indices::U32(p.indices));
+            let animada = fotogramas > 1 && !p.poses.is_empty();
+            if animada {
+                // El numero de vertice, para encontrar su posicion en cada fotograma.
+                let ids: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, 0.0]).collect();
+                malla.insert_attribute(Mesh::ATTRIBUTE_UV_1, ids);
+            }
+            let ancho = ANCHO_POSES.min(u32::try_from(p.poses.len()).unwrap_or(ANCHO_POSES)).max(1);
+            Some(Pieza {
+                malla,
+                caja: Aabb::from_min_max(minimo, maximo),
+                textura: p.textura.map(|t| imagenes.pedir(dir.join(t))),
+                suma_luz,
+                recorte: p.recorte,
+                datos: DatosObjeto {
+                    corre: if corre { Vec2::new(r.corre_u, r.corre_v) } else { Vec2::ZERO },
+                    fotogramas: if animada { fotogramas } else { 1 },
+                    vertices: u32::try_from(n).unwrap_or_default(),
+                    velocidad,
+                    por_escala: f32::from(u8::from(arbol)),
+                    luz: f32::from(u8::from(!suma_luz)),
+                    ancho,
+                },
+                poses: animada.then(|| imagen_poses(&p.poses, ancho)),
+            })
+        })
+        .collect()
+}
+
+fn imagen_poses(poses: &[[u32; 4]], ancho: u32) -> Image {
+    let filas = poses.len().div_ceil(ancho as usize);
+    let mut datos: Vec<u8> = Vec::with_capacity(filas * ancho as usize * 16);
+    datos.extend(poses.iter().flatten().flat_map(|v| v.to_le_bytes()));
+    datos.resize(filas * ancho as usize * 16, 0);
+    let tamano = Extent3d { width: ancho, height: u32::try_from(filas).unwrap_or(1), depth_or_array_layers: 1 };
+    Image::new(tamano, TextureDimension::D2, datos, TextureFormat::Rgba32Uint, RenderAssetUsages::RENDER_WORLD)
+}
+
+fn imagen(t: Textura) -> Image {
+    let tamano = Extent3d { width: t.ancho, height: t.alto, depth_or_array_layers: 1 };
+    let mut i = Image::new_uninit(tamano, TextureDimension::D2, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    i.texture_descriptor.mip_level_count = t.niveles;
+    i.data = Some(t.datos);
+    i.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        mipmap_filter: ImageFilterMode::Linear,
+        anisotropy_clamp: 8,
+        ..default()
+    });
+    i
+}
+
+/// Una textura gris de un pixel, para lo que no se pudo leer.
+fn gris() -> Image {
+    imagen(Textura { ancho: 1, alto: 1, niveles: 1, datos: vec![128, 128, 128, 255] })
+}
+
+fn imagen_luz(mapa: &Mapa) -> Image {
+    let puntos = (0..LADO).flat_map(|y| (0..LADO).map(move |x| (x, y)));
+    let datos = puntos.flat_map(|(x, y)| { let [r, g, b] = mapa.luz(x, y); [r, g, b, 255] }).collect();
+    let lado = LADO as u32;
+    let mut i = imagen(Textura { ancho: lado, alto: lado, niveles: 1, datos });
+    i.sampler = ImageSampler::linear();
+    i
+}
+
+/// Lee y prepara el mapa de un lugar.
+pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
+    let mapa = Mapa::cargar(datos, l.carpeta, l.tipos_objeto)?;
+    let mut avisos = mapa.avisos.clone();
+    let mut imagenes = Imagenes::default();
+    // En Icaro se vuela sobre las nubes: sus archivos traen un suelo que el original no dibuja.
+    let (suelo, olas) = if l.carpeta == 11 { default() } else { suelo(&mapa, l, datos, &mut imagenes) };
+
+    let dir = datos.join(format!("Object{}", l.carpeta));
+    let tipos: Vec<(u8, Regla)> = mapa
+        .objetos
+        .iter()
+        .map(|o| o.tipo)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|t| (t, reglas::de(l.carpeta, t)))
+        .collect();
+    let modelos = en_paralelo(&tipos, |(t, r)| {
+        (!r.oculto).then(|| Modelo::leer(&dir.join(archivo_modelo(l.carpeta, *t))))
+    });
+    let mut listas: Vec<Pieza> = vec![];
+    let mut por_tipo: HashMap<u8, (Regla, std::ops::Range<usize>)> = HashMap::new();
+    for ((t, r), m) in tipos.into_iter().zip(modelos) {
+        let inicio = listas.len();
+        match m {
+            Some(Ok(m)) => listas.extend(piezas(m, l.carpeta, t, &r, &dir, &mut imagenes)),
+            // El original tampoco dibuja los tipos sin modelo.
+            Some(Err(Error::Falta(_))) | None => {}
+            Some(Err(e)) => avisos.push(e.to_string()),
+        }
+        por_tipo.insert(t, (r, inicio..listas.len()));
+    }
+
+    let (mut ejemplares, mut llamas, mut humos, mut luces) = (vec![], vec![], vec![], vec![]);
+    for o in &mapa.objetos {
+        let Some((r, rango)) = por_tipo.get(&o.tipo) else { continue };
+        let [x, y, z] = o.pos;
+        let lugar = Transform { translation: pos(x, y, z), rotation: rot(o.angulo), scale: Vec3::splat(o.escala * U) };
+        ejemplares.extend(rango.clone().map(|p| (p, lugar)));
+        for &(clase, x, y, z) in &r.fuegos {
+            // El desplazamiento no se escala, como en el original.
+            let p = lugar.translation + lugar.rotation * pos(x, y, z);
+            if clase == 0 { llamas.push(p) } else { humos.push(p) }
+        }
+        if let Some((red, green, blue, radio)) = r.luz {
+            let alto = if l.carpeta == 1 && o.tipo == 90 { 3.0 } else { 0.6 };
+            luces.push(Luz { pos: lugar.translation + Vec3::Y * alto, color: Color::srgb(red, green, blue), radio: radio * 1.8 });
+        }
+    }
+
+    let texturas = en_paralelo(&imagenes.rutas, |r| Textura::leer(r).map(imagen).map_err(|e| e.to_string()))
+        .into_iter()
+        .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
+        .collect();
+    let luz_suelo = imagen_luz(&mapa);
+    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, llamas, humos, luces, avisos })
+}
