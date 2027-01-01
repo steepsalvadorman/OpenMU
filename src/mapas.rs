@@ -2,7 +2,7 @@
 
 use crate::idioma::frase;
 use crate::{
-    efectos::{Fuego, Humo},
+    efectos::Esqueletos,
     figuras::{Iluminado, MaterialCuerpo},
     preparar::{self, Capa, DatosObjeto, Preparado},
 };
@@ -365,15 +365,7 @@ fn llegar(
     commands.spawn_batch(con_sombra.into_iter().map(|(_, e)| e));
     commands.spawn_batch(sin_sombra.into_iter().map(|(_, e)| (e, NotShadowCaster)));
 
-    for p in p.llamas {
-        commands.spawn((DelMapa, Fuego::default(), Transform::from_translation(p)));
-    }
-    for p in p.humos {
-        commands.spawn((DelMapa, Humo, Transform::from_translation(p)));
-    }
-    for l in p.luces {
-        commands.spawn((DelMapa, Fuego::solo_luz(l.color, l.radio), Transform::from_translation(l.pos)));
-    }
+    commands.insert_resource(Esqueletos(p.esqueletos));
 
     let total = viaje.inicio.elapsed().as_secs_f32() * 1000.0;
     info!("{}: {} piezas en {:.0} ms ({:.0} en el hilo principal)", viaje.lugar.nombre, carga.ejemplares, total, total - carga.milisegundos);

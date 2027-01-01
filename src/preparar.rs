@@ -2,7 +2,10 @@
 //!
 //! El juego sigue dibujando mientras tanto, y al terminar solo queda entregar el resultado a la tarjeta grafica.
 
-use crate::ejes::{U, pos, rot};
+use crate::{
+    efectos::{self, Esqueleto},
+    ejes::{U, pos, rot},
+};
 use bevy::{
     asset::RenderAssetUsages,
     camera::primitives::Aabb,
@@ -21,7 +24,10 @@ use mu_datos::{
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 /// El suelo se corta en cuadros de este lado para no dibujar lo que no se ve.
@@ -78,13 +84,6 @@ pub struct Pieza {
     pub tejado: bool,
 }
 
-pub struct Luz {
-    pub pos: Vec3,
-    pub color: Vec3,
-    /// En metros.
-    pub radio: f32,
-}
-
 pub struct Preparado {
     pub mapa: Mapa,
     pub texturas: Vec<Image>,
@@ -96,9 +95,8 @@ pub struct Preparado {
     pub luz_suelo: Image,
     /// Lo que vale el alfa entero de esa imagen.
     pub alto: f32,
-    pub llamas: Vec<Vec3>,
-    pub humos: Vec<Vec3>,
-    pub luces: Vec<Luz>,
+    /// Los esqueletos de los objetos cuyos efectos salen de un hueso.
+    pub esqueletos: HashMap<u8, Arc<Esqueleto>>,
     pub avisos: Vec<String>,
 }
 
@@ -349,11 +347,25 @@ fn archivo_modelo(carpeta: u16, tipo: u8) -> String {
     }
 }
 
+/// La imagen de una malla. Si no esta junto al modelo, el original usa la del mismo nombre que ya tenga leida: la de un objeto.
+fn textura_objeto(dir: &Path, junto: Option<&str>, nombre: &str) -> Option<PathBuf> {
+    let suya = junto.map(|t| dir.join(t));
+    if suya.as_deref().and_then(mu_datos::hallar).is_some() {
+        return suya;
+    }
+    let (datos, nombre) = (dir.parent()?, nombre.split('.').next().filter(|n| !n.is_empty())?);
+    ["Item", "NPC"].iter().find_map(|d| buscar(&datos.join(d), nombre, &["jpg", "png"])).or(suya)
+}
+
+/// Cuantos fotogramas pasan por segundo: los arboles grandes de Lorencia se mueven mas despacio.
+fn velocidad(carpeta: u16, tipo: u8, r: &Regla) -> f32 {
+    25.0 * if carpeta == 1 && tipo <= 1 { 0.4 } else { r.velocidad.unwrap_or(0.16) }
+}
+
 /// Convierte un modelo en piezas listas, sin las que no se dibujan.
 fn piezas(m: Modelo, carpeta: u16, tipo: u8, r: &Regla, dir: &Path, imagenes: &mut Imagenes) -> Vec<Pieza> {
-    // Los arboles grandes de Lorencia se mueven mas despacio.
     let arbol = carpeta == 1 && tipo <= 1;
-    let velocidad = 25.0 * if arbol { 0.4 } else { r.velocidad.unwrap_or(0.16) };
+    let velocidad = velocidad(carpeta, tipo, r);
     let fotogramas = if velocidad > 0.0 { m.fotogramas } else { 1 };
     m.piezas
         .into_iter()
@@ -389,7 +401,7 @@ fn piezas(m: Modelo, carpeta: u16, tipo: u8, r: &Regla, dir: &Path, imagenes: &m
             Some(Pieza {
                 malla,
                 caja: Aabb::from_min_max(minimo, maximo),
-                textura: p.textura.map(|t| imagenes.pedir(dir.join(t))),
+                textura: textura_objeto(dir, p.textura.as_deref(), &p.nombre_textura).map(|t| imagenes.pedir(t)),
                 suma_luz,
                 recorte: p.recorte,
                 datos: DatosObjeto {
@@ -510,21 +522,15 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         por_tipo.insert(t, (r, inicio..listas.len()));
     }
 
-    let (mut ejemplares, mut llamas, mut humos, mut luces) = (vec![], vec![], vec![], vec![]);
+    let mundo = efectos::mundo_de(&l.mapas);
+    let esqueletos = por_tipo.iter().filter(|(t, _)| efectos::con_huesos(mundo, **t));
+    let esqueletos = esqueletos.filter_map(|(t, (r, _))| Some((*t, Arc::new(efectos::esqueleto(&dir.join(archivo_modelo(l.carpeta, *t)), velocidad(l.carpeta, *t, r))?)))).collect();
+    let mut ejemplares = vec![];
     for o in &mapa.objetos {
-        let Some((r, rango)) = por_tipo.get(&o.tipo) else { continue };
+        let Some((_, rango)) = por_tipo.get(&o.tipo) else { continue };
         let [x, y, z] = o.pos;
         let lugar = Transform { translation: pos(x, y, z), rotation: rot(o.angulo), scale: Vec3::splat(o.escala * U) };
         ejemplares.extend(rango.clone().map(|p| (p, lugar)));
-        for &(clase, x, y, z) in &r.fuegos {
-            // El desplazamiento no se escala, como en el original.
-            let p = lugar.translation + lugar.rotation * pos(x, y, z);
-            if clase == 0 { llamas.push(p) } else { humos.push(p) }
-        }
-        if let Some((red, green, blue, radio)) = r.luz {
-            let alto = if l.carpeta == 1 && o.tipo == 90 { 3.0 } else { 0.6 };
-            luces.push(Luz { pos: lugar.translation + Vec3::Y * alto, color: Vec3::new(red, green, blue), radio });
-        }
     }
 
     let texturas = en_paralelo(&imagenes.rutas, |r| Textura::leer(r).map(lamina).map_err(|e| e.to_string()))
@@ -532,5 +538,5 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
         .collect();
     let (luz_suelo, alto) = imagen_luz(&mapa);
-    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, llamas, humos, luces, avisos })
+    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, esqueletos, avisos })
 }

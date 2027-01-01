@@ -10,6 +10,7 @@ pub mod detalle;
 pub mod estados;
 pub mod estilos;
 pub mod figura;
+pub mod guiones;
 pub mod habilidades;
 pub mod mapa;
 pub mod minimapa;

@@ -27,7 +27,6 @@ mu-datos = { path = "crates/datos" }
 mu-red = { path = "crates/red" }
 mu-rml = { path = "crates/rml" }
 bevy = { version = "0.20.1", features = ["jpeg", "tga", "bmp", "wav", "mp3"] }
-bevy_hanabi = "0.20"
 bytemuck = "1"
 image = "0.25.10"
 serde = { version = "1", features = ["derive"] }

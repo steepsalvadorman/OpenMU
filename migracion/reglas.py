@@ -4,7 +4,7 @@ El original las reparte en `switch` por tipo de objeto en 26 archivos. Aqui se c
   python migracion/reglas.py   escribe crates/datos/reglas/objetos.json
 
 Por carpeta de mapa y tipo: oculto, mallas ocultas, mallas que suman luz (por textura o por nombre), textura que
-corre (vueltas por segundo en u y v, y la malla), fuegos (clase y lugar) y luz (color y radio en casillas).
+corre (vueltas por segundo en u y v, y la malla). Los fuegos, el humo y las luces los traduce `efectos.py`.
 Lo que no sabe convertir se cuenta en `sin_convertir`, para no perderlo de vista.
 """
 import collections
@@ -269,19 +269,6 @@ class Lector:
                 sin["textura que corre: " + m[3][:60]] += 1
             elif v:
                 r["corre_" + m[1].lower()] = [v]
-        elif m := re.match(r"CreateFire\((\d+),\s*\w+,\s*(-?[\d.]+)f?,\s*(-?[\d.]+)f?,\s*(-?[\d.]+)f?\)", s):
-            pon("fuegos", [int(m[1]), float(m[2]), float(m[3]), float(m[4])])
-        elif m := re.match(r"Luminosity\s*=\s*\(float\)\((?:Random::)?R?r?and\w*\(\)\s*%\s*(\d+)\s*\+\s*(\d+)\)\s*\*\s*([\d.]+)f", s):
-            r["_lum"] = [(int(m[1]) / 2 + int(m[2])) * float(m[3])]
-        elif m := re.match(r"Vector\((.*),\s*Light\)$", s, re.S):
-            lum = r.get("_lum", [1.0])[0]
-            try:
-                r["_luz"] = [[round(float(eval(re.sub(r"(\d)f\b", r"\1", x), {}, {"Luminosity": lum, "fLumi": lum})), 3) for x in m[1].split(",")]]
-            except Exception:
-                sin["color de luz: " + m[1][:60]] += 1
-        elif m := re.match(r"AddTerrainLight\([^;]*?Light,\s*(\d+),", s):
-            if r.get("_luz"):
-                r["luz"] = [[*r["_luz"][0], int(m[1])]]
         elif m := re.search(r"RenderMesh\((.*)\)$", s, re.S):
             a = m[1].split(",")
             quien = re.search(r'FindMesh\("([^"]+)"', m[1])
@@ -388,9 +375,9 @@ for carpeta, tipos in sorted(reglas.items()):
                 x["corre_" + eje] = r["corre_" + eje][0]
         if r["corre_malla"]:
             x["corre_malla"] = r["corre_malla"][-1]
-        for k in ("fuegos", "luz", "brillo", "velocidad", "particulas_pendientes"):
+        for k in ("brillo", "velocidad", "particulas_pendientes"):
             if r[k]:
-                x[k] = r[k] if k in ("fuegos", "particulas_pendientes") else r[k][0]
+                x[k] = r[k] if k == "particulas_pendientes" else r[k][0]
         if x:
             final.setdefault(str(carpeta), {})[str(tipo)] = x
             total.update(x.keys())

@@ -17,10 +17,6 @@ pub struct Regla {
     pub corre_u: f32,
     pub corre_v: f32,
     pub corre_malla: Option<u16>,
-    /// Clase (0 llama, 1 y 2 humo) y desplazamiento.
-    pub fuegos: Vec<(u8, f32, f32, f32)>,
-    /// Color y radio en casillas.
-    pub luz: Option<(f32, f32, f32, f32)>,
     /// Como tiembla lo que suma luz: entre dos valores al azar si el tercero es cero; si no, amplitud, centro y velocidad de una onda.
     pub brillo: Option<[f32; 3]>,
     /// Velocidad de la animacion.

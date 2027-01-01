@@ -29,12 +29,17 @@ pub struct Charla {
     /// Texto, clase de la linea en la pantalla original y su edad.
     lineas: VecDeque<(String, &'static str, f32)>,
     pub avisos: VecDeque<(String, &'static str)>,
+    /// Cuantos avisos habia ya cuando se entro en el mundo por ultima vez, hasta que se da la primera bienvenida.
+    antes: Option<usize>,
 }
 
 impl Charla {
     /// El original da la bienvenida antes de que nadie diga nada, y aqui el mapa tarda un poco en estar listo.
     pub fn bienvenida(&mut self, t: String) {
-        if self.avisos.len() < 3 { self.avisos.push_front((t, "system")) } else { self.decir(t, "system") }
+        match self.antes.take() {
+            Some(i) => self.avisos.insert(i.min(self.avisos.len()), (t, "system")),
+            None => self.decir(t, "system"),
+        }
     }
 
     pub fn decir(&mut self, t: impl Into<String>, clase: &'static str) {
@@ -136,13 +141,14 @@ impl Plugin for CharlaPlugin {
         });
         let destinos = app.world().get_resource::<crate::Datos>().map(|d| Destinos::cargar(&d.0)).unwrap_or_default();
         app.insert_resource(Saberes(saberes))
-            .init_resource::<Charla>()
+            .insert_resource(Charla { antes: Some(0), ..default() })
             .init_resource::<MisHabilidades>()
             .init_resource::<Viajes>()
             .insert_resource(destinos)
             .init_resource::<Panel>()
             .add_systems(OnEnter(Fase::Mundo), crear)
-            .add_systems(OnExit(Fase::Mundo), |mut p: ResMut<Panel>, mut h: ResMut<MisHabilidades>| {
+            .add_systems(OnExit(Fase::Mundo), |mut p: ResMut<Panel>, mut h: ResMut<MisHabilidades>, mut c: ResMut<Charla>| {
+                c.antes = Some(c.avisos.len());
                 *p = Panel::Ninguno;
                 *h = MisHabilidades::default();
             })

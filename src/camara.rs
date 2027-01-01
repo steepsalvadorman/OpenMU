@@ -18,7 +18,7 @@ use std::path::Path;
 
 /// Distancia de la camara, en unidades del MU: de 1000 a 1700, como los niveles de zoom del original.
 #[derive(Resource)]
-struct Zoom(f32);
+pub struct Zoom(f32);
 
 /// La camara que mira el mapa; hay otra para los iconos.
 #[derive(Component)]
@@ -100,7 +100,7 @@ fn ambientar(mut llegadas: MessageReader<Llegada>, terreno: Res<Terreno>, mut fo
     fondo.0 = Color::linear_rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
 }
 
-fn seguir(
+pub fn seguir(
     mut rueda: MessageReader<MouseWheel>,
     tomada: Res<crate::pantallas::RuedaTomada>,
     mut zoom: ResMut<Zoom>,

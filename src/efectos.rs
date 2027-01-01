@@ -1,78 +1,30 @@
-//! Fuegos, humo y la luz que dan, con particulas calculadas en la tarjeta grafica.
+//! Las particulas, el clima y lo que hace cada objeto del mapa, con los programas del original (`mu_datos::guiones`).
+//!
+//! Se simula en los ejes del MU, al ritmo de sus 25 fotogramas por segundo repartidos entre los nuestros, y cada
+//! fotograma se dibuja todo de una vez: una malla por textura y forma de mezclarse.
 
-use bevy::{image::ImageLoaderSettings, prelude::*};
-use bevy_hanabi::prelude::*;
-
-/// Como cambia una luz de un instante a otro: sus dos extremos, al azar o en una onda lenta.
-#[derive(Clone, Copy)]
-enum Temblor {
-    Azar(f32, f32),
-    Onda,
-}
-
-/// Una llama con su luz, que tiembla.
-#[derive(Component)]
-pub struct Fuego {
-    llama: bool,
-    luz: Vec3,
-    /// En casillas.
-    radio: i32,
-    temblor: Temblor,
-}
-
-impl Default for Fuego {
-    /// La de `CreateFire`.
-    fn default() -> Self {
-        Self { llama: true, luz: Vec3::new(1.0, 0.6, 0.4), radio: 4, temblor: Temblor::Azar(0.6, 1.1) }
-    }
-}
-
-impl Fuego {
-    /// Farolas y velas: el modelo ya lleva la llama pintada.
-    pub fn solo_luz(luz: Vec3, radio: f32) -> Self {
-        let temblor = match luz.x {
-            1.0 => Temblor::Onda,
-            0.5 => Temblor::Azar(0.6, 1.2),
-            _ => Temblor::Azar(0.85, 1.0),
-        };
-        Self { llama: false, luz, radio: radio as i32, temblor }
-    }
-}
+use crate::{actores::Heroe, camara::CamaraMapa, ejes::*, mapas::{Llegada, Terreno}, preparar::lamina};
+use bevy::{
+    asset::{RenderAssetUsages, embedded_asset},
+    camera::visibility::NoFrustumCulling,
+    light::NotShadowCaster,
+    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor, SpecializedMeshPipelineError},
+    shader::ShaderRef,
+};
+use mu_datos::{Figura, Mapa, Textura, guiones::{Brillo, Dibujo, Guion, Guiones, Juego, Memoria, Nace, guiones, matriz, rotar}, mapa::CASILLA};
+use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
 
 /// La luz que se suma al suelo durante este fotograma: lugar en casillas, color y radio. Se vacia al usarla.
 #[derive(Resource, Default)]
 pub struct LucesVivas(pub Vec<(Vec2, Vec3, i32)>);
 
-/// Hasta donde cuenta una luz desde el heroe, en casillas.
-const LEJOS: f32 = 30.0;
-
 /// Las luces vivas se suman a la luz pintada en el suelo (`AddTerrainLight`): iluminan el mapa, los objetos y a quien pasa.
-fn iluminar_suelo(
-    tiempo: Res<Time>,
-    luz: Option<Res<crate::mapas::LuzSuelo>>,
-    mut vivas: ResMut<LucesVivas>,
-    fuegos: Query<(Entity, &Fuego, &GlobalTransform)>,
-    heroe: Query<&Transform, With<crate::actores::Heroe>>,
-    mut imagenes: ResMut<Assets<Image>>,
-    mut encendido: Local<bool>,
-) {
+fn iluminar_suelo(luz: Option<Res<crate::mapas::LuzSuelo>>, mut vivas: ResMut<LucesVivas>, mut imagenes: ResMut<Assets<Image>>, mut encendido: Local<bool>) {
     let Some(luz) = luz else { return };
-    let casilla = |p: Vec3| Vec2::new(p.x, -p.z);
-    let aqui = heroe.iter().next().map(|t| casilla(t.translation));
-    let t = tiempo.elapsed_secs();
-    let mut todas = std::mem::take(&mut vivas.0);
-    for (e, f, g) in &fuegos {
-        let p = casilla(g.translation());
-        if aqui.is_some_and(|a| a.distance_squared(p) > LEJOS * LEJOS) {
-            continue;
-        }
-        let fuerza = match f.temblor {
-            Temblor::Onda => (t * 2.0).sin() * 0.35 + 0.65,
-            // Un numero al azar cada 25 milesimas, distinto en cada llama.
-            Temblor::Azar(a, b) => a + (b - a) * ((e.index_u32() as f32 * 12.9898 + (t * 40.0).floor() * 78.233).sin() * 43_758.547).fract().abs(),
-        };
-        todas.push((p, f.luz * fuerza, f.radio));
-    }
+    let todas = std::mem::take(&mut vivas.0);
     if todas.is_empty() && !*encendido {
         return;
     }
@@ -97,107 +49,644 @@ fn iluminar_suelo(
     imagen.data = Some(datos);
 }
 
-#[derive(Component)]
-pub struct Humo;
+/// Las formas de mezclarse del original, con sus numeros (`Blend`).
+const RECORTE: u8 = 3;
+const SUMA: u8 = 4;
+const RESTA: u8 = 5;
+const SUAVE: u8 = 6;
+/// Se suma a la mezcla de lo que tapa la pantalla, para que vaya en su propia malla.
+const VELO: u8 = 16;
 
+/// Un cuadro con su textura y el color de cada vertice, mezclado como pida.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+#[bind_group_data(Mezcla)]
+struct Chispero {
+    #[texture(0)]
+    #[sampler(1)]
+    textura: Handle<Image>,
+    mezcla: u8,
+    al_final: bool,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Mezcla(u8);
+
+impl From<&Chispero> for Mezcla {
+    fn from(c: &Chispero) -> Self {
+        Self(c.mezcla)
+    }
+}
+
+impl Material for Chispero {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/chispa.wesl".into()
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Blend
+    }
+    /// Solo para el orden: despues del suelo que se mezcla y de los cuerpos, y los velos detras de todo.
+    fn depth_bias(&self) -> f32 {
+        if self.al_final { 20_000.0 } else { 10_000.0 }
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+    fn specialize(_: &MaterialPipeline, d: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, clave: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
+        d.primitive.cull_mode = None;
+        if let Some(p) = &mut d.depth_stencil {
+            p.bias = default();
+        }
+        let (de, a) = match clave.bind_group_data.0 {
+            SUMA => (BlendFactor::One, BlendFactor::One),
+            RESTA => (BlendFactor::Zero, BlendFactor::OneMinusSrc),
+            SUAVE => (BlendFactor::OneMinusSrc, BlendFactor::One),
+            _ => (BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha),
+        };
+        let color = BlendComponent { src_factor: de, dst_factor: a, operation: BlendOperation::Add };
+        if let Some(f) = &mut d.fragment {
+            // Lo transparente no cambia lo opaca que es la imagen.
+            let alpha = BlendComponent { src_factor: BlendFactor::Zero, dst_factor: BlendFactor::One, operation: BlendOperation::Add };
+            f.targets.iter_mut().flatten().for_each(|t| t.blend = Some(BlendState { color, alpha }));
+            if clave.bind_group_data.0 <= RECORTE {
+                f.shader_defs.push("RECORTA".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Un objeto del mapa que hace algo.
+struct Cosa {
+    tipo: u8,
+    casilla: Vec2,
+    lugar: Transform,
+    esqueleto: Option<Arc<Esqueleto>>,
+}
+
+/// Los huesos de un modelo del mapa y como se mueven.
+pub struct Esqueleto {
+    pub figura: Figura,
+    /// Los fotogramas y cuantos pasan por segundo, igual que en el sombreador.
+    pub fotogramas: u32,
+    pub velocidad: f32,
+}
+
+struct Particula {
+    tipo: i32,
+    yo: Vec<f32>,
+    dueno: Option<usize>,
+}
+
+/// Una textura de efecto, ya leida.
+#[derive(Clone)]
+struct Dibujada {
+    imagen: Handle<Image>,
+    tamano: [f32; 2],
+    /// Las que no llevan transparencia suman luz.
+    suma: bool,
+}
+
+/// Todo lo que esta vivo en el mapa.
 #[derive(Resource)]
-struct Efectos {
-    fuego: Handle<EffectAsset>,
-    humo: Handle<EffectAsset>,
-    texturas: Vec<Handle<Image>>,
+pub struct Efectos {
+    datos: PathBuf,
+    memoria: Memoria,
+    mundo: u16,
+    cosas: Vec<Cosa>,
+    /// La memoria de cada uno, por el mismo orden.
+    suyas: Vec<Vec<f32>>,
+    particulas: Vec<Particula>,
+    hojas: Vec<Vec<f32>>,
+    texturas: HashMap<i32, Option<Dibujada>>,
+    brillos: Vec<Brillo>,
+    velos: Vec<Velo>,
+    reloj: f32,
+    grupos: HashMap<(i32, u8), (Entity, Handle<Mesh>)>,
+}
+
+/// Cuantas particulas caben, como en el original.
+const MUCHAS: usize = 3000;
+const HOJAS: usize = 200;
+
+/// Una textura que cubre la pantalla: cual, que trozo, de que color y como se mezcla.
+struct Velo(i32, [f32; 4], [f32; 3], u8);
+
+/// Lo que un programa puede preguntar y pedir mientras se ejecuta.
+struct Escena<'a> {
+    velos: Vec<Velo>,
+    paso: f32,
+    segundos: f32,
+    mapa: &'a Mapa,
+    cosa: Option<&'a Cosa>,
+    texturas: &'a HashMap<i32, Option<Dibujada>>,
+    nacen: Vec<Nace>,
+    brillos: Vec<Brillo>,
+    luces: &'a mut Vec<(Vec2, Vec3, i32)>,
+    dibujos: Vec<(Dibujo, u8)>,
+    mezcla: u8,
+}
+
+impl Juego for Escena<'_> {
+    fn paso(&self) -> f32 {
+        self.paso
+    }
+    fn particula(&mut self, p: Nace) {
+        self.nacen.push(p);
+    }
+    fn brillo(&mut self, b: Brillo) {
+        self.brillos.push(b);
+    }
+    fn luz(&mut self, x: f32, y: f32, color: [f32; 3], radio: i32) {
+        self.luces.push((Vec2::new(x, y) / CASILLA, color.into(), radio.clamp(0, 20)));
+    }
+    fn dibujo(&mut self, d: Dibujo) {
+        self.dibujos.push((d, self.mezcla));
+    }
+    fn mezcla(&mut self, m: u8) {
+        self.mezcla = m;
+    }
+    fn velo(&mut self, textura: i32, uv: [f32; 4], color: [f32; 3]) {
+        self.velos.push(Velo(textura, uv, color, self.mezcla));
+    }
+    fn suelo(&self, x: f32, y: f32) -> f32 {
+        self.mapa.altura(x, y)
+    }
+    fn atributo(&self, x: f32, y: f32) -> i32 {
+        i32::from(self.mapa.atributo((x / CASILLA) as i32, (y / CASILLA) as i32))
+    }
+    fn hueso(&self, n: i32, p: [f32; 3], _: bool) -> Option<[f32; 3]> {
+        let c = self.cosa?;
+        let e = c.esqueleto.as_ref()?;
+        let ciclo = (e.fotogramas.max(2) - 1) as f32;
+        // Las mismas cuentas que `pose_de` en el sombreador.
+        let fase = c.lugar.translation.xz().dot(Vec2::new(0.3719, 0.6131)).rem_euclid(1.0) * ciclo;
+        let cuadro = ((self.segundos * e.velocidad / ciclo).fract() * ciclo + fase) % ciclo;
+        let huesos = e.figura.esqueleto((e.fotogramas > 1).then_some((0, cuadro)));
+        let donde = c.lugar.transform_point(huesos.get(usize::try_from(n).ok()?)?.transform_point3(p.into())) / U;
+        Some([donde.x, -donde.z, donde.y])
+    }
+    fn hueso_llamado(&self, nombre: &str) -> i32 {
+        let huesos = self.cosa.and_then(|c| c.esqueleto.as_ref()).map(|e| &e.figura.huesos);
+        huesos.and_then(|h| h.iter().position(|h| h.nombre == nombre)).and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
+    }
+    fn tamano(&self, textura: i32) -> [f32; 2] {
+        self.texturas.get(&textura).and_then(Option::as_ref).map_or([64.0; 2], |t| t.tamano)
+    }
+}
+
+fn leer(v: &[f32], i: usize) -> f32 {
+    v.get(i).copied().unwrap_or(0.0)
+}
+
+fn tres(v: &[f32], i: usize) -> [f32; 3] {
+    [0, 1, 2].map(|k| leer(v, i + k))
+}
+
+fn poner<const N: usize>(v: &mut [f32], i: usize, x: [f32; N]) {
+    if let Some(d) = v.get_mut(i..i + N) {
+        d.copy_from_slice(&x);
+    }
+}
+
+impl Efectos {
+    fn nuevo(datos: PathBuf) -> Self {
+        Self {
+            datos,
+            memoria: guiones().memoria(),
+            mundo: 0,
+            cosas: vec![],
+            suyas: vec![],
+            particulas: vec![],
+            hojas: vec![],
+            texturas: HashMap::new(),
+            brillos: vec![],
+            velos: vec![],
+            reloj: 0.0,
+            grupos: HashMap::new(),
+        }
+    }
+
+    /// La textura de una clase de efecto; se lee la primera vez que hace falta.
+    fn textura(&mut self, tipo: i32, carpeta: u16, imagenes: &mut Assets<Image>) {
+        if self.texturas.contains_key(&tipo) {
+            return;
+        }
+        let leida = guiones().textura(self.mundo, tipo).and_then(|(n, _)| {
+            let ruta = self.datos.join(n.replace('*', &carpeta.to_string()));
+            let ruta = [ruta.clone(), ruta.with_extension("png"), ruta.with_extension("jpg")].iter().find_map(|r| mu_datos::hallar(r))?;
+            let t = Textura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
+            let tamano = [t.ancho as f32, t.alto as f32];
+            let suma = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg"));
+            Some(Dibujada { imagen: imagenes.add(lamina(t)), tamano, suma })
+        });
+        self.texturas.insert(tipo, leida);
+    }
+}
+
+/// De que mundo del servidor son los programas de un lugar: el primero de sus numeros que tenga.
+pub fn mundo_de(mapas: &[u8]) -> u16 {
+    let con = mapas.iter().map(|m| u16::from(*m)).find(|m| (0..=255).any(|t| guiones().objeto(*m, t).is_some()) || guiones().clima(*m).is_some());
+    con.or_else(|| mapas.first().map(|m| u16::from(*m))).unwrap_or(0)
 }
 
 pub struct EfectosPlugin;
 
 impl Plugin for EfectosPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(HanabiPlugin)
-            .add_systems(PreStartup, preparar)
+        embedded_asset!(app, "chispa.wesl");
+        let datos = app.world().resource::<crate::Datos>().0.clone();
+        app.add_plugins(MaterialPlugin::<Chispero>::default())
+            .insert_resource(Efectos::nuevo(datos))
             .init_resource::<LucesVivas>()
-            .add_systems(Update, (encender, humear))
-            .add_systems(PostUpdate, iluminar_suelo);
+            .add_systems(Update, (llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
+            .add_systems(PostUpdate, (iluminar_suelo, pintar.after(crate::camara::seguir).before(TransformSystems::Propagate)));
     }
 }
 
-fn columna(nombre: &str, ritmo: f32, vida: f32, subida: f32, tamano: [f32; 2], color: Vec4, cuadros: u32, ranura: u32) -> EffectAsset {
-    let w = ExprWriter::new();
-    let azar = |a: f32, b: f32| w.lit(a) + w.rand(ScalarType::Float) * w.lit(b - a);
-    let edad = SetAttributeModifier::new(Attribute::AGE, w.lit(0.0).expr());
-    let duracion = SetAttributeModifier::new(Attribute::LIFETIME, azar(vida * 0.7, vida * 1.3).expr());
-    let lugar = SetPositionSphereModifier {
-        center: w.lit(Vec3::ZERO).expr(),
-        radius: w.lit(0.09).expr(),
-        dimension: ShapeDimension::Volume,
+/// Al llegar a un mapa se crean sus objetos y se olvida lo anterior.
+fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, mut efectos: ResMut<Efectos>, mut commands: Commands, esqueletos: Option<Res<Esqueletos>>) {
+    if llegadas.read().last().is_none() {
+        return;
+    }
+    let Some(t) = terreno else { return };
+    let (g, e) = (guiones(), &mut *efectos);
+    for (_, (grupo, _)) in e.grupos.drain() {
+        commands.entity(grupo).despawn();
+    }
+    e.particulas.clear();
+    e.hojas.clear();
+    // Las que son de un mapa cambian con el: se vuelven a leer.
+    let (antes, ahora) = (e.mundo, mundo_de(&t.lugar.mapas));
+    e.texturas.retain(|t, _| [antes, ahora].iter().all(|m| g.textura(*m, *t).is_some_and(|(_, suya)| !suya)));
+    e.mundo = ahora;
+    poner(&mut e.memoria.globales, g.globales.mundo, [f32::from(e.mundo)]);
+    let o = g.de_objeto;
+    let (mundo, mut luces) = (e.mundo, vec![]);
+    let mut nuevas = vec![];
+    for x in &t.mapa.objetos {
+        let Some([_, _, crear]) = g.objeto(mundo, x.tipo) else { continue };
+        let [px, py, pz] = x.pos;
+        let mut yo = vec![0.0; g.tamano_objeto];
+        let c = Cosa {
+            tipo: x.tipo,
+            casilla: Vec2::new(px, py) / CASILLA,
+            lugar: Transform { translation: pos(px, py, pz), rotation: rot(x.angulo), scale: Vec3::splat(x.escala * U) },
+            esqueleto: esqueletos.as_ref().and_then(|e| e.0.get(&x.tipo).cloned()),
+        };
+        // Lo que deja `CreateObject`.
+        poner(&mut yo, o.vive, [1.0]);
+        poner(&mut yo, o.tipo, [f32::from(x.tipo)]);
+        poner(&mut yo, o.escala, [x.escala]);
+        poner(&mut yo, o.alfa, [1.0]);
+        poner(&mut yo, o.velocidad, [0.16]);
+        poner(&mut yo, o.malla_oculta, [-1.0]);
+        poner(&mut yo, o.mezcla, [-1.0]);
+        poner(&mut yo, o.brillo, [1.0]);
+        poner(&mut yo, o.pos, x.pos);
+        poner(&mut yo, o.angulo, x.angulo);
+        if let Some(crear) = crear {
+            let [a, b, d] = x.angulo;
+            let mut escena = Escena { velos: vec![], paso: 1.0, segundos: 0.0, mapa: &t.mapa, cosa: None, texturas: &e.texturas, nacen: vec![], brillos: vec![], luces: &mut luces, dibujos: vec![], mezcla: SUMA };
+            crear.correr(&mut escena, &mut e.memoria, &mut yo, None, &[px, py, pz, a, b, d, x.escala]);
+        }
+        nuevas.push((c, yo));
+    }
+    (e.cosas, e.suyas) = nuevas.into_iter().unzip();
+}
+
+/// Los esqueletos de los objetos cuyos efectos salen de un hueso.
+#[derive(Resource, Default)]
+pub struct Esqueletos(pub HashMap<u8, Arc<Esqueleto>>);
+
+/// Hasta donde trabajan los objetos desde el heroe, en casillas.
+const LEJOS: f32 = 26.0;
+
+/// Un fotograma de todos los objetos, las particulas y el clima.
+fn vivir(
+    tiempo: Res<Time>,
+    terreno: Res<Terreno>,
+    heroe: Query<&Transform, With<Heroe>>,
+    camara: Single<(&Camera, &GlobalTransform), With<CamaraMapa>>,
+    mut efectos: ResMut<Efectos>,
+    mut luces: ResMut<LucesVivas>,
+    mut imagenes: ResMut<Assets<Image>>,
+) {
+    let (g, e) = (guiones(), &mut *efectos);
+    let paso = (tiempo.delta_secs() * 25.0).clamp(0.0, 1.0);
+    // Dos horas caben sin perder milesimas.
+    e.reloj = (e.reloj + tiempo.delta_secs()) % 7200.0;
+    let (camara, ojo) = *camara;
+    let en_mu = |v: Vec3| [v.x / U, -v.z / U, v.y / U];
+    let centro = heroe.iter().next().map_or(ojo.translation() - crate::camara::MIRA.normalize() * 13.0, |h| h.translation);
+    let yo = en_mu(centro);
+    let [hx, hy, _] = yo;
+    let casilla = Vec2::new(hx, hy) / CASILLA;
+    let c = g.globales;
+    let pisa = match (usize::try_from(casilla.x as i32), usize::try_from(casilla.y as i32)) {
+        (Ok(x), Ok(y)) => terreno.mapa.capa1(x, y),
+        _ => 0,
     };
-    let velocidad = SetAttributeModifier::new(
-        Attribute::VELOCITY,
-        (w.lit(Vec3::Y * subida) + (w.rand(VectorType::VEC3F) - w.lit(Vec3::splat(0.5))) * w.lit(0.35)).expr(),
-    );
-    // La tira va de la llama viva a la brasa: cada particula la recorre una vez mientras vive.
-    let avance = w.attr(Attribute::AGE) / w.attr(Attribute::LIFETIME) * w.lit(cuadros as f32 - 0.01);
-    let cuadro = SetAttributeModifier::new(Attribute::SPRITE_INDEX, avance.cast(ScalarType::Int).expr());
-    let giro = SetAttributeModifier::new(
-        Attribute::F32_0,
-        (w.rand(ScalarType::Float) * w.lit(std::f32::consts::TAU)).expr(),
-    );
-    let giro_actual = w.attr(Attribute::F32_0).expr();
-    let mut modulo = w.finish();
-    // Hanabi 0.20 dibuja con las imagenes de uno todos los efectos que tienen las mismas ranuras: por eso cada efecto
-    // recibe la lista completa y elige la suya.
-    modulo.add_texture_slot("fuego", SlotDimension::D2);
-    modulo.add_texture_slot("humo", SlotDimension::D2);
+    poner(&mut e.memoria.heroe, g.de_objeto.pos, yo);
+    let pulso = leer(&e.memoria.globales, c.pulso);
+    for (i, v) in [(c.reloj, e.reloj * 1000.0), (c.paso, paso), (c.suelo, f32::from(pisa)), (c.pulso, if pulso > 40.0 { 0.0 } else { pulso + paso })] {
+        poner(&mut e.memoria.globales, i, [v]);
+    }
+    poner(&mut e.memoria.globales, c.camara, en_mu(ojo.translation()));
 
-    let mut tinte = bevy_hanabi::Gradient::new();
-    tinte.add_key(0.0, color);
-    tinte.add_key(1.0, Vec4::ZERO);
-    let mut talla = bevy_hanabi::Gradient::new();
-    talla.add_key(0.0, Vec3::splat(tamano[0]));
-    talla.add_key(1.0, Vec3::splat(tamano[1]));
+    let mut escena = Escena {
+        velos: vec![],
+        paso,
+        segundos: tiempo.elapsed_secs_wrapped(),
+        mapa: &terreno.mapa,
+        cosa: None,
+        texturas: &e.texturas,
+        nacen: vec![],
+        brillos: vec![],
+        luces: &mut luces.0,
+        dibujos: vec![],
+        mezcla: SUMA,
+    };
+    // Los objetos: lo que hacen siempre y lo que sueltan cuando se ven.
+    let mut nacidas: Vec<(Nace, Option<usize>)> = vec![];
+    for (i, (cosa, suyo)) in e.cosas.iter().zip(&mut e.suyas).enumerate() {
+        if cosa.casilla.distance_squared(casilla) > LEJOS * LEJOS {
+            poner(suyo, g.de_objeto.se_ve, [0.0]);
+            continue;
+        }
+        let Some([mover, ver, _]) = g.objeto(e.mundo, cosa.tipo) else { continue };
+        let se_ve = camara.world_to_ndc(ojo, cosa.lugar.translation).is_some_and(|p| p.x.abs() < 1.25 && p.y.abs() < 1.4);
+        poner(suyo, g.de_objeto.se_ve, [f32::from(u8::from(se_ve))]);
+        escena.cosa = Some(cosa);
+        if let Some(p) = mover {
+            p.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
+        }
+        if let Some(p) = ver.filter(|_| se_ve) {
+            p.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
+        }
+        escena.cosa = None;
+        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(i))));
+    }
 
-    EffectAsset::new(64, SpawnerSettings::rate(ritmo.into()), modulo)
-        .with_name(nombre)
-        .with_alpha_mode(bevy_hanabi::AlphaMode::Add)
-        .init(edad)
-        .init(duracion)
-        .init(lugar)
-        .init(velocidad)
-        .init(giro)
-        .update(cuadro)
-        .render(ParticleTextureModifier { texture_slot: ranura, sample_mapping: ImageSampleMapping::Modulate })
-        .render(FlipbookModifier { sprite_grid_size: UVec2::new(cuadros, 1) })
-        .render(ColorOverLifetimeModifier::new(tinte))
-        .render(SizeOverLifetimeModifier { gradient: talla, screen_space_size: false })
-        .render(OrientModifier { mode: OrientMode::FaceCameraPosition, rotation: Some(giro_actual) })
+    // Las particulas que ya estaban.
+    let f = g.de_particula;
+    for p in &mut e.particulas {
+        let vida = leer(&p.yo, f.vida).max(0.0);
+        poner(&mut p.yo, f.vida, [vida]);
+        if let [_, Some(mover), _] = g.particula(p.tipo) {
+            let dueno = p.dueno.and_then(|d| e.suyas.get_mut(d)).map(Vec::as_mut_slice);
+            mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[]);
+        }
+        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
+    }
+    e.particulas.retain(|p| leer(&p.yo, f.vive) != 0.0);
+
+    clima(g, e.mundo, paso, &mut e.memoria, &mut e.hojas, &mut escena);
+    nacidas.extend(escena.nacen.drain(..).map(|n| (n, None)));
+
+    // Las que nacen pueden traer otras consigo.
+    let mut i = 0;
+    while let Some((n, dueno)) = nacidas.get(i).copied() {
+        i += 1;
+        if e.particulas.len() >= MUCHAS {
+            break;
+        }
+        let [Some(crear), ..] = g.particula(n.tipo) else { continue };
+        let mut p = Particula { tipo: n.tipo, yo: vec![0.0; g.tamano_particula], dueno };
+        poner(&mut p.yo, f.tipo, [n.tipo as f32]);
+        let ([x, y, z], [a, b, c], [r, v, l]) = (n.pos, n.angulo, n.luz);
+        let de = dueno.and_then(|d| e.suyas.get_mut(d)).map(Vec::as_mut_slice);
+        crear.correr(&mut escena, &mut e.memoria, &mut p.yo, de, &[x, y, z, a, b, c, r, v, l, n.sub as f32, n.escala, 0.0]);
+        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(dueno).flatten())));
+        e.particulas.push(p);
+    }
+    if let Some(p) = g.velo(e.mundo) {
+        p.correr(&mut escena, &mut e.memoria, &mut [], None, &[]);
+    }
+    (e.brillos, e.velos) = (escena.brillos, escena.velos);
+
+    // Las texturas que se van a necesitar.
+    let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).collect();
+    tipos.extend(e.hojas.iter().map(|h| leer(h, f.tipo) as i32));
+    tipos.extend(e.velos.iter().map(|v| v.0));
+    tipos.sort_unstable();
+    tipos.dedup();
+    for t in tipos {
+        e.textura(t, terreno.lugar.carpeta, &mut imagenes);
+    }
 }
 
-fn preparar(mut commands: Commands, mut efectos: ResMut<Assets<EffectAsset>>, assets: Res<AssetServer>, datos: Res<crate::Datos>) {
-    // Como todo lo del mundo, con los colores sin corregir.
-    let crudo = |s: &mut ImageLoaderSettings| s.is_srgb = false;
-    let textura = |n: &str| assets.load_builder().with_settings(crudo).load(mu_datos::hallar_en(&datos.0, n).unwrap_or_else(|| n.to_owned()));
-    commands.insert_resource(Efectos {
-        fuego: efectos.add(columna("fuego", 14.0, 0.96, 0.55, [1.15, 0.6], Vec4::new(3.2, 2.1, 1.4, 1.0), 4, 0)),
-        humo: efectos.add(columna("humo", 6.0, 2.2, 0.7, [0.3, 1.1], Vec4::new(0.3, 0.3, 0.32, 1.0), 1, 1)),
-        texturas: vec![textura("Effect/Fire01.jpg"), textura("Effect/smoke01.jpg")],
-    });
-}
-
-fn encender(mut commands: Commands, nuevos: Query<(Entity, &Fuego), Added<Fuego>>, efectos: Res<Efectos>) {
-    for (e, f) in &nuevos {
-        if f.llama {
-            // En una entidad propia: la luz y las particulas usan cada una su forma de decidir si se ven.
-            commands.entity(e).insert(Visibility::default()).with_child((
-                ParticleEffect::new(efectos.fuego.clone()),
-                EffectMaterial { images: efectos.texturas.clone() },
-            ));
+/// `MoveLeaves`: la lluvia, la nieve y las hojas que rodean al heroe.
+fn clima(g: &Guiones, mundo: u16, paso: f32, m: &mut Memoria, hojas: &mut Vec<Vec<f32>>, escena: &mut Escena) {
+    let Some([crear, mover]) = g.clima(mundo) else { return };
+    let (c, f) = (g.globales, g.de_particula);
+    let cuantas = match mundo {
+        // La plaza del diablo.
+        9 => HOJAS,
+        30 => 40,
+        _ => 80,
+    };
+    let meta: f32 = if matches!(mundo, 10 | 18..=23 | 53) { 100.0 } else { 0.0 };
+    let lluvia = leer(&m.globales, c.lluvia);
+    let lugar = (leer(&m.globales, c.lluvia_lugar) + 20.0 * paso) % 2000.0;
+    // El seno se corta antes de multiplicar: la lluvia cae siempre recta y a la misma velocidad.
+    for (i, v) in [(c.lluvia, if lluvia > meta { lluvia - paso } else if lluvia < meta { lluvia + paso } else { lluvia }), (c.lluvia_lugar, lugar), (c.lluvia_rapidez, 30.0), (c.lluvia_angulo, 0.0)] {
+        poner(&mut m.globales, i, [v]);
+    }
+    hojas.resize_with(cuantas, || vec![0.0; g.tamano_particula]);
+    for (i, h) in hojas.iter_mut().enumerate() {
+        let viva = leer(h, f.vive) != 0.0;
+        if !viva {
+            // El giro que tenia la anterior se queda, como en el original.
+            poner(h, f.vive, [1.0]);
+        }
+        if let Some(p) = if viva { mover } else { crear } {
+            p.correr(escena, m, h, None, &[i as f32]);
         }
     }
 }
 
-fn humear(mut commands: Commands, nuevos: Query<Entity, Added<Humo>>, efectos: Res<Efectos>) {
-    for e in &nuevos {
-        commands.entity(e).insert((
-            ParticleEffect::new(efectos.humo.clone()),
-            EffectMaterial { images: efectos.texturas.clone() },
-        ));
+/// Las esquinas de un cuadro, en los ejes del motor.
+struct Cuadros {
+    /// Desde donde se cuentan, para no perder precision y para que el motor los ordene bien.
+    origen: Vec3,
+    pos: Vec<[f32; 3]>,
+    uv: Vec<[f32; 2]>,
+    color: Vec<[f32; 4]>,
+}
+
+impl Cuadros {
+    fn nuevo(origen: Vec3) -> Self {
+        Self { origen, pos: vec![], uv: vec![], color: vec![] }
     }
+
+    fn cuadro(&mut self, pos: [Vec3; 4], uv: [[f32; 2]; 4], color: [f32; 4]) {
+        self.pos.extend(pos.map(|p| (p - self.origen).to_array()));
+        self.uv.extend(uv);
+        self.color.extend([color; 4]);
+    }
+
+    fn malla(self) -> Mesh {
+        let n = u32::try_from(self.pos.len() / 4).unwrap_or(0);
+        let indices = (0..n).flat_map(|i| [0, 1, 2, 0, 2, 3].map(|k| i * 4 + k)).collect();
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0_f32, 1.0, 0.0]; self.pos.len()])
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.color)
+            .with_inserted_indices(Indices::U32(indices))
+    }
+}
+
+/// `RenderSprite`: el cuadro mira a la camara y gira sobre si mismo.
+fn de_cara(d: &Dibujo, t: &Dibujada, derecha: Vec3, arriba: Vec3) -> ([Vec3; 4], [[f32; 2]; 4], [f32; 4]) {
+    let [x, y, z] = d.pos;
+    let (centro, [w, h], (s, c)) = (pos(x, y, z), d.lado.map(|l| l * 0.5 * U), d.giro.to_radians().sin_cos());
+    let esquina = |x: f32, y: f32| centro + derecha * (x * c - y * s) + arriba * (x * s + y * c);
+    let [u, v, du, dv] = d.uv;
+    let [r, g, b] = d.luz.map(|l| l.clamp(0.0, 1.0));
+    // Con transparencia, la luz roja dice ademas cuanto se ve.
+    let a = if t.suma { 1.0 } else { r };
+    ([esquina(-w, -h), esquina(w, -h), esquina(w, h), esquina(-w, h)], [[u, v + dv], [u + du, v + dv], [u + du, v], [u, v]], [r, g, b, a])
+}
+
+/// Dibuja todo lo que vive: una malla por textura y mezcla, que se rehace en cada fotograma.
+fn pintar(
+    terreno: Option<Res<Terreno>>,
+    camara: Single<(&Transform, &Projection), (With<CamaraMapa>, Without<Grupo>)>,
+    mut commands: Commands,
+    mut efectos: ResMut<Efectos>,
+    mut mallas: ResMut<Assets<Mesh>>,
+    mut materiales: ResMut<Assets<Chispero>>,
+    mut vistas: Query<(&mut Visibility, &mut Transform), With<Grupo>>,
+) {
+    let (g, e) = (guiones(), &mut *efectos);
+    let (camara, lente) = *camara;
+    let (derecha, arriba, ojo) = (*camara.right(), *camara.up(), camara.translation);
+    let origen = ojo + camara.forward() * 13.0;
+    let mut juntos: HashMap<(i32, u8), Cuadros> = HashMap::new();
+    if let Some(t) = terreno {
+        let mut sin_luces = vec![];
+        let mut escena = Escena { velos: vec![], paso: 0.0, segundos: 0.0, mapa: &t.mapa, cosa: None, texturas: &e.texturas, nacen: vec![], brillos: vec![], luces: &mut sin_luces, dibujos: vec![], mezcla: SUMA };
+        let f = g.de_particula;
+        for (i, p) in e.particulas.iter_mut().enumerate() {
+            let Some(d) = e.texturas.get(&(leer(&p.yo, f.textura) as i32)).and_then(Option::as_ref) else { continue };
+            let (escala, [w, h]) = (leer(&p.yo, f.escala), d.tamano);
+            escena.mezcla = if d.suma { SUMA } else { RECORTE };
+            if let [_, _, Some(pintar)] = g.particula(p.tipo) {
+                let dueno = p.dueno.and_then(|d| e.suyas.get_mut(d)).map(Vec::as_mut_slice);
+                pintar.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[i as f32, w * escala, h * escala]);
+            }
+        }
+        // `RenderSprites`: los resplandores de este fotograma.
+        for b in &e.brillos {
+            let Some(t) = e.texturas.get(&b.tipo).and_then(Option::as_ref) else { continue };
+            let mezcla = match b.sub {
+                1 => RESTA,
+                2 => RECORTE,
+                3 => SUAVE,
+                _ => SUMA,
+            };
+            escena.dibujos.push((Dibujo { textura: b.tipo, pos: b.pos, lado: t.tamano.map(|l| l * b.escala), luz: b.luz, giro: b.giro, uv: [0.0, 0.0, 1.0, 1.0] }, mezcla));
+        }
+        let dibujos = std::mem::take(&mut escena.dibujos);
+        for (d, mezcla) in dibujos {
+            let Some(t) = e.texturas.get(&d.textura).and_then(Option::as_ref) else { continue };
+            let (p, uv, c) = de_cara(&d, t, derecha, arriba);
+            juntos.entry((d.textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen)).cuadro(p, uv, c);
+        }
+        hojear(g, e, (derecha, arriba, origen), &mut juntos);
+        // `RenderBitmapUV`: lo que tapa la pantalla entera, pegado a la camara.
+        if let Projection::Perspective(l) = lente {
+            let cerca = l.near * 1.5;
+            let alto = arriba * (l.fov * 0.5).tan() * cerca;
+            let ancho = derecha * (l.fov * 0.5).tan() * l.aspect_ratio * cerca;
+            let centro = ojo + camara.forward() * cerca;
+            for Velo(textura, [u, v, du, dv], [r, g, b], mezcla) in &e.velos {
+                // Las esquinas de la izquierda no llegan a los bordes de la textura: asi los deja el original.
+                let uv = [[u + 0.0, v + dv * 0.75], [u + du, v + dv], [u + du, *v], [u + 0.0, v + dv * 0.25]];
+                let destino = juntos.entry((*textura, mezcla + VELO)).or_insert_with(|| Cuadros::nuevo(centro));
+                destino.cuadro([centro - ancho - alto, centro + ancho - alto, centro + ancho + alto, centro - ancho + alto], uv, [*r, *g, *b, 1.0]);
+            }
+        }
+    }
+    for (clave, (entidad, _)) in &e.grupos {
+        if !juntos.contains_key(clave) && let Ok((mut v, _)) = vistas.get_mut(*entidad) {
+            v.set_if_neq(Visibility::Hidden);
+        }
+    }
+    for (clave, cuadros) in juntos {
+        let lugar = Transform::from_translation(cuadros.origen);
+        let malla = cuadros.malla();
+        if let Some((entidad, h)) = e.grupos.get(&clave) {
+            let _ = mallas.insert(h, malla);
+            if let Ok((mut v, mut t)) = vistas.get_mut(*entidad) {
+                v.set_if_neq(Visibility::Visible);
+                *t = lugar;
+            }
+            continue;
+        }
+        let Some(t) = e.texturas.get(&clave.0).and_then(Option::as_ref) else { continue };
+        let h = mallas.add(malla);
+        let material = materiales.add(Chispero { textura: t.imagen.clone(), mezcla: clave.1 % VELO, al_final: clave.1 >= VELO });
+        let grupo = commands.spawn((Grupo, Mesh3d(h.clone()), MeshMaterial3d(material), lugar, NoFrustumCulling, NotShadowCaster)).id();
+        e.grupos.insert(clave, (grupo, h));
+    }
+}
+
+/// La malla de una textura y una mezcla.
+#[derive(Component)]
+struct Grupo;
+
+/// `RenderLeaves`: copos de cara a la camara, y hojas y gotas que son un cuadrito girado.
+fn hojear(g: &Guiones, e: &Efectos, (derecha, arriba, origen): (Vec3, Vec3, Vec3), juntos: &mut HashMap<(i32, u8), Cuadros>) {
+    let f = g.de_particula;
+    let caos = matches!(e.mundo, 18..=23 | 53);
+    let copos = matches!(e.mundo, 2 | 57 | 58 | 62);
+    let mezcla = if copos || matches!(e.mundo, 7 | 10 | 30 | 42 | 63 | 66 | 69..=71 | 79) { SUMA } else { RECORTE };
+    let (gota, chispa) = (g.tipo_de("rain01.tga"), g.tipo_de("firesnuff.jpg"));
+    for h in e.hojas.iter().filter(|h| leer(h, f.vive) != 0.0) {
+        let tipo = leer(h, f.tipo) as i32;
+        let Some(t) = e.texturas.get(&tipo).and_then(Option::as_ref) else { continue };
+        let (lugar, escala, luz) = (tres(h, f.pos), leer(h, f.escala), tres(h, f.luz));
+        let destino = juntos.entry((tipo, mezcla)).or_insert_with(|| Cuadros::nuevo(origen));
+        if copos {
+            let d = Dibujo { textura: tipo, pos: lugar, lado: [escala; 2], luz, giro: 0.0, uv: [0.0, 0.0, 1.0, 1.0] };
+            let (p, uv, c) = de_cara(&d, t, derecha, arriba);
+            destino.cuadro(p, uv, c);
+            continue;
+        }
+        let (ancho, alto) = if caos {
+            (leer(h, f.fuerza), leer(h, f.fuerza + 1))
+        } else if tipo == gota {
+            (1.0, 20.0)
+        } else if tipo == chispa {
+            (escala * 2.0, escala * 4.0)
+        } else {
+            (3.0, 3.0)
+        };
+        let m = matriz(tres(h, f.angulo));
+        let [x, y, z] = lugar;
+        let esquina = |a: f32, b: f32| {
+            let [dx, dy, dz] = rotar([a, a, b], &m);
+            pos(x + dx, y + dy, z + dz)
+        };
+        destino.cuadro([esquina(-ancho, -alto), esquina(ancho, -alto), esquina(ancho, alto), esquina(-ancho, alto)], [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]], [1.0; 4]);
+    }
+}
+
+/// Que esqueletos hacen falta en un mapa.
+pub fn con_huesos(mundo: u16, tipo: u8) -> bool {
+    let usa = |p: Option<&Guion>| p.is_some_and(|p| p.con_huesos);
+    guiones().objeto(mundo, tipo).is_some_and(|p| p.into_iter().any(usa))
+}
+
+/// Lee el esqueleto de un modelo del mapa.
+pub fn esqueleto(ruta: &Path, velocidad: f32) -> Option<Esqueleto> {
+    let figura = Figura::leer(ruta).inspect_err(|e| warn!("{e}")).ok()?;
+    let fotogramas = figura.acciones.first().map_or(1, |a| u32::try_from(a.claves + 1).unwrap_or(1));
+    Some(Esqueleto { figura, fotogramas: if velocidad > 0.0 { fotogramas } else { 1 }, velocidad })
 }

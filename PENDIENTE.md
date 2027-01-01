@@ -23,7 +23,10 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Nombres y bocadillos sobre cada uno, borde del que se señala, nombre del monstruo arriba y de lo que hay en el suelo
 - [x] Los tejados desaparecen al entrar en una casa
 - [ ] Ventanas que faltan por comparar: baúl, comercio, mezclas, tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
-- [ ] Mapas que aún no se compararon: todos menos Lorencia
+- [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
+- [x] Comparados con el original 13 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra, Atlans, Torre perdida, Tarkán, Ícaro, Aída, Kanturu, Ruinas de Kanturu, Elveland y Karutan
+- [ ] De esos mapas falta: los rayos y las estelas (`CreateJoint`), los efectos con modelo propio (`CreateEffect`), el reflejo metálico de 52 objetos (las lámparas de las Ruinas de Kanturu) y los monstruos demasiado oscuros de Ícaro
+- [ ] Mapas que aún no se compararon: Arena, Plaza del Diablo, castillos, Crywolf, Raklion, pantano, Vulcanus, santuarios y demás
 - [ ] Los iconos con brillo cambian de tono sin parar en el original, y aquí son una foto
 - [ ] Animales del mapa (pájaros, peces, murciélagos), las chispas del herrero y la luz de las habilidades sobre el suelo
 - [ ] En la ficha, lo que suman las pociones y las mejoras pasajeras, y los avisos al pasar el ratón por el daño, los críticos y el mando
@@ -54,13 +57,13 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 
 - [ ] Mascotas que acompañan: ángel, diablillo, cuervo y demás
 - [ ] Capas de tela con movimiento
-- [ ] Estelas de las armas (31), destellos (53), partículas (96) y efectos (465); hoy hay una aproximación para 92 habilidades
+- [ ] Estelas de las armas (31) y efectos (465); hoy hay una aproximación para 92 habilidades. Las 98 clases de partículas y los destellos ya se ejecutan con el código traducido: falta que los suelten los monstruos y las habilidades
 - [ ] Adornos del +15 y el brillo de pantalla del original
 - [ ] La escena de selección de personaje
 
 ## 4. Mapas y eventos (fase 6)
 
-- [ ] Las reglas propias de 26 mapas, y 6 sistemas: clima, animales y otros
+- [ ] De los 6 sistemas de mapa faltan los animales; el clima y las reglas de los objetos ya están
 - [ ] Jugar de principio a fin cada evento
 
 ## 5. Comunidad (fase 7)

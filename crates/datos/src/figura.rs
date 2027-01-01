@@ -109,6 +109,11 @@ impl Figura {
 
     /// Las matrices que llevan cada vertice a su sitio, en reposo o en un instante de una accion.
     pub fn matrices(&self, accion: Option<(usize, f32)>) -> Vec<Mat4> {
+        self.esqueleto(accion).iter().zip(&self.huesos).map(|(g, h)| *g * h.inversa).collect()
+    }
+
+    /// Donde esta cada hueso respecto al modelo.
+    pub fn esqueleto(&self, accion: Option<(usize, f32)>) -> Vec<Mat4> {
         let accion = accion.and_then(|(a, t)| Some((self.acciones.get(a)?, t)));
         let mut globales: Vec<Mat4> = Vec::with_capacity(self.huesos.len());
         for (i, h) in self.huesos.iter().enumerate() {
@@ -116,7 +121,7 @@ impl Figura {
             let padre = h.padre.and_then(|p| globales.get(p)).copied().unwrap_or(self.raiz);
             globales.push(padre * p.matriz());
         }
-        globales.iter().zip(&self.huesos).map(|(g, h)| *g * h.inversa).collect()
+        globales
     }
 
     fn interpretar(bytes: &[u8], ruta: &Path) -> Result<Self, Error> {
