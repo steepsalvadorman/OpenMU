@@ -127,6 +127,18 @@ pub enum Tipo {
     SoloBrillo,
 }
 
+/// Que luz recibe una capa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Luz {
+    /// La del suelo que pisa, por su color.
+    #[default]
+    Suelo,
+    /// Solo la suya, segun hacia donde mira cada punto.
+    Propia,
+    /// Solo la suya, igual por todas partes.
+    Llana,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Capa {
     pub tipo: Tipo,
@@ -138,6 +150,7 @@ pub struct Capa {
     pub textura: Option<String>,
     /// La luz con que se dibuja, ya contando la que dejo la capa anterior.
     pub luz: [Numero; 3],
+    pub de_donde: Luz,
     pub opacidad: Numero,
     pub brilla: Mallas,
     pub fuerza: Numero,
@@ -155,6 +168,7 @@ impl Capa {
             mallas: Mallas::Todas,
             textura: None,
             luz: [uno; 3],
+            de_donde: Luz::Suelo,
             opacidad: uno,
             brilla: Mallas::Ninguna,
             fuerza: uno,
@@ -343,12 +357,15 @@ impl Estilos {
     /// El estilo de un modelo, con sus valores propios (`renderStyleValues`).
     pub fn de(&self, nombre: &str, valores: &Map<String, Value>) -> Option<Estilo> {
         let uno = Numero::Fijo(1.0);
-        let mut antes = [uno; 3];
+        let (mut antes, mut de_donde) = ([uno; 3], Luz::Suelo);
         let mut capas = vec![];
         for c in self.estilos.get(nombre)? {
             let campo = |k| campo(c, valores, k);
             if let Some(l) = campo("light").and_then(luz) {
                 antes = l;
+                // Una luz que solo tine la del cuerpo la conserva; las demas la sustituyen.
+                let tine = campo("light").is_some_and(|l| l.get("tint").is_some() || l.get("fromRed").is_some());
+                de_donde = if tine { Luz::Suelo } else { Luz::Propia };
             }
             if !se_dibuja(c.get("onlyWhen")) {
                 continue;
@@ -366,6 +383,7 @@ impl Estilos {
                 mallas: Mallas::leer(campo("meshes")),
                 textura: campo("texture").and_then(Value::as_str).map(str::to_owned),
                 luz: antes,
+                de_donde,
                 opacidad: numero("opacity", uno),
                 brilla: match campo("glowMesh") {
                     None => Mallas::Ninguna,

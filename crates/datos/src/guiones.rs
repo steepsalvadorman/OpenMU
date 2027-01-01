@@ -32,6 +32,9 @@ pub trait Juego {
     fn hueso_llamado(&self, _nombre: &str) -> i32 {
         0
     }
+    fn cuantos_huesos(&self) -> i32 {
+        1
+    }
     fn tamano(&self, _textura: i32) -> [f32; 2] {
         [64.0; 2]
     }
@@ -122,6 +125,7 @@ enum E {
     Suelo(Box<E>, Box<E>),
     Atributo(Box<E>, Box<E>),
     HuesoLlamado(String),
+    CuantosHuesos,
     Vec(Box<[E; 3]>, Sitio),
     Copia(Sitio, Sitio),
     Escala(Sitio, Box<E>, Sitio),
@@ -318,6 +322,7 @@ fn expresion(v: &Value) -> Option<E> {
         "suelo" => E::Suelo(caja(arg(1)?)?, caja(arg(2)?)?),
         "atributo" => E::Atributo(caja(arg(1)?)?, caja(arg(2)?)?),
         "hnom" => E::HuesoLlamado(arg(1)?.as_str()?.to_owned()),
+        "nhuesos" => E::CuantosHuesos,
         "vec" => E::Vec(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?]), sitio(arg(4)?)?),
         "cp" => E::Copia(sitio(arg(1)?)?, sitio(arg(2)?)?),
         "esc" => E::Escala(sitio(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
@@ -549,6 +554,7 @@ impl<J: Juego> Maquina<'_, J> {
                 let (x, y) = (self.val(x).f(), self.val(y).f());
                 N::I(self.juego.atributo(x, y))
             }
+            E::CuantosHuesos => N::I(self.juego.cuantos_huesos().max(1)),
             E::HuesoLlamado(n) => N::I(self.juego.hueso_llamado(n)),
             E::Vec(v, s) => {
                 let [x, y, z] = &**v;
@@ -839,6 +845,7 @@ struct Crudos {
     clima: HashMap<u16, [Option<usize>; 2]>,
     velos: HashMap<u16, usize>,
     propias: HashMap<u16, HashMap<i32, String>>,
+    monstruos: HashMap<u16, HashMap<u16, usize>>,
     programas: Vec<Value>,
 }
 
@@ -877,6 +884,7 @@ pub struct CamposObjeto {
     pub pos: usize,
     pub angulo: usize,
     pub mezcla: usize,
+    pub accion: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -911,6 +919,7 @@ pub struct Guiones {
     velos: HashMap<u16, usize>,
     /// Las que cambia cada mapa.
     propias: HashMap<u16, HashMap<i32, String>>,
+    monstruos: HashMap<u16, HashMap<u16, usize>>,
     programas: Vec<Guion>,
     /// Programas que no se entendieron: una prueba comprueba que es cero.
     pub rotos: usize,
@@ -953,6 +962,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             pos: o("Position"),
             angulo: o("Angle"),
             mezcla: o("BlendMesh"),
+            accion: o("CurrentAction"),
         },
         globales: Globales {
             reloj: g("WorldTime"),
@@ -979,6 +989,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         clima: c.clima,
         velos: c.velos,
         propias: c.propias,
+        monstruos: c.monstruos,
     }
 });
 
@@ -1001,9 +1012,36 @@ impl Guiones {
         self.mapas.get(&mundo)?.get(&tipo).map(|p| p.map(|i| self.programa(i)))
     }
 
+    /// Si un objeto solo marca el lugar de un efecto: sus programas esconden el modelo (`HiddenMesh = -2`).
+    pub fn se_esconde(&self, mundo: u16, tipo: u8) -> bool {
+        struct Nadie;
+        impl Juego for Nadie {
+            fn paso(&self) -> f32 {
+                1.0
+            }
+        }
+        let Some([mover, ver, crear]) = self.objeto(mundo, tipo) else { return false };
+        let (o, mut m, mut yo) = (self.de_objeto, self.memoria(), vec![0.0; self.tamano_objeto]);
+        for (i, v) in [(o.vive, 1.0), (o.se_ve, 1.0), (o.alfa, 1.0), (o.escala, 1.0), (o.malla_oculta, -1.0)] {
+            if let Some(d) = yo.get_mut(i) {
+                *d = v;
+            }
+        }
+        for p in [crear, mover, ver].into_iter().flatten() {
+            p.correr(&mut Nadie, &mut m, &mut yo, None, &[]);
+        }
+        yo.get(o.malla_oculta) == Some(&-2.0)
+    }
+
     /// Como nace y se mueve cada hoja, copo o gota de un mapa.
     pub fn clima(&self, mundo: u16) -> Option<[Option<&Guion>; 2]> {
         self.clima.get(&mundo).map(|p| p.map(|i| self.programa(i)))
+    }
+
+    /// Lo que suelta un monstruo en cada fotograma; algunos cambian segun el mapa.
+    pub fn monstruo(&self, mundo: u16, numero: u16) -> Option<&Guion> {
+        let suyos = self.monstruos.get(&numero)?;
+        self.programa(suyos.get(&mundo).or_else(|| suyos.get(&255)).copied())
     }
 
     /// Lo que se pinta delante de todo un mapa.

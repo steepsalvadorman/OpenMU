@@ -498,13 +498,18 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
     let (suelo, olas) = if l.carpeta == 11 { default() } else { suelo(&mapa, l, datos, &mut imagenes) };
 
     let dir = datos.join(format!("Object{}", l.carpeta));
+    let mundo = efectos::mundo_de(&l.mapas);
     let tipos: Vec<(u8, Regla)> = mapa
         .objetos
         .iter()
         .map(|o| o.tipo)
         .collect::<BTreeSet<_>>()
         .into_iter()
-        .map(|t| (t, reglas::de(l.carpeta, t)))
+        .map(|t| {
+            let mut r = reglas::de(l.carpeta, t);
+            r.oculto |= mu_datos::guiones::guiones().se_esconde(mundo, t);
+            (t, r)
+        })
         .collect();
     let modelos = en_paralelo(&tipos, |(t, r)| {
         (!r.oculto).then(|| Modelo::leer(&dir.join(archivo_modelo(l.carpeta, *t))))
@@ -522,7 +527,6 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         por_tipo.insert(t, (r, inicio..listas.len()));
     }
 
-    let mundo = efectos::mundo_de(&l.mapas);
     let esqueletos = por_tipo.iter().filter(|(t, _)| efectos::con_huesos(mundo, **t));
     let esqueletos = esqueletos.filter_map(|(t, (r, _))| Some((*t, Arc::new(efectos::esqueleto(&dir.join(archivo_modelo(l.carpeta, *t)), velocidad(l.carpeta, *t, r))?)))).collect();
     let mut ejemplares = vec![];

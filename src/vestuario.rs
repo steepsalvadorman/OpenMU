@@ -443,22 +443,24 @@ pub fn montura(a: &Aspecto, jinete: usize, cielo: bool) -> Option<Montura> {
 }
 
 /// Lo que se ve de un monstruo o un NPC. `None` si no tiene modelo.
-pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
+pub fn monstruo(numero: u16, m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
     let objeto = |e: &Option<Equipado>| match e {
         Some(Equipado::Objeto { group, number, .. }) => objetos.modelo(*group, *number).and_then(|m| m.archivo()).map(str::to_owned),
         _ => None,
     };
     let brillo = |e: &Option<Equipado>| match e {
-        Some(Equipado::Objeto { group, number, level }) => Some(Lustre { grupo: *group, numero: *number, nivel: *level, ..default() }),
+        Some(Equipado::Objeto { group, number, level, excellent }) => Some(Lustre { grupo: *group, numero: *number, nivel: *level, excelente: *excellent != 0, ..default() }),
         _ => None,
     };
     let armas = m.equipo.weapons.iter().zip(MANOS).filter_map(|(a, hueso)| Some((objeto(a)?, hueso, brillo(a))));
     let colgar = |(archivo, hueso, lustre)| Colgado { archivo, hueso, dentro: Quat::IDENTITY, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
+    let sombra = if m.sin_sombra { crate::figuras::Sombra::Ninguna } else { default() };
     Some(match &m.cuerpo {
         _ if m.invisible => return None,
         Cuerpo::Ninguno => return None,
         Cuerpo::Archivo(a) => Figurante {
-            esqueleto: a.clone(),
+            esqueleto: m.figura(numero).unwrap_or_else(|| a.clone()),
+            sombra,
             colgados: armas.map(colgar).collect(),
             oculta: m.malla_oculta.clone(),
             piezas: m.piezas.clone(),
@@ -475,7 +477,7 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
                     .collect(),
             };
             let lustres = [&e.helm, &e.armor, &e.pants, &e.gloves, &e.boots].map(brillo).to_vec();
-            Figurante { esqueleto: JUGADOR.into(), piezas, lustres, colgados: armas.map(colgar).collect(), ..default() }
+            Figurante { esqueleto: JUGADOR.into(), piezas, lustres, sombra, colgados: armas.map(colgar).collect(), ..default() }
         }
     })
 }

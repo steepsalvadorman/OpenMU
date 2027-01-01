@@ -281,7 +281,7 @@ fn vestir(
         }
     }
     for (e, c) in &criaturas {
-        if let Some(f) = catalogos.monstruos.de(c.numero).and_then(|m| vestuario::monstruo(m, &catalogos.objetos)) {
+        if let Some(f) = catalogos.monstruos.de(c.numero).and_then(|m| vestuario::monstruo(c.numero, m, &catalogos.objetos)) {
             commands.entity(e).try_insert(f);
         }
     }

@@ -9,6 +9,9 @@ fn del_suelo(p: vec3<f32>) -> vec4<f32> {
 }
 
 fn luz_del_suelo(p: vec3<f32>) -> vec3<f32> {
+    if datos.y > 1.5 {
+        return vec3<f32>(1.0);
+    }
     return del_suelo(p).rgb;
 }
 
@@ -18,7 +21,7 @@ fn altura(p: vec3<f32>) -> f32 {
 
 // La luz no pasa de uno.
 fn iluminar(luz: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    if datos.y == 1.0 {
+    if datos.y == 1.0 || datos.y == 3.0 {
         return luz;
     }
     let n = normalize(normal);

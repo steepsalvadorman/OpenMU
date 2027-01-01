@@ -188,6 +188,15 @@ class Modelo:
     pass
 
 
+class Armas:
+    def __init__(self, cual=None):
+        self.cual = cual
+
+
+# De un personaje que no es jugador solo se sabe esto de antemano; lo demas que tenga no se usa aqui.
+PERSONAJE = {"Dead": 0, "SafeZone": 0, "Class": 0, "ExtendState": 0, "GuildTeam": 0, "MonsterSkill": -1, "armas": (33, 42)}
+
+
 class Imagen:
     def __init__(self, tex):
         self.tex = tex
@@ -196,6 +205,11 @@ class Imagen:
 # El tipo de un objeto mientras se busca de cuales se ocupa un mapa.
 TIPO = ["tipo"]
 VISIBLES = {"part", "sprite", "luz", "junta", "efecto", "dib", "velo"}
+
+
+def puro(x):
+    """Si calcularlo no cambia nada."""
+    return not isinstance(x, list) or (x[0] not in ("=", "++", "llama", "sec") and all(puro(y) for y in x[1:])) if x else True
 
 
 def util(x):
@@ -216,6 +230,7 @@ class Traductor:
         self.hondo = 0
         self.archivo = []
         self.vistos = set()
+        self.personaje = {}
         self.cargadas = {}
         # Dentro de lo que un objeto suelta una sola vez, cuando empieza a verse: nace entero, como a 25 fotogramas.
         self.rafaga = False
@@ -244,6 +259,16 @@ class Traductor:
             return c
         if corto == "b" or corto == "Models":
             return Modelo()
+        # Una lista de numeros del archivo.
+        for archivo in reversed(self.archivo):
+            if (archivo, corto, 1) not in SUELTAS:
+                SUELTAS[archivo, corto, 1] = re.search(r"^[ \t]*(?:static\s+)?(?:constexpr\s+|const\s+)?(float|int|char|BYTE|wchar_t|unsigned char|short)\s+" + re.escape(corto) + r"\s*\[[^\]]*\]\s*=\s*\{([^{}]*)\}\s*;", TEXTOS[archivo], re.M)
+            if m := SUELTAS[archivo, corto, 1]:
+                v = [cte(cpp.Analizador(x).expresion()) for x in m[2].split(",") if x.strip()]
+                if corto not in GLOBALES:
+                    g = nueva_global(corto, int(m[1] != "float"), [len(v)])
+                    INICIALES[g[0]:g[0] + len(v)] = [float(x) for x in v]
+                return Lugar(GLOBAL, *GLOBALES[corto])
         # Lo que guarda la clase de un mapa.
         if corto.startswith("m_") and (m := next((m for f, s in TEXTOS.items() if f.endswith(".h") and "GameMaps" in f and (m := re.search(rf"^\s*(int|float|bool|DWORD)\s+{corto}\s*;", s, re.M))), None)):
             return Lugar(GLOBAL, *nueva_global(corto, int(m[1] in ENTEROS), []))
@@ -271,6 +296,8 @@ class Traductor:
             a = self.cosa(e[1])
             if isinstance(a, Modelo):
                 return a
+            if isinstance(a, Armas):
+                return Armas(int(self.val(e[2])))
             if isinstance(a, Lugar):
                 return a.indice(self.val(e[2]))
             raise NoSe("indice")
@@ -286,6 +313,10 @@ class Traductor:
                 if a.capa == "CHARACTER":
                     if e[2] == "Object":
                         return Obj(a.ambito, "OBJECT")
+                    if a.ambito == YO and e[2] in self.personaje:
+                        return self.personaje[e[2]]
+                    if a.ambito == YO and e[2] == "Weapon":
+                        return Armas()
                     raise NoSe(f"heroe.{e[2]}")
                 if e[2] in ("Target", "Owner"):
                     if a.ambito == YO:
@@ -293,10 +324,16 @@ class Traductor:
                     raise NoSe("dueno del dueno")
                 if a.ambito == YO and e[2] == "Type" and self.tipo is not None:
                     return self.tipo
+                if a.ambito == YO and e[2] in ("SubType", "Kind") and e[2] in self.personaje:
+                    return self.personaje[e[2]]
                 c = CAPAS[a.capa].get(e[2])
                 if c is None:
                     raise NoSe(f"campo {e[2]}")
                 return Lugar(a.ambito, *c)
+            if isinstance(a, Armas) and e[2] == "LinkBone" and a.cual is not None:
+                return self.personaje["armas"][a.cual]
+            if isinstance(a, Modelo) and e[2] == "NumBones":
+                return ["nhuesos"]
             if isinstance(a, Imagen):
                 return ["ancho" if e[2] == "Width" else "alto", a.tex]
             raise NoSe(f"miembro {e[2]}")
@@ -383,8 +420,8 @@ class Traductor:
         if isinstance(a, (int, float)) and isinstance(b, (int, float)):
             return operar(op, a, b)
         if op in ("&&", "||") and isinstance(b, (int, float)):
-            # Lo de la izquierda se calcula igual; aqui no tiene consecuencias salvo el azar.
-            return a if bool(b) == (op == "&&") else ["sec", a, int(bool(b))]
+            # Lo de la izquierda se calcula igual si tiene consecuencias.
+            return a if bool(b) == (op == "&&") else int(bool(b)) if puro(a) else ["sec", a, int(bool(b))]
         return [op, a, b]
 
     def asignar(self, e):
@@ -603,7 +640,23 @@ class Traductor:
         return ["hueso", self.val(a[2]), self.ref(a[3]) if len(a) > 3 else 0, self.ref(a[0]), 2 if isinstance(q, Obj) and q.ambito == DUENO else 1]
 
     def f_FindBoneOrRoot(self, a):
-        return ["hnom", json.loads(a[0][1].lstrip("L"))]
+        return self.llamado(a[0])
+
+    def f_GetBonePosition(self, a):
+        # El modelo de quien lo pide, el nombre del hueso, a veces un desplazamiento, y donde dejarlo.
+        q = self.cosa(a[0])
+        return ["hueso", self.llamado(a[1]), self.ref(a[2]) if len(a) > 3 else 0, self.ref(a[-1]), 2 if isinstance(q, Obj) and q.ambito == DUENO else 1]
+
+    def llamado(self, e):
+        """Un hueso por el nombre que le da `Models.json` o por el suyo."""
+        if e[0] != "txt" or '"' not in e[1]:
+            raise NoSe("nombre de hueso")
+        n = json.loads(e[1].lstrip("L"))
+        n = CON_NOMBRE.get(n, n)
+        return ["hnom", n] if isinstance(n, str) else n
+
+    def f_g_isCharacterBuff(self, a):
+        return 0
 
     def f_FindMesh(self, a):
         return 0
@@ -957,6 +1010,8 @@ def particulas():
     return r
 
 
+CON_NOMBRE = {n: h for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"] for n, h in m.get("namedBones", {}).items()}
+
 # Lo que hace `MoveLeaves` con cada hoja: crearla o moverla, y `RenderLeaves` al pintarla.
 CLIMA = {
     "crear": """Vector(1.f, 1.f, 1.f, o->Light); if (CreateDevilSquareRain(o, i)) return 1; if (CreateChaosCastleRain(o, i)) return 1; if (CreateLorenciaLeaf(o)) return 1; if (CreateHeavenRain(o, i)) return 1;
@@ -1032,6 +1087,34 @@ def objetos(mundo, tipos):
     return r
 
 
+# Lo que `UpdateDrawnCharacterEffects` y `MoveCharactersClient` hacen con un monstruo, sin lo que es solo de jugadores.
+DE_MONSTRUO = """MoveCharacterVisual(c, o); UpdateMonsterBodyEffects(c, o, b); UpdateCharacterBodyEffects(c, o); UpdateEventCharacterEffects(o); UpdateRenderObjectEffects(o); UpdateTypeAndMapMonsterEffects(c, o, b);"""
+
+
+def monstruos():
+    """{numero: {mapa: programa}}; el mapa 255 vale para los demas."""
+    cuerpo = cpp.analizar(DE_MONSTRUO)
+    r = {}
+    for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
+        if m.get("model") in (None, "player"):
+            continue
+        modelo = CTES.get(m["model"])
+        if modelo is None:
+            continue
+        sub = m.get("subType", 0)
+        for n in m["numbers"]:
+            for w in [*n.get("maps", []), 255]:
+                T = Traductor(tipo=CTES["MODEL_MONSTER01"] + modelo, mundo=w)
+                T.archivo.append("Engine/Object/ZzzCharacter.cpp")
+                T.sabidas |= {"o": Obj(YO, "OBJECT"), "c": Obj(YO, "CHARACTER"), "b": Modelo()}
+                T.personaje = PERSONAJE | {"MonsterIndex": n["number"], "Level": m.get("lookLevel", 0), "SubType": sub if isinstance(sub, int) else CTES.get(sub, 0), "Kind": CTES["KIND_NPC" if m["kind"] == "npc" else "KIND_MONSTER"]}
+                a = []
+                T.bloque(cuerpo, a)
+                if util(a):
+                    r.setdefault(n["number"], {})[w] = guardar(a, T.tope)
+    return r
+
+
 def texturas():
     r = {}
     for s in TEXTOS.values():
@@ -1069,9 +1152,11 @@ if __name__ == "__main__":
             if suyas:
                 propias[w] = suyas
     print("mapas", len(mapas), "climas", sorted(climas), "velos", sorted(velos), "programas", len(PROGRAMAS), file=sys.stderr)
+    bichos = monstruos()
+    print("monstruos", len(bichos), "programas", len(PROGRAMAS), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
     salida = {"campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "programas": PROGRAMAS}
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "monstruos": bichos, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):

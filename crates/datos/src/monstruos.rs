@@ -1,6 +1,6 @@
 //! Monstruos y NPC: `Monsters/Monsters.json` y sus modelos de `Monsters/Models.json`.
 
-use crate::{archivo::{Error, tabla}, objetos::sin_data};
+use crate::{archivo::{Error, tabla}, estilos::{Malla, Mallas}, objetos::sin_data};
 use serde::Deserialize;
 use std::{collections::{BTreeMap, HashMap}, path::Path};
 
@@ -28,6 +28,8 @@ pub enum Equipado {
         number: u16,
         #[serde(default)]
         level: u8,
+        #[serde(default)]
+        excellent: u8,
     },
     /// Una pieza propia de ese NPC, por el nombre que le da el original.
     Parte { part: String },
@@ -82,10 +84,20 @@ pub struct Monstruo {
     pub altura: f32,
     /// Un vendedor que ademas repara.
     pub repara: bool,
+    /// Las mallas que suman luz en vez de tapar, y cuanta (`BlendMesh` y `BlendMeshLight`).
+    pub brilla: Option<Mallas>,
+    pub brillo: f32,
+    pub sin_sombra: bool,
     velocidades: [f32; 12],
 }
 
 impl Monstruo {
+    /// El nombre con que se pide su figura: la del archivo, o una propia si dibuja sus mallas de otra manera.
+    pub fn figura(&self, numero: u16) -> Option<String> {
+        let Cuerpo::Archivo(a) = &self.cuerpo else { return None };
+        Some(if self.brilla.is_some() || self.estilo.is_some() { format!("{a}#{numero}") } else { a.clone() })
+    }
+
     pub fn nombre(&self, idioma: &str) -> &str {
         self.nombres.get(idioma).or_else(|| self.nombres.get("en")).map_or("", String::as_str)
     }
@@ -112,6 +124,9 @@ struct Entrada {
     height_offset: Option<f32>,
     #[serde(default)]
     repair_shop: bool,
+    glow_mesh: Option<serde_json::Value>,
+    glow_light: Option<f32>,
+    shadow: Option<bool>,
     numbers: Vec<Numero>,
 }
 
@@ -214,6 +229,12 @@ impl Monstruos {
                     mira: numero(e.facing.as_ref()),
                     altura: e.height_offset.unwrap_or_default(),
                     repara: e.repair_shop,
+                    brilla: e.glow_mesh.as_ref().and_then(|v| match v.as_i64() {
+                        Some(-2) => Some(Mallas::Todas),
+                        _ => Malla::leer(v).map(|m| Mallas::Solo(vec![m])),
+                    }),
+                    brillo: e.glow_light.unwrap_or(1.0),
+                    sin_sombra: e.shadow == Some(false),
                     velocidades,
                 });
             }
@@ -229,6 +250,11 @@ impl Monstruos {
     /// Cada archivo de modelo con estilo propio.
     pub fn con_estilo(&self) -> impl Iterator<Item = (&str, &str)> {
         self.1.iter().map(|(a, e)| (a.as_str(), e.as_str()))
+    }
+
+    /// El estilo que pone un modelo, lo lleve quien lo lleve.
+    pub fn estilo_de(&self, archivo: &str) -> Option<&str> {
+        self.1.get(archivo).map(String::as_str)
     }
 
     pub fn todos(&self) -> impl Iterator<Item = (u16, &Monstruo)> {
