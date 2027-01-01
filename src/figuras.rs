@@ -4,14 +4,17 @@
 
 use crate::ejes::*;
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset},
     camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers}},
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
+    pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
+    render::render_resource::{AsBindGroup, ShaderType},
+    shader::ShaderRef,
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, estilos::{Capa, Estilo, Tipo}, figura::Postura, textura::Marcas};
+use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Estilo, Tipo}, figura::Postura, textura::Marcas};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -27,6 +30,49 @@ pub struct Colgado {
     pub accion: usize,
     /// Fotogramas por segundo.
     pub velocidad: f32,
+    pub lustre: Option<Lustre>,
+}
+
+/// La imagen que se mueve sobre la malla segun hacia donde mira: reflejos y brillos por nivel.
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+struct Reflejo {
+    #[uniform(100)]
+    datos: DatosReflejo,
+}
+
+#[derive(ShaderType, Reflect, Debug, Clone)]
+struct DatosReflejo {
+    modo: u32,
+    recorta: u32,
+}
+
+type MaterialReflejo = ExtendedMaterial<StandardMaterial, Reflejo>;
+
+impl MaterialExtension for Reflejo {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/reflejo.wesl".into()
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// El numero de `RENDER_CHROME` de un movimiento, y la imagen que usa si la capa no da otra.
+fn modo(movimiento: Option<&str>) -> (u32, &'static str) {
+    match movimiento {
+        Some("fastSweep") => (2, "Effect/Chrome02.jpg"),
+        Some("followsLight") => (3, "Effect/Chrome02.jpg"),
+        Some("swirl") => (4, "Effect/Chrome02.jpg"),
+        Some("strongSwirl") => (5, "Effect/Chrome02.jpg"),
+        Some("stripes") => (6, "Effect/Chrome06.jpg"),
+        Some("verySlowDrift") => (7, "Effect/Chrome07.jpg"),
+        Some("oilSheen") => (8, "Effect/Chrome01.jpg"),
+        Some("stillShine") => (9, "Effect/Shiny01.jpg"),
+        _ => (1, "Effect/Chrome01.jpg"),
+    }
 }
 
 /// Lo que se quiere ver en una entidad. Al cambiarlo se vuelve a montar.
@@ -39,6 +85,9 @@ pub struct Figurante {
     pub colgados: Vec<Colgado>,
     /// Textura, sin extension, de una malla que no se dibuja.
     pub oculta: Option<String>,
+    /// El brillo del esqueleto, si es un objeto, y el de cada pieza.
+    pub lustre: Option<Lustre>,
+    pub lustres: Vec<Option<Lustre>>,
     /// Capa propia, para dibujarlo aparte del mapa.
     pub capa: Option<usize>,
 }
@@ -92,17 +141,69 @@ impl Huesos {
 #[derive(Component)]
 struct Montaje;
 
+#[derive(Clone)]
+enum Materia {
+    Normal(Handle<StandardMaterial>),
+    Reflejo(Handle<MaterialReflejo>),
+}
+
+#[derive(Clone)]
 struct Parte {
     malla: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Materia,
     suma_luz: bool,
     textura: String,
+    /// Sigue la luz del cuerpo: no es una capa con luz propia.
+    del_cuerpo: bool,
+}
+
+/// Una malla del archivo, para ponerle capas encima.
+struct Base {
+    malla: Handle<Mesh>,
+    nombre: String,
+    numero: u16,
+    textura: Option<Handle<Image>>,
+    sin_brillo: bool,
+}
+
+/// Donde se crean los materiales.
+struct Taller<'a> {
+    normales: &'a mut Assets<StandardMaterial>,
+    reflejos: &'a mut Assets<MaterialReflejo>,
+    vivos: &'a mut Vivos,
+}
+
+impl Taller<'_> {
+    fn capa(&mut self, mut m: StandardMaterial, capa: Option<&Capa>) -> Materia {
+        if let Some(c) = capa {
+            pintar(&mut m, c, 0.0);
+        }
+        let material = match capa.filter(|c| c.tipo == Tipo::Reflejo) {
+            Some(c) => {
+                let (modo, _) = modo(c.movimiento.as_deref());
+                // El original repite `Chrome01` y las imagenes propias; las demas acaban en su borde.
+                let recorta = u32::from(c.textura.is_none() && !matches!(modo, 1 | 8));
+                Materia::Reflejo(self.reflejos.add(ExtendedMaterial { base: m, extension: Reflejo { datos: DatosReflejo { modo, recorta } } }))
+            }
+            None => Materia::Normal(self.normales.add(m)),
+        };
+        if let Some(c) = capa.filter(|c| c.cambia()) {
+            self.vivos.0.push((material.clone(), c.clone()));
+        }
+        material
+    }
+}
+
+/// Un reflejo de estos siempre se suma a lo de debajo.
+fn suma_siempre(c: &Capa) -> bool {
+    c.tipo == Tipo::SoloBrillo || (c.tipo == Tipo::Reflejo && matches!(modo(c.movimiento.as_deref()).0, 3 | 4 | 5 | 7))
 }
 
 /// Un archivo listo para usarse.
 pub struct Lista {
     pub figura: Figura,
-    partes: Vec<Parte>,
+    partes: Arc<Vec<Parte>>,
+    bases: Vec<Base>,
     inversas: Handle<SkinnedMeshInverseBindposes>,
     caja: Aabb,
     /// Las esquinas de su postura de reposo.
@@ -111,7 +212,7 @@ pub struct Lista {
 
 struct Cruda {
     figura: Figura,
-    mallas: Vec<(Mesh, String, Option<PathBuf>, bool, u16)>,
+    mallas: Vec<(Mesh, String, Option<PathBuf>, Marcas, u16)>,
     /// Las imagenes que pone el estilo en lugar de las de las mallas, por capa.
     de_capa: Vec<Option<PathBuf>>,
     estilo: Option<Arc<Estilo>>,
@@ -134,11 +235,13 @@ pub struct Figuras {
     archivos: HashMap<String, Estado>,
     texturas: HashMap<PathBuf, Handle<Image>>,
     estilos: HashMap<String, Arc<Estilo>>,
+    /// Las partes de cada archivo con cada brillo.
+    con_brillo: HashMap<(String, Lustre), Arc<Vec<Parte>>>,
 }
 
 /// Materiales cuya luz o textura cambia con el tiempo.
 #[derive(Resource, Default)]
-struct Vivos(Vec<(Handle<StandardMaterial>, Capa)>);
+struct Vivos(Vec<(Materia, Capa)>);
 
 impl Figuras {
     /// `None` mientras se lee; `Some(None)` si no se pudo leer.
@@ -168,9 +271,44 @@ impl Figuras {
         Some(h)
     }
 
+    /// Las partes de un archivo con el brillo de un objeto encima.
+    fn brillar(&mut self, archivo: &str, l: &Lista, lustre: Lustre, encima: &Encima, imagenes: &mut Assets<Image>, taller: &mut Taller) -> Arc<Vec<Parte>> {
+        let clave = (archivo.to_owned(), lustre);
+        if let Some(p) = self.con_brillo.get(&clave) {
+            return p.clone();
+        }
+        let cuerpo = Capa { luz: encima.cuerpo, ..Capa::simple(Tipo::Textura) };
+        let mut partes: Vec<Parte> = l
+            .partes
+            .iter()
+            .map(|p| match &p.material {
+                Materia::Normal(h) if p.del_cuerpo => {
+                    let material = taller.normales.get(h).cloned().map(|m| taller.capa(m, Some(&cuerpo)));
+                    Parte { material: material.unwrap_or_else(|| p.material.clone()), ..p.clone() }
+                }
+                _ => p.clone(),
+            })
+            .collect();
+        for c in &encima.capas {
+            let reflejo = c.tipo == Tipo::Reflejo;
+            let imagen = reflejo.then(|| self.datos.join(modo(c.movimiento.as_deref()).1)).and_then(|r| self.textura(&r, imagenes));
+            for b in l.bases.iter().filter(|b| !(reflejo && b.sin_brillo) && c.mallas.incluye(b.numero, &b.nombre)) {
+                let mut m = StandardMaterial { base_color_texture: if reflejo { imagen.clone() } else { b.textura.clone() }, ..crate::mapas::mate() };
+                crate::mapas::sumar_luz(&mut m);
+                let material = taller.capa(m, Some(c));
+                partes.push(Parte { malla: b.malla.clone(), material, suma_luz: true, textura: b.nombre.clone(), del_cuerpo: false });
+            }
+        }
+        let partes = Arc::new(partes);
+        self.con_brillo.insert(clave, partes.clone());
+        partes
+    }
+
     /// Suelta lo que ya no usa nadie.
     pub fn limpiar(&mut self) {
         self.archivos.retain(|_, e| !matches!(e, Estado::Lista(l) if Arc::strong_count(l) == 1));
+        let Self { archivos, con_brillo, .. } = self;
+        con_brillo.retain(|(a, _), _| archivos.contains_key(a));
         self.texturas.retain(|_, h| matches!(h, Handle::Strong(h) if Arc::strong_count(h) > 1));
     }
 }
@@ -235,7 +373,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
             .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_INDEX, VertexAttributeValues::Uint16x4(m.huesos))
             .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, m.pesos)
             .with_inserted_indices(Indices::U32(m.indices));
-        mallas.push((malla, nombre, textura, marcas.suma_luz, m.numero));
+        mallas.push((malla, nombre, textura, marcas, m.numero));
     }
     // Las acciones salen bastante de la postura de reposo.
     let (centro, medio) = if minimo.x <= maximo.x { ((minimo + maximo) / 2.0, (maximo - minimo) / 2.0) } else { (Vec3::ZERO, Vec3::splat(100.0)) };
@@ -244,7 +382,8 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
     let caja = Aabb::from_min_max(centro - medio, centro + medio);
     let de_capa = estilo.iter().flat_map(|e| &e.capas).map(|c| {
         // Un `.tga` puede estar guardado como `.png`.
-        let t = datos.join(c.textura.as_ref()?);
+        let propia = c.textura.as_deref().or_else(|| (c.tipo == Tipo::Reflejo).then(|| modo(c.movimiento.as_deref()).1));
+        let t = datos.join(propia?);
         let t = [t.clone(), t.with_extension("png"), t.with_extension("jpg")].into_iter().find(|t| t.is_file())?;
         leer_textura(&t, &mut texturas);
         Some(t)
@@ -260,6 +399,7 @@ fn terminar(
     mut materiales: ResMut<Assets<StandardMaterial>>,
     mut inversas: ResMut<Assets<SkinnedMeshInverseBindposes>>,
     mut vivos: ResMut<Vivos>,
+    mut reflejos: ResMut<Assets<MaterialReflejo>>,
 ) {
     // Solo se marca como cambiado si algo termino.
     let Figuras { archivos, texturas, .. } = figuras.bypass_change_detection();
@@ -271,8 +411,10 @@ fn terminar(
                 for (ruta, t) in c.texturas {
                     texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::imagen(t)));
                 }
-                let mut partes = vec![];
-                for (malla, nombre, textura, suma_luz, numero) in c.mallas {
+                let (mut partes, mut bases) = (vec![], vec![]);
+                let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos };
+                for (malla, nombre, textura, marcas, numero) in c.mallas {
+                    let suma_luz = marcas.suma_luz;
                     let malla = mallas.add(malla);
                     let mut parte = |textura: Option<&PathBuf>, suma_luz: bool, capa: Option<&Capa>| {
                         let mut m = StandardMaterial {
@@ -287,32 +429,27 @@ fn terminar(
                         if suma_luz {
                             crate::mapas::sumar_luz(&mut m);
                         }
-                        if let Some(c) = capa {
-                            pintar(&mut m, c, 0.0);
-                        }
-                        let material = materiales.add(m);
-                        if let Some(c) = capa.filter(|c| c.cambia()) {
-                            vivos.0.push((material.clone(), c.clone()));
-                        }
-                        partes.push(Parte { malla: malla.clone(), material, suma_luz, textura: nombre.clone() });
+                        let material = taller.capa(m, capa);
+                        partes.push(Parte { malla: malla.clone(), material, suma_luz, textura: nombre.clone(), del_cuerpo: capa.is_none() && !suma_luz });
                     };
                     match &c.estilo {
                         None => parte(textura.as_ref(), suma_luz, None),
                         Some(e) => {
                             for (capa, propia) in e.capas.iter().zip(&c.de_capa) {
-                                // Los reflejos necesitan su propio sombreador: de momento no se dibujan.
-                                if capa.tipo != Tipo::Reflejo && capa.mallas.incluye(numero, &nombre) {
-                                    let suma = suma_luz || capa.tipo == Tipo::SoloBrillo || capa.suma_malla(numero, &nombre);
+                                if !(capa.tipo == Tipo::Reflejo && marcas.sin_brillo) && capa.mallas.incluye(numero, &nombre) {
+                                    let suma = suma_luz || suma_siempre(capa) || capa.suma_malla(numero, &nombre);
                                     parte(propia.as_ref().or(textura.as_ref()), suma, Some(capa));
                                 }
                             }
                         }
                     }
+                    let textura = textura.as_ref().and_then(|t| texturas.get(t)).cloned();
+                    bases.push(Base { malla, nombre, numero, textura, sin_brillo: marcas.sin_brillo });
                 }
                 let inversas = inversas.add(SkinnedMeshInverseBindposes::from(
                     c.figura.huesos.iter().map(|h| h.inversa).collect::<Vec<_>>(),
                 ));
-                Estado::Lista(Arc::new(Lista { figura: c.figura, partes, inversas, caja: c.caja, limites: c.limites }))
+                Estado::Lista(Arc::new(Lista { figura: c.figura, partes: Arc::new(partes), bases, inversas, caja: c.caja, limites: c.limites }))
             }
             Err(e) => {
                 warn!("{archivo}: {e}");
@@ -330,15 +467,30 @@ fn pintar(m: &mut StandardMaterial, c: &Capa, t: f32) {
     m.uv_transform.translation = Vec2::from(c.corre.map(|n| n.en(t)));
 }
 
-fn latir(tiempo: Res<Time>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>) {
+/// Cada cambio vuelve a subir el material a la tarjeta: con treinta por segundo el brillo ya se ve continuo.
+fn latir(tiempo: Res<Time>, mut ultimo: Local<f32>, mut vivos: ResMut<Vivos>, mut materiales: ResMut<Assets<StandardMaterial>>, mut reflejos: ResMut<Assets<MaterialReflejo>>) {
+    fn sobra<T: Asset>(h: &Handle<T>) -> bool {
+        matches!(h, Handle::Strong(h) if Arc::strong_count(h) == 1)
+    }
     let t = tiempo.elapsed_secs();
+    if t - *ultimo < 1.0 / 30.0 {
+        return;
+    }
+    *ultimo = t;
     vivos.bypass_change_detection().0.retain(|(h, c)| {
         // Cuando nadie mas lo usa, sobra.
-        if matches!(h, Handle::Strong(h) if Arc::strong_count(h) == 1) {
-            return false;
-        }
-        if let Some(mut m) = materiales.get_mut(h) {
-            pintar(&mut m, c, t);
+        match h {
+            Materia::Normal(h) if !sobra(h) => {
+                if let Some(mut m) = materiales.get_mut(h) {
+                    pintar(&mut m, c, t);
+                }
+            }
+            Materia::Reflejo(h) if !sobra(h) => {
+                if let Some(mut m) = reflejos.get_mut(h) {
+                    pintar(&mut m.base, c, t);
+                }
+            }
+            _ => return false,
         }
         true
     });
@@ -357,6 +509,9 @@ fn montar(
     figurantes: Query<(&Figurante, Option<&Children>, Option<&Gesto>)>,
     montajes: Query<(), With<Montaje>>,
     padres: Query<&ChildOf>,
+    catalogos: Res<crate::actores::Catalogos>,
+    mut imagenes: ResMut<Assets<Image>>,
+    (mut materiales, mut reflejos, mut vivos): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<MaterialReflejo>>, ResMut<Vivos>),
 ) {
     // Lo que se desmonta en esta pasada, con todo lo que cuelga de ello.
     let mut sueltos: HashSet<Entity> = HashSet::new();
@@ -391,20 +546,35 @@ fn montar(
             let Some(l) = l else { continue };
             let ultima = juntas.last().copied().unwrap_or(raiz);
             let suyas: Vec<Entity> = (0..l.figura.huesos.len()).map(|i| juntas.get(i).copied().unwrap_or(ultima)).collect();
-            for p in &l.partes {
+            let (archivo, lustre) = match i.checked_sub(1) {
+                None => (Some(&f.esqueleto), f.lustre),
+                Some(i) => (f.piezas.get(i), f.lustres.get(i).copied().flatten()),
+            };
+            let encima = lustre.and_then(|l| Some((archivo?, l, catalogos.objetos.encima(l)?)));
+            let partes = encima.map_or_else(
+                || l.partes.clone(),
+                |(archivo, lustre, encima)| {
+                    let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, vivos: &mut vivos };
+                    figuras.brillar(archivo, l, lustre, &encima, &mut imagenes, &mut taller)
+                },
+            );
+            for p in partes.iter() {
                 if i == 0 && f.oculta.as_ref().is_some_and(|o| o.eq_ignore_ascii_case(&p.textura)) {
                     continue;
                 }
                 let mut m = commands.spawn((
                     Montaje,
                     Mesh3d(p.malla.clone()),
-                    MeshMaterial3d(p.material.clone()),
                     SkinnedMesh { inverse_bindposes: l.inversas.clone(), joints: suyas.clone() },
                     l.caja,
                     // Sin esto Bevy la cambia por la de los vertices sin huesos, que queda en otro lugar.
                     NoAutoAabb,
                     ChildOf(e),
                 ));
+                match &p.material {
+                    Materia::Normal(h) => m.insert(MeshMaterial3d(h.clone())),
+                    Materia::Reflejo(h) => m.insert(MeshMaterial3d(h.clone())),
+                };
                 if let Some(c) = f.capa {
                     m.insert(RenderLayers::layer(c));
                 }
@@ -418,7 +588,7 @@ fn montar(
             // El modelo colgado trae su propio giro a los ejes del motor, que aqui sobra.
             let lugar = c.lugar.with_rotation(c.lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
             commands.spawn((
-                Figurante { esqueleto: c.archivo.clone(), ..default() },
+                Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, ..default() },
                 Gesto { accion: c.accion, velocidad: c.velocidad, repite: true },
                 lugar,
                 Visibility::default(),
@@ -485,6 +655,7 @@ pub struct FigurasPlugin;
 
 impl Plugin for FigurasPlugin {
     fn build(&self, app: &mut App) {
+        embedded_asset!(app, "reflejo.wesl");
         let datos = app.world().resource::<crate::Datos>().0.clone();
         let indice = Arc::new(indice(&datos));
         let catalogos = app.world().resource::<crate::actores::Catalogos>();
@@ -498,7 +669,8 @@ impl Plugin for FigurasPlugin {
             .con_estilo()
             .filter_map(|(a, m)| Some((a.to_owned(), estilos.de(m.render_style.as_ref()?, &m.render_style_values)?)));
         let estilos = de_monstruos.chain(de_objetos).map(|(a, e)| (a, Arc::new(e))).collect();
-        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos })
+        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, con_brillo: HashMap::new() })
+            .add_plugins(MaterialPlugin::<MaterialReflejo>::default())
             .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)
             .add_systems(Update, latir)

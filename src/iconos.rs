@@ -1,42 +1,76 @@
 //! Los iconos de los objetos: cada modelo se dibuja una vez en una imagen propia, como lo coloca el original.
 
+use mu_datos::brillo::Lustre;
 use crate::{actores::Catalogos, ejes::rot_mu, figuras::{Figurante, Figuras, Gesto}};
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset},
     camera::{RenderTarget, ScalingMode, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    ecs::system::SystemParam,
     prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages},
+    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat, TextureUsages},
+    shader::ShaderRef,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
 const CAPA: usize = 5;
 const LADO: u32 = 96;
 
+/// Dibuja la imagen de un objeto en la interfaz, tambien lo que solo suma luz.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+pub struct Dibujo {
+    #[texture(0)]
+    #[sampler(1)]
+    imagen: Handle<Image>,
+    #[uniform(2)]
+    opacidad: f32,
+}
+
+impl UiMaterial for Dibujo {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/icono.wesl".into()
+    }
+}
+
+struct Hecho {
+    imagen: Handle<Image>,
+    entero: Handle<Dibujo>,
+    sombra: Handle<Dibujo>,
+}
+
 #[derive(Resource, Default)]
-pub struct Iconos {
-    hechos: HashMap<(u8, u16), Handle<Image>>,
-    cola: VecDeque<(u8, u16)>,
+struct Hechos {
+    hechos: HashMap<Lustre, Hecho>,
+    cola: VecDeque<Lustre>,
     /// El que se esta dibujando: sus entidades y los fotogramas que le quedan.
     ahora: Option<(Vec<Entity>, u8)>,
     /// Lo dibujado mientras se preparaban los sombreadores puede salir vacio: se repasa una vez.
-    repaso: VecDeque<((u8, u16), f32)>,
-    repetidos: HashSet<(u8, u16)>,
+    repaso: VecDeque<(Lustre, f32)>,
+    repetidos: HashSet<Lustre>,
 }
 
-impl Iconos {
-    /// La imagen del objeto; aparece vacia y se rellena en unos fotogramas.
-    pub fn de(&mut self, grupo: u8, numero: u16, imagenes: &mut Assets<Image>) -> Handle<Image> {
-        self.hechos
-            .entry((grupo, numero))
-            .or_insert_with(|| {
-                self.cola.push_back((grupo, numero));
-                let tamano = Extent3d { width: LADO, height: LADO, depth_or_array_layers: 1 };
-                let mut i = Image::new_fill(tamano, TextureDimension::D2, &[0; 4], TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::all());
-                i.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
-                imagenes.add(i)
-            })
-            .clone()
+/// Para pedir dibujos de objetos.
+#[derive(SystemParam)]
+pub struct Iconos<'w> {
+    hechos: ResMut<'w, Hechos>,
+    imagenes: ResMut<'w, Assets<Image>>,
+    dibujos: ResMut<'w, Assets<Dibujo>>,
+}
+
+impl Iconos<'_> {
+    /// El dibujo de un objeto; aparece vacio y se rellena en unos fotogramas.
+    pub fn de(&mut self, lustre: Lustre, sombra: bool) -> MaterialNode<Dibujo> {
+        let Hechos { hechos, cola, .. } = &mut *self.hechos;
+        let h = hechos.entry(lustre).or_insert_with(|| {
+            cola.push_back(lustre);
+            let tamano = Extent3d { width: LADO, height: LADO, depth_or_array_layers: 1 };
+            let mut i = Image::new_fill(tamano, TextureDimension::D2, &[0; 4], TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::all());
+            i.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
+            let imagen = self.imagenes.add(i);
+            let mut dibujo = |opacidad| self.dibujos.add(Dibujo { imagen: imagen.clone(), opacidad });
+            Hecho { entero: dibujo(1.0), sombra: dibujo(0.35), imagen }
+        });
+        MaterialNode(if sombra { h.sombra.clone() } else { h.entero.clone() })
     }
 }
 
@@ -44,7 +78,8 @@ pub struct IconosPlugin;
 
 impl Plugin for IconosPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Iconos>().add_systems(Startup, encender).add_systems(Update, dibujar);
+        embedded_asset!(app, "icono.wesl");
+        app.init_resource::<Hechos>().add_plugins(UiMaterialPlugin::<Dibujo>::default()).add_systems(Startup, encender).add_systems(Update, dibujar);
     }
 }
 
@@ -56,7 +91,7 @@ fn encender(mut commands: Commands) {
     ));
 }
 
-fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<Iconos>, mut figuras: ResMut<Figuras>, catalogos: Res<Catalogos>) {
+fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<Hechos>, mut figuras: ResMut<Figuras>, catalogos: Res<Catalogos>) {
     let iconos = iconos.bypass_change_detection();
     let ahora = tiempo.elapsed_secs();
     if iconos.cola.is_empty() && iconos.repaso.front().is_some_and(|(_, t)| *t < ahora) {
@@ -74,7 +109,8 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<I
         }
         return;
     }
-    let Some(&(g, n)) = iconos.cola.front() else { return };
+    let Some(&lustre) = iconos.cola.front() else { return };
+    let (g, n) = (lustre.grupo, lustre.numero);
     let modelo = catalogos.objetos.modelo(g, n);
     let Some(archivo) = modelo.and_then(|m| m.archivo()) else {
         iconos.cola.pop_front();
@@ -83,7 +119,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<I
     // Con el modelo ya leido, el dibujo sale completo.
     let Some(lista) = figuras.bypass_change_detection().pedir(archivo) else { return };
     iconos.cola.pop_front();
-    let (Some(l), Some(destino)) = (lista, iconos.hechos.get(&(g, n)).cloned()) else { return };
+    let (Some(l), Some(destino)) = (lista, iconos.hechos.get(&lustre).map(|h| h.imagen.clone())) else { return };
     let giro = modelo.and_then(|m| m.inventory.rotation).unwrap_or([270.0, 0.0, 0.0]);
     // En el inventario el original mira los ejes del MU de frente: x a la derecha, y hacia arriba.
     let giro = rot_mu(giro) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
@@ -98,7 +134,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<I
     let alto = (tamano.y.max(tamano.x * h / w) * 1.1).max(0.01);
     let figura = commands
         .spawn((
-            Figurante { esqueleto: archivo.to_owned(), capa: Some(CAPA), ..default() },
+            Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(CAPA), ..default() },
             Gesto { velocidad: 0.0, ..default() },
             Transform { translation: -centro, rotation: giro, ..default() },
             Visibility::default(),
@@ -122,7 +158,7 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<I
         ))
         .id();
     iconos.ahora = Some((vec![figura, camara], 6));
-    if !iconos.repetidos.contains(&(g, n)) {
-        iconos.repaso.push_back(((g, n), ahora + 1.5));
+    if !iconos.repetidos.contains(&lustre) {
+        iconos.repaso.push_back((lustre, ahora + 1.5));
     }
 }

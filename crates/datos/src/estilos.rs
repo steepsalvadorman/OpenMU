@@ -82,7 +82,7 @@ impl Malla {
         }
     }
 
-    fn leer(v: &Value) -> Option<Self> {
+    pub(crate) fn leer(v: &Value) -> Option<Self> {
         v.as_u64().and_then(|n| u16::try_from(n).ok()).map(Self::Numero).or_else(|| v.as_str().map(|s| Self::Nombre(s.to_owned())))
     }
 }
@@ -139,12 +139,29 @@ pub struct Capa {
     /// La luz con que se dibuja, ya contando la que dejo la capa anterior.
     pub luz: [Numero; 3],
     pub opacidad: Numero,
-    brilla: Mallas,
+    pub brilla: Mallas,
     pub fuerza: Numero,
     pub corre: [Numero; 2],
 }
 
 impl Capa {
+    /// Una capa sobre todas las mallas, con luz blanca.
+    pub fn simple(tipo: Tipo) -> Self {
+        let uno = Numero::Fijo(1.0);
+        Self {
+            tipo,
+            movimiento: None,
+            suma: false,
+            mallas: Mallas::Todas,
+            textura: None,
+            luz: [uno; 3],
+            opacidad: uno,
+            brilla: Mallas::Ninguna,
+            fuerza: uno,
+            corre: [Numero::Fijo(0.0); 2],
+        }
+    }
+
     /// Esa malla se suma a lo de debajo en esta capa.
     pub fn suma_malla(&self, numero: u16, nombre: &str) -> bool {
         self.suma || self.brilla.incluye(numero, nombre)

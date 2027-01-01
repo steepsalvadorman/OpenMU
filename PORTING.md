@@ -62,7 +62,9 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
   brillo late.
 - El agua de Kalima, que en el original es una superficie con olas.
 - Puertas que se abren al acercarse, portales y demás objetos con comportamiento.
-- Reflejos metálicos de los estilos de brillo, y el brillo por nivel (+3 a +15) y de los objetos excelentes.
+- Del nivel +15: los adornos de la armadura y los destellos del arma. Las chispas y luces que sueltan alas y objetos (`Cues.json`).
+- Los iconos con brillo son una imagen fija; en el original el brillo se mueve.
+- El escenario propio de la selección de personaje.
 - Mascotas y monturas: se lee cuál lleva cada uno y cambia la postura, pero no se dibujan.
 - Capas de tela, que en el original ondean.
 - NPC con piezas propias (`part` en `Monsters.json`), como los mercaderes errantes: salen con ropa de caballero.
@@ -128,3 +130,11 @@ y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. L
 
 Van 11 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
 `my_inventory`, `npc_shop` y `storage`.
+
+## Fase 5: brillos de los objetos
+
+`crates/datos/src/brillo.rs` decide qué capas se suman a cada objeto según su nivel, si es excelente o de un conjunto antiguo, con las
+reglas de `RenderPartObjectEffect` y los colores de `GlowColors.json`, `Shines.json` y la entrada `glow` de cada modelo.
+`src/reflejo.wesl` mueve la imagen sobre la malla con las nueve fórmulas de `BMD::RenderMesh`, por píxel en vez de por vértice.
+
+Comparado a la vista con el original en la cuenta `test400`: los mismos colores en los conjuntos +15 de las cinco clases.

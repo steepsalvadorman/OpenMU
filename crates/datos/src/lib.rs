@@ -4,6 +4,7 @@
 //! archivo roto devuelve un [`Error`], nunca cierra el programa. Aqui no hay codigo `unsafe`.
 
 mod archivo;
+pub mod brillo;
 pub mod catalogo;
 pub mod estilos;
 pub mod figura;

@@ -69,6 +69,8 @@ pub struct Marcas {
     pub suma_luz: bool,
     pub oculta: bool,
     pub corre: bool,
+    /// No refleja ni brilla.
+    pub sin_brillo: bool,
 }
 
 impl Marcas {
@@ -85,7 +87,7 @@ impl Marcas {
                 'R' => m.suma_luz = true,
                 'H' => m.oculta = true,
                 'S' => m.corre = true,
-                'N' => {}
+                'N' => m.sin_brillo = true,
                 // `DC` y `DT` hablan de la sombra.
                 'D' if matches!(letras.next(), Some('C' | 'T')) => {}
                 _ => return Self::default(),

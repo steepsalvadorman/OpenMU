@@ -115,7 +115,8 @@
   },
   "Codigo: Data": {
    "total": 173,
-   "pendiente": 173
+   "pendiente": 171,
+   "parcial": 2
   },
   "Codigo: Dotnet": {
    "total": 8,
@@ -155,7 +156,8 @@
   },
   "Codigo: Render": {
    "total": 139,
-   "pendiente": 137,
+   "pendiente": 136,
+   "parcial": 1,
    "hecho": 2
   },
   "Codigo: Scenes": {
@@ -4305,7 +4307,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/char_info_balloon.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Nombre, nivel y clase sobre cada personaje en 3D."
   },
   "pantalla:char_make": {
    "nombre": "char_make",
@@ -4319,7 +4321,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/char_sel_main.rml",
    "estado": "parcial",
-   "nota": "Lista de personajes que funciona, sin los modelos ni el aspecto original."
+   "nota": "Su pantalla original, con los personajes en 3D. Falta borrar personaje y el menu."
   },
   "pantalla:character_info": {
    "nombre": "character_info",
@@ -4340,14 +4342,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/chat_input.rml",
    "estado": "parcial",
-   "nota": "Escribe y susurra con @, sin el aspecto original."
+   "nota": "Su pantalla original: escribe y susurra. Faltan los botones de canal y de filtro."
   },
   "pantalla:chat_log": {
    "nombre": "chat_log",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/chat_log.rml",
    "estado": "parcial",
-   "nota": "Muestra chat y avisos, sin filtros ni pestanas."
+   "nota": "Su pantalla original con chat y avisos. Faltan filtros y desplazar."
   },
   "pantalla:chat_room": {
    "nombre": "chat_room",
@@ -4655,14 +4657,14 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/login.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original: cuenta, clave, aceptar y cancelar. Falta recordar la clave."
   },
   "pantalla:login_main": {
    "nombre": "login_main",
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/login_main.rml",
    "estado": "parcial",
-   "nota": "Entrada sencilla que funciona, sin el aspecto original."
+   "nota": "Funciona dentro de login. Faltan los botones de menu y creditos."
   },
   "pantalla:login_scene": {
    "nombre": "login_scene",
@@ -4802,7 +4804,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/my_inventory.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original con objetos en 3D; coger, dejar, ponerse, tirar y usar con el raton. Faltan reparar, tienda personal y ampliaciones."
   },
   "pantalla:my_quest_info": {
    "nombre": "my_quest_info",
@@ -4844,7 +4846,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/npc_shop.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original; compra y vende. Falta reparar e impuestos."
   },
   "pantalla:option_window": {
    "nombre": "option_window",
@@ -4963,7 +4965,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/storage.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original; guarda y saca objetos. Falta el zen, la clave y la ampliacion."
   },
   "pantalla:storage_ext": {
    "nombre": "storage_ext",
@@ -18822,1596 +18824,1596 @@
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:accountServiceItem": {
    "nombre": "accountServiceItem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:albatrossBow": {
    "nombre": "albatrossBow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:alphaCrust": {
    "nombre": "alphaCrust",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:ammunition": {
    "nombre": "ammunition",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:archangelStaff": {
    "nombre": "archangelStaff",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:arrowViperBow": {
    "nombre": "arrowViperBow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:ashSlaughterer": {
    "nombre": "ashSlaughterer",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:axeHero": {
    "nombre": "axeHero",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:axeWarrior": {
    "nombre": "axeWarrior",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:balgass": {
    "nombre": "balgass",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:balrogChrome": {
    "nombre": "balrogChrome",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:battleScepter": {
    "nombre": "battleScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:berserk": {
    "nombre": "berserk",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:billOfBalrog": {
    "nombre": "billOfBalrog",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:bladeHunter": {
    "nombre": "bladeHunter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:bloodAssassin": {
    "nombre": "bloodAssassin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:bloodBone": {
    "nombre": "bloodBone",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:boneScorpion": {
    "nombre": "boneScorpion",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:boostAura": {
    "nombre": "boostAura",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:brova": {
    "nombre": "brova",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:burningLavaGiant": {
    "nombre": "burningLavaGiant",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:capeOfEmperor": {
    "nombre": "capeOfEmperor",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chaosCard": {
    "nombre": "chaosCard",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chaosCardGold": {
    "nombre": "chaosCardGold",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chaosCardMini": {
    "nombre": "chaosCardMini",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chaosCardRare": {
    "nombre": "chaosCardRare",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:characterCard": {
    "nombre": "characterCard",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:cherryBlossomSpirit": {
    "nombre": "cherryBlossomSpirit",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chromeMesh0": {
    "nombre": "chromeMesh0",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:chromeMesh1": {
    "nombre": "chromeMesh1",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:condorFeather": {
    "nombre": "condorFeather",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:condorFlame": {
    "nombre": "condorFlame",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:condra": {
    "nombre": "condra",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:contractSummon": {
    "nombre": "contractSummon",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crimsonGlory": {
    "nombre": "crimsonGlory",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crossShield": {
    "nombre": "crossShield",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:cruelBloodAssassin": {
    "nombre": "cruelBloodAssassin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crust": {
    "nombre": "crust",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crypos": {
    "nombre": "crypos",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crypta": {
    "nombre": "crypta",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:crywolfGreenChrome": {
    "nombre": "crywolfGreenChrome",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:cursedCastleWater": {
    "nombre": "cursedCastleWater",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkElfTrainee": {
    "nombre": "darkElfTrainee",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkHorse": {
    "nombre": "darkHorse",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkLordScroll": {
    "nombre": "darkLordScroll",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkPhoenixFeather": {
    "nombre": "darkPhoenixFeather",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkRaven": {
    "nombre": "darkRaven",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:darkReignBlade": {
    "nombre": "darkReignBlade",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:dayPass": {
    "nombre": "dayPass",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:deadlyStaff": {
    "nombre": "deadlyStaff",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:deathBeamKnightFlame": {
    "nombre": "deathBeamKnightFlame",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:deathRider": {
    "nombre": "deathRider",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:deathSpirit": {
    "nombre": "deathSpirit",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:demonicStick": {
    "nombre": "demonicStick",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:devil": {
    "nombre": "devil",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:divineAndSuccubusSkin": {
    "nombre": "divineAndSuccubusSkin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:divineScepterOfArchangel": {
    "nombre": "divineScepterOfArchangel",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:divineSwordOfArchangel": {
    "nombre": "divineSwordOfArchangel",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:doppelganger": {
    "nombre": "doppelganger",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:doppelgangerIceWalker": {
    "nombre": "doppelgangerIceWalker",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:doppelgangerLarva": {
    "nombre": "doppelgangerLarva",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:doppelgangerSlaughterer": {
    "nombre": "doppelgangerSlaughterer",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:dragonSpear": {
    "nombre": "dragonSpear",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:drakan": {
    "nombre": "drakan",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:elementalMace": {
    "nombre": "elementalMace",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:elementalShield": {
    "nombre": "elementalShield",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:elitePotion": {
    "nombre": "elitePotion",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:erkanne": {
    "nombre": "erkanne",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:erohim": {
    "nombre": "erohim",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:eventTicket": {
    "nombre": "eventTicket",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:explosionBlade": {
    "nombre": "explosionBlade",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:fireGolem": {
    "nombre": "fireGolem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:firecracker": {
    "nombre": "firecracker",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:flamberge": {
    "nombre": "flamberge",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:frostBarrier": {
    "nombre": "frostBarrier",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:frostMace": {
    "nombre": "frostMace",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:fruits": {
    "nombre": "fruits",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:galia": {
    "nombre": "galia",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:gambleItem": {
    "nombre": "gambleItem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:gigantis": {
    "nombre": "gigantis",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:gigasGolem": {
    "nombre": "gigasGolem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:gladiator": {
    "nombre": "gladiator",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:gmGift": {
    "nombre": "gmGift",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenChrome": {
    "nombre": "goldenChrome",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenCrust": {
    "nombre": "goldenCrust",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenDevil": {
    "nombre": "goldenDevil",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenOrSilverBox": {
    "nombre": "goldenOrSilverBox",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenSatyros": {
    "nombre": "goldenSatyros",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenShine": {
    "nombre": "goldenShine",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenStoneGolem": {
    "nombre": "goldenStoneGolem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goldenTwinTail": {
    "nombre": "goldenTwinTail",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:goneWhenDying": {
    "nombre": "goneWhenDying",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:grade15Decoration": {
    "nombre": "grade15Decoration",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:grandSoulShield": {
    "nombre": "grandSoulShield",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:grandWizard": {
    "nombre": "grandWizard",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:greatDrakan": {
    "nombre": "greatDrakan",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:greatLordScepter": {
    "nombre": "greatLordScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:greatReignCrossbow": {
    "nombre": "greatReignCrossbow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:greatScepter": {
    "nombre": "greatScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:guardianShield": {
    "nombre": "guardianShield",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:hellMaine": {
    "nombre": "hellMaine",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:hellMinerHorn": {
    "nombre": "hellMinerHorn",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:hourPass": {
    "nombre": "hourPass",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:hurricane": {
    "nombre": "hurricane",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:illusionSorcererCovenant": {
    "nombre": "illusionSorcererCovenant",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:imperialStaff": {
    "nombre": "imperialStaff",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:invisibilityCloak": {
    "nombre": "invisibilityCloak",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:invitationToSantaVillage": {
    "nombre": "invitationToSantaVillage",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:jerint": {
    "nombre": "jerint",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:jewelryCase": {
    "nombre": "jewelryCase",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:kalimaShop": {
    "nombre": "kalimaShop",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:kanturuGate": {
    "nombre": "kanturuGate",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:kentauros": {
    "nombre": "kentauros",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:knightBlade": {
    "nombre": "knightBlade",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:knightCommander": {
    "nombre": "knightCommander",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:lavaGiant": {
    "nombre": "lavaGiant",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:lifeStone": {
    "nombre": "lifeStone",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:lizardWarrior": {
    "nombre": "lizardWarrior",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:lordScepter": {
    "nombre": "lordScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:lostMap": {
    "nombre": "lostMap",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:luckyCoin": {
    "nombre": "luckyCoin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:luckyItem": {
    "nombre": "luckyItem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:masterScepter": {
    "nombre": "masterScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:mayaHandLeft": {
    "nombre": "mayaHandLeft",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:mayaHandRight": {
    "nombre": "mayaHandRight",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:meshesPerLevel": {
    "nombre": "meshesPerLevel",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:metalBalrog": {
    "nombre": "metalBalrog",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:monsterBattleBow": {
    "nombre": "monsterBattleBow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:mutantHero": {
    "nombre": "mutantHero",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:narcondra": {
    "nombre": "narcondra",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:nightmareSoldier": {
    "nombre": "nightmareSoldier",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:oldScroll": {
    "nombre": "oldScroll",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:omegaWing": {
    "nombre": "omegaWing",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:onlyMesh0WithoutSkin": {
    "nombre": "onlyMesh0WithoutSkin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:onlyMesh1WithoutSkin": {
    "nombre": "onlyMesh1WithoutSkin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:onlyMesh2WithoutSkin": {
    "nombre": "onlyMesh2WithoutSkin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:openAccessTicketToDoppelganger": {
    "nombre": "openAccessTicketToDoppelganger",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:openAccessTicketToVarka": {
    "nombre": "openAccessTicketToVarka",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:openAccessTicketToVarka7": {
    "nombre": "openAccessTicketToVarka7",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:orcArcherOfDoom": {
    "nombre": "orcArcherOfDoom",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:orcSoldierOfDoom": {
    "nombre": "orcSoldierOfDoom",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxA": {
    "nombre": "packageBoxA",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxB": {
    "nombre": "packageBoxB",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxC": {
    "nombre": "packageBoxC",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxD": {
    "nombre": "packageBoxD",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxE": {
    "nombre": "packageBoxE",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:packageBoxF": {
    "nombre": "packageBoxF",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:persona": {
    "nombre": "persona",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phantomKnight": {
    "nombre": "phantomKnight",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phoenixSoulArmor": {
    "nombre": "phoenixSoulArmor",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phoenixSoulArmorInventory": {
    "nombre": "phoenixSoulArmorInventory",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phoenixSoulBoots": {
    "nombre": "phoenixSoulBoots",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phoenixSoulHelmet": {
    "nombre": "phoenixSoulHelmet",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:phoenixSoulStar": {
    "nombre": "phoenixSoulStar",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:platinaStaff": {
    "nombre": "platinaStaff",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:poisonGolem": {
    "nombre": "poisonGolem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:pumpkinOfLuck": {
    "nombre": "pumpkinOfLuck",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:quarrel": {
    "nombre": "quarrel",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:quartermaster": {
    "nombre": "quartermaster",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:queenBee": {
    "nombre": "queenBee",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket": {
    "nombre": "rareItemTicket",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket1": {
    "nombre": "rareItemTicket1",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket10": {
    "nombre": "rareItemTicket10",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket11": {
    "nombre": "rareItemTicket11",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket12": {
    "nombre": "rareItemTicket12",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket2": {
    "nombre": "rareItemTicket2",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket3": {
    "nombre": "rareItemTicket3",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket4": {
    "nombre": "rareItemTicket4",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket7": {
    "nombre": "rareItemTicket7",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket8": {
    "nombre": "rareItemTicket8",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:rareItemTicket9": {
    "nombre": "rareItemTicket9",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:raymond": {
    "nombre": "raymond",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:runeBastardSword": {
    "nombre": "runeBastardSword",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:runeBlade": {
    "nombre": "runeBlade",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:salamanderShield": {
    "nombre": "salamanderShield",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:satyros": {
    "nombre": "satyros",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:scoutHero": {
    "nombre": "scoutHero",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:scrollOfBlood": {
    "nombre": "scrollOfBlood",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sealOfAscension": {
    "nombre": "sealOfAscension",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sealOfSustenance": {
    "nombre": "sealOfSustenance",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sealOfWealth": {
    "nombre": "sealOfWealth",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sealedBox": {
    "nombre": "sealedBox",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:seedMaster": {
    "nombre": "seedMaster",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:siegePotion": {
    "nombre": "siegePotion",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:silverValkyrieChrome": {
    "nombre": "silverValkyrieChrome",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:skeletonTransformationRing": {
    "nombre": "skeletonTransformationRing",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:skillParchment": {
    "nombre": "skillParchment",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:smallCapeOfLord": {
    "nombre": "smallCapeOfLord",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:socketSeed": {
    "nombre": "socketSeed",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:socketSeedSphere": {
    "nombre": "socketSeedSphere",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:soram": {
    "nombre": "soram",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:spirit": {
    "nombre": "spirit",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:splinterWolf": {
    "nombre": "splinterWolf",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:staff32": {
    "nombre": "staff32",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:staffOfKundun": {
    "nombre": "staffOfKundun",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:stoneGolem": {
    "nombre": "stoneGolem",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:stormBlitzStick": {
    "nombre": "stormBlitzStick",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:stormCrow": {
    "nombre": "stormCrow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:strikerScepter": {
    "nombre": "strikerScepter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:summonerCharacterCard": {
    "nombre": "summonerCharacterCard",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:swordBreaker": {
    "nombre": "swordBreaker",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:swordDancer": {
    "nombre": "swordDancer",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sylphWindBow": {
    "nombre": "sylphWindBow",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:sylphidRay": {
    "nombre": "sylphidRay",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:symbolOfKundun": {
    "nombre": "symbolOfKundun",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:talismanOfGuardian": {
    "nombre": "talismanOfGuardian",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:talismanOfItemProtection": {
    "nombre": "talismanOfItemProtection",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:talismanOfLuck": {
    "nombre": "talismanOfLuck",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:talismanOfMobility": {
    "nombre": "talismanOfMobility",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:talismanOfResurrection": {
    "nombre": "talismanOfResurrection",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:textured": {
    "nombre": "textured",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:texturedAllMeshes": {
    "nombre": "texturedAllMeshes",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:thunderHawk": {
    "nombre": "thunderHawk",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:twinTail": {
    "nombre": "twinTail",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:violentWindToEternalWingArmor": {
    "nombre": "violentWindToEternalWingArmor",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:violentWindToEternalWingHelm": {
    "nombre": "violentWindToEternalWingHelm",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:violentWindToEternalWingPants": {
    "nombre": "violentWindToEternalWingPants",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:werewolfHero": {
    "nombre": "werewolfHero",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:whiteWizard": {
    "nombre": "whiteWizard",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:wingOfDimension": {
    "nombre": "wingOfDimension",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:wingOfRuin": {
    "nombre": "wingOfRuin",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:wingOfStorm": {
    "nombre": "wingOfStorm",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:wingsOfDarkness": {
    "nombre": "wingsOfDarkness",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:wingsOfDespair": {
    "nombre": "wingsOfDespair",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:zaikan": {
    "nombre": "zaikan",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:zaikanCrywolfGreen": {
    "nombre": "zaikanCrywolfGreen",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "estilo:zombieFighter": {
    "nombre": "zombieFighter",
    "area": "Efectos: estilos de brillo",
    "fuente": "Effects/RenderStyles.json",
    "estado": "parcial",
-   "nota": "Se leen sus capas y formas y se dibujan las de textura. Faltan los reflejos y el brillo por nivel."
+   "nota": "Se lee y se dibuja por capas, con sus reflejos. Falta compararlo con el original."
   },
   "mezcla:goblinNormal/6": {
    "nombre": "[613]",
@@ -30660,12 +30662,16 @@
   "modulo:Data/GameData/EffectData/GlowColors.cpp": {
    "nombre": "Data/GameData/EffectData/GlowColors.cpp",
    "area": "Codigo: Data",
-   "fuente": "Data/GameData/EffectData/GlowColors.cpp"
+   "fuente": "Data/GameData/EffectData/GlowColors.cpp",
+   "estado": "parcial",
+   "nota": "Leido en crates/datos/src/brillo.rs."
   },
   "modulo:Data/GameData/EffectData/Shines.cpp": {
    "nombre": "Data/GameData/EffectData/Shines.cpp",
    "area": "Codigo: Data",
-   "fuente": "Data/GameData/EffectData/Shines.cpp"
+   "fuente": "Data/GameData/EffectData/Shines.cpp",
+   "estado": "parcial",
+   "nota": "Leido en crates/datos/src/brillo.rs."
   },
   "modulo:Data/GameData/EffectData/Systems/SystemJson.cpp": {
    "nombre": "Data/GameData/EffectData/Systems/SystemJson.cpp",
@@ -32525,7 +32531,9 @@
   "modulo:Render/Items/ItemGlow.cpp": {
    "nombre": "Render/Items/ItemGlow.cpp",
    "area": "Codigo: Render",
-   "fuente": "Render/Items/ItemGlow.cpp"
+   "fuente": "Render/Items/ItemGlow.cpp",
+   "estado": "parcial",
+   "nota": "Sus datos y reglas en crates/datos/src/brillo.rs. Falta el modelo propio de inventario del Alma del Fenix."
   },
   "modulo:Render/Items/ItemRenderStyles.cpp": {
    "nombre": "Render/Items/ItemRenderStyles.cpp",

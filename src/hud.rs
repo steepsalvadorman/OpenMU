@@ -92,14 +92,13 @@ fn iconos_de_la_barra(
     mut commands: Commands,
     b: Res<Bolsa>,
     huecos: Query<(Entity, Ref<HuecoIcono>)>,
-    mut iconos: ResMut<Iconos>,
-    mut imagenes: ResMut<Assets<Image>>,
+    mut iconos: Iconos,
 ) {
     for (e, h) in huecos.iter().filter(|(_, h)| h.0 == "main_frame" && (h.is_added() || b.is_changed())) {
         let hay = crate::bolsa::POCIONES.get(h.1).and_then(|n| b.mochila.iter().find(|(p, o)| **p >= crate::bolsa::PUESTOS && o.grupo == 14 && n.contains(&o.numero)));
         match hay {
-            Some((_, o)) => commands.entity(e).try_insert(ImageNode::new(iconos.de(o.grupo, o.numero, &mut imagenes))),
-            None => commands.entity(e).try_remove::<ImageNode>(),
+            Some((_, o)) => commands.entity(e).try_insert(iconos.de(crate::bolsa::lustre(o), false)),
+            None => commands.entity(e).try_remove::<MaterialNode<crate::iconos::Dibujo>>(),
         };
     }
 }

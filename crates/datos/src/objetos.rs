@@ -1,6 +1,6 @@
 //! Los objetos del juego: `Items/Group*.json` y sus modelos de `Items/Models`.
 
-use crate::archivo::{Error, tabla};
+use crate::{archivo::{Error, tabla}, brillo::{Brillo, Brillos, Encima, Lustre}};
 use serde::Deserialize;
 use std::{collections::{BTreeMap, HashMap}, path::Path};
 
@@ -83,6 +83,7 @@ pub struct ModeloObjeto {
     pub render_style_values: serde_json::Map<String, serde_json::Value>,
     pub inventory: Colocacion,
     pub ground: Colocacion,
+    glow: Brillo,
 }
 
 impl ModeloObjeto {
@@ -101,6 +102,7 @@ pub(crate) fn sin_data(r: &str) -> &str {
 pub struct Objetos {
     objetos: HashMap<(u8, u16), Objeto>,
     modelos: HashMap<(u8, u16), ModeloObjeto>,
+    brillos: Brillos,
 }
 
 impl Objetos {
@@ -114,7 +116,7 @@ impl Objetos {
             models: Vec<ModeloObjeto>,
         }
         let comunes: Models = tabla(&datos.join("Items/Models/SharedModels.json"))?;
-        let mut t = Self::default();
+        let mut t = Self { brillos: Brillos::cargar(datos)?, ..Self::default() };
         for (g, nombre) in (0_u8..).zip(GRUPOS) {
             let archivo = format!("Group{g:02}_{nombre}.json");
             let items: Items = tabla(&datos.join("Items").join(&archivo))?;
@@ -137,6 +139,11 @@ impl Objetos {
 
     pub fn modelo(&self, grupo: u8, numero: u16) -> Option<&ModeloObjeto> {
         self.modelos.get(&(grupo, numero))
+    }
+
+    /// Lo que cambia en su dibujo por su nivel y sus opciones. `None` si se dibuja tal cual.
+    pub fn encima(&self, l: Lustre) -> Option<Encima> {
+        self.brillos.de(&self.modelo(l.grupo, l.numero)?.glow, l)
     }
 
     pub fn arma(&self, grupo: u8, numero: u16) -> Arma {

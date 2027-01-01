@@ -13,7 +13,7 @@ use crate::{
     ventanas::{CLARO, ORO, Tapa, letra},
 };
 use bevy::{prelude::*, window::PrimaryWindow};
-use mu_datos::mapa::CASILLA;
+use mu_datos::{brillo::Lustre, mapa::CASILLA};
 use mu_red::{Aspecto, Objeto, Puesto, paquetes::{envio, juego}};
 use mu_rml::Valor;
 use std::collections::BTreeMap;
@@ -128,6 +128,11 @@ fn hay_que_pintar(b: Res<Bolsa>, f: Res<Ficha>, mut zen: Local<u32>) -> bool {
     std::mem::replace(&mut *zen, f.zen) != f.zen || b.is_changed()
 }
 
+/// Lo que hace brillar a un objeto.
+pub fn lustre(o: &Objeto) -> Lustre {
+    Lustre { grupo: o.grupo, numero: o.numero, nivel: o.nivel, excelente: o.excelentes > 0, antiguo: o.antiguo.is_some() }
+}
+
 /// El nombre con su nivel, como lo muestra el juego.
 pub fn nombre(o: &Objeto, c: &Catalogos) -> String {
     let n = c.objetos.objeto(o.grupo, o.numero).map_or_else(|| format!("Objeto {}-{}", o.grupo, o.numero), |x| x.nombre("es").to_owned());
@@ -144,7 +149,7 @@ fn recibir(
     terreno: Option<Res<Terreno>>,
     suelo: Query<(Entity, &EnSuelo)>,
 ) {
-    let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), nombre: String, modelo: Option<&str>, giro: [f32; 3]| {
+    let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), nombre: String, modelo: Option<&str>, lustre: Option<Lustre>, giro: [f32; 3]| {
         for (e, _) in suelo.iter().filter(|(_, s)| s.id == id) {
             commands.entity(e).try_despawn();
         }
@@ -157,7 +162,7 @@ fn recibir(
             Visibility::default(),
         ));
         if let Some(m) = modelo {
-            e.insert((Figurante { esqueleto: m.to_owned(), ..default() }, Gesto { velocidad: 0.0, ..default() }));
+            e.insert((Figurante { esqueleto: m.to_owned(), lustre, ..default() }, Gesto { velocidad: 0.0, ..default() }));
         }
     };
     for Recibido(m) in recibidos.read() {
@@ -222,11 +227,11 @@ fn recibir(
             for (id, _, casilla, o) in Objeto::suelo(d.items(), d.item_count()) {
                 let modelo = catalogos.objetos.modelo(o.grupo, o.numero);
                 let giro = modelo.and_then(|m| m.ground.rotation).unwrap_or([0.0, 0.0, 45.0]);
-                poner(&mut commands, id, casilla, nombre(&o, &catalogos), modelo.and_then(|m| m.archivo()), giro);
+                poner(&mut commands, id, casilla, nombre(&o, &catalogos), modelo.and_then(|m| m.archivo()), Some(lustre(&o)), giro);
             }
         } else if let Some(d) = juego::MoneyDroppedExtended::leer(m) {
             let modelo = catalogos.objetos.modelo(14, 15).and_then(|m| m.archivo());
-            poner(&mut commands, d.id() & 0x7FFF, (d.position_x(), d.position_y()), format!("{} Zen", d.amount()), modelo, [0.0; 3]);
+            poner(&mut commands, d.id() & 0x7FFF, (d.position_x(), d.position_y()), format!("{} Zen", d.amount()), modelo, None, [0.0; 3]);
         } else if let Some(r) = juego::ItemDropRemoved::leer(m) {
             for i in r.item_data() {
                 for (e, _) in suelo.iter().filter(|(_, s)| s.id == i.id() & 0x7FFF) {
@@ -413,8 +418,7 @@ fn decorar(
     b: Res<Bolsa>,
     catalogos: Res<Catalogos>,
     piezas: Query<(Entity, &Pieza), Added<Pieza>>,
-    mut iconos: ResMut<Iconos>,
-    mut imagenes: ResMut<Assets<Image>>,
+    mut iconos: Iconos,
 ) {
     for (e, p) in &piezas {
         let a = match p.pantalla {
@@ -426,8 +430,7 @@ fn decorar(
         let primero = if a == Almacen::Mochila { PUESTOS } else { 0 };
         let mut poner = |h: u8, o: &Objeto, n: Node| {
             // Lo que se lleva en la mano queda como una sombra en su sitio.
-            let color = if b.en_mano == Some((a, h)) { Color::WHITE.with_alpha(0.35) } else { Color::WHITE };
-            let imagen = ImageNode { image: iconos.de(o.grupo, o.numero, &mut imagenes), color, ..default() };
+            let imagen = iconos.de(lustre(o), b.en_mano == Some((a, h)));
             commands.spawn((imagen, n, Pickable::IGNORE, ChildOf(e)));
         };
         if p.id == "item_grid" {
@@ -464,8 +467,7 @@ fn en_la_mano(
     ventana: Single<&Window, With<PrimaryWindow>>,
     escala: Res<UiScale>,
     catalogos: Res<Catalogos>,
-    mut iconos: ResMut<Iconos>,
-    mut imagenes: ResMut<Assets<Image>>,
+    mut iconos: Iconos,
     mut llevado: Query<(Entity, &mut Node), With<Llevado>>,
 ) {
     let o = b.en_mano.and_then(|(a, h)| b.ver(a).get(&h));
@@ -484,7 +486,7 @@ fn en_la_mano(
     let (w, h) = t.map_or((1.0, 1.0), |t| (f32::from(t.width.max(1)), f32::from(t.height.max(1))));
     commands.spawn((
         Llevado,
-        ImageNode::new(iconos.de(o.grupo, o.numero, &mut imagenes)),
+        iconos.de(lustre(o), false),
         Node { position_type: PositionType::Absolute, left: x, top: y, width: px(CASILLA_UI * w), height: px(CASILLA_UI * h), ..default() },
         GlobalZIndex(20),
         Pickable::IGNORE,

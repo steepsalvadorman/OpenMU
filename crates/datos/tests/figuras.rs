@@ -149,3 +149,29 @@ fn todos_los_estilos_se_entienden() {
     assert!(f.capas[1].suma_malla(1, "gra") && f.capas[1].luz[1] == Numero::Fijo(0.0));
     assert_eq!([0.0, 0.1, 0.17, 0.25, 0.33].map(|t| f.capas[4].corre[1].en(t)), [0.0, 0.25, 0.5, 0.75, 0.0]);
 }
+
+#[test]
+fn cada_objeto_brilla_segun_su_nivel() {
+    use mu_datos::{brillo::Lustre, estilos::Numero};
+    let o = mu_datos::Objetos::cargar(&datos()).unwrap();
+    let movimientos = |l: Lustre| -> Vec<Option<String>> { o.encima(l).map_or(vec![], |e| e.capas.into_iter().map(|c| c.movimiento).collect()) };
+    // El hacha pequena no cambia ninguna regla.
+    let hacha = |nivel| Lustre { grupo: 1, numero: 0, nivel, ..Default::default() };
+    assert_eq!(o.encima(hacha(2)), None);
+    assert!(o.encima(hacha(3)).unwrap().cuerpo[0].cambia());
+    assert_eq!(o.encima(hacha(7)).unwrap().cuerpo, [Numero::Fijo(0.8); 3]);
+    let cuantas = [(0, 0), (4, 0), (6, 0), (7, 1), (8, 1), (9, 2), (10, 2), (11, 3), (12, 3), (13, 3), (15, 3)];
+    for (nivel, n) in cuantas {
+        assert_eq!(movimientos(hacha(nivel)).len(), n, "+{nivel}");
+    }
+    assert_eq!(movimientos(hacha(11))[0].as_deref(), Some("fastSweep"));
+    assert_eq!(movimientos(hacha(13))[0].as_deref(), Some("swirl"));
+    assert_eq!(movimientos(Lustre { excelente: true, ..hacha(0) }), [None]);
+    assert_eq!(movimientos(Lustre { antiguo: true, ..hacha(0) })[0].as_deref(), Some("followsLight"));
+    // Ningun objeto ni nivel, aunque no exista, falla.
+    for (grupo, x) in o.todos() {
+        for nivel in [0, 3, 7, 15, 255] {
+            o.encima(Lustre { grupo, numero: x.number, nivel, excelente: true, antiguo: true });
+        }
+    }
+}

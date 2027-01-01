@@ -3,7 +3,7 @@
 use crate::acciones::*;
 use crate::figuras::{Colgado, Figurante, Gesto, lugar};
 use bevy::prelude::*;
-use mu_datos::{Objetos, monstruos::{Cuerpo, Equipado, Monstruo}, objetos::Arma};
+use mu_datos::{Objetos, brillo::Lustre, monstruos::{Cuerpo, Equipado, Monstruo}, objetos::Arma};
 use mu_red::{Aspecto, Puesto};
 
 pub const JUGADOR: &str = "Player/Player.glb";
@@ -128,6 +128,12 @@ pub fn vuela(a: &Aspecto, e: Estado) -> bool {
     !e.segura && a.alas.is_some()
 }
 
+/// El brillo de lo que lleva un personaje: el servidor solo dice cada dos niveles.
+fn lustre(p: &Puesto) -> Lustre {
+    let nivel = if p.brillo > 0 { p.brillo * 2 + 1 } else { 0 };
+    Lustre { grupo: p.grupo, numero: p.numero, nivel, excelente: p.excelente, antiguo: p.antiguo }
+}
+
 /// Lo que se ve de un jugador.
 pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
     let (c, grado) = clase(a.clase);
@@ -139,6 +145,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         .zip(ROPA)
         .map(|(p, parte)| p.as_ref().and_then(modelo).unwrap_or_else(|| cuerpo(parte, c, grado)))
         .collect();
+    let lustres = a.ropa.iter().map(|p| p.as_ref().map(lustre)).collect();
     // Estos cascos dejan ver la cara.
     if a.ropa.first().copied().flatten().is_some_and(|h| h.grupo == 7 && matches!(h.numero, 0 | 2 | 10..=13 | 63 | 65 | 68 | 70)) {
         piezas.push(cuerpo("Helm", c, grado));
@@ -155,7 +162,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         } else {
             (MANOS.get(i).copied().unwrap_or_default(), Transform::IDENTITY)
         };
-        colgados.push(Colgado { archivo, hueso, lugar, accion: 0, velocidad: 0.25 * CUADROS });
+        colgados.push(Colgado { archivo, hueso, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)) });
     }
     if let Some((alas, archivo)) = a.alas.as_ref().and_then(|p| Some((p, modelo(p)?))) {
         let volando = e.anda && vuela(a, e);
@@ -172,9 +179,9 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         };
         // Las alas de la oscuridad se pliegan en la ciudad.
         let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
-        colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS });
+        colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)) });
     }
-    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, ..default() }
+    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, ..default() }
 }
 
 /// La postura y su velocidad, segun lo que lleva y lo que hace.
@@ -310,14 +317,18 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
         Some(Equipado::Objeto { group, number, .. }) => objetos.modelo(*group, *number).and_then(|m| m.archivo()).map(str::to_owned),
         _ => None,
     };
-    let armas = m.equipo.weapons.iter().zip(MANOS).filter_map(|(a, hueso)| Some((objeto(a)?, hueso)));
-    let colgar = |archivo, hueso| Colgado { archivo, hueso, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS };
+    let brillo = |e: &Option<Equipado>| match e {
+        Some(Equipado::Objeto { group, number, level }) => Some(Lustre { grupo: *group, numero: *number, nivel: *level, ..default() }),
+        _ => None,
+    };
+    let armas = m.equipo.weapons.iter().zip(MANOS).filter_map(|(a, hueso)| Some((objeto(a)?, hueso, brillo(a))));
+    let colgar = |(archivo, hueso, lustre)| Colgado { archivo, hueso, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
     Some(match &m.cuerpo {
         _ if m.invisible => return None,
         Cuerpo::Ninguno => return None,
         Cuerpo::Archivo(a) => Figurante {
             esqueleto: a.clone(),
-            colgados: armas.map(|(a, h)| colgar(a, h)).collect(),
+            colgados: armas.map(colgar).collect(),
             oculta: m.malla_oculta.clone(),
             ..default()
         },
@@ -331,7 +342,8 @@ pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
                     .map(|(p, parte)| objeto(p).unwrap_or_else(|| cuerpo(parte, Clase::Caballero, 0)))
                     .collect(),
             };
-            Figurante { esqueleto: JUGADOR.into(), piezas, colgados: armas.map(|(a, h)| colgar(a, h)).collect(), ..default() }
+            let lustres = [&e.helm, &e.armor, &e.pants, &e.gloves, &e.boots].map(brillo).to_vec();
+            Figurante { esqueleto: JUGADOR.into(), piezas, lustres, colgados: armas.map(colgar).collect(), ..default() }
         }
     })
 }
