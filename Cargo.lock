@@ -4006,6 +4006,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mu-rml"
+version = "0.1.0"
+
+[[package]]
 name = "mu-rust"
 version = "0.1.0"
 dependencies = [
@@ -4015,6 +4019,7 @@ dependencies = [
  "image",
  "mu-datos",
  "mu-red",
+ "mu-rml",
  "serde",
  "serde_json",
 ]

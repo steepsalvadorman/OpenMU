@@ -1,0 +1,454 @@
+//! Dibuja las pantallas originales que interpreta `mu-rml`: convierte sus cajas en nodos del motor.
+
+use crate::{figuras::Figuras, guion::{Orden, decir}, ventanas::Tapa};
+use bevy::{picking::hover::Hovered, prelude::*, text::{Justify, LineHeight, LineBreak}};
+use mu_rml::{Caja, Contenido, Estilo, Pantalla, Recorte, Valor, evaluar};
+use std::{collections::HashMap, path::{Path, PathBuf}};
+
+/// El tamano de letra normal, en unidades de la pantalla de 640x480.
+const LETRA: f32 = 9.0;
+
+/// Una pantalla abierta. Al cambiar sus datos se vuelve a montar.
+#[derive(Component, Clone, PartialEq)]
+pub struct Abierta {
+    pub nombre: &'static str,
+    pub datos: Valor,
+}
+
+/// Se pulso algo que hace una llamada.
+#[derive(Message, Debug)]
+pub struct Suceso {
+    pub pantalla: &'static str,
+    pub nombre: String,
+    pub argumentos: Vec<Valor>,
+}
+
+#[derive(Component)]
+struct Pulsable(Vec<(String, Vec<Valor>)>, &'static str);
+
+/// Donde va el dibujo de un objeto: la pantalla y su numero.
+#[derive(Component)]
+pub struct HuecoIcono(pub &'static str, pub usize);
+
+/// Los dos aspectos de algo que cambia con el raton.
+#[derive(Component)]
+struct Cambia {
+    normal: Aspecto,
+    encima: Aspecto,
+}
+
+/// Lo que puede cambiar sin volver a montar.
+#[derive(Clone, PartialEq, Default)]
+struct Aspecto {
+    fondo: Color,
+    imagen: Option<(Handle<Image>, Rect, Color)>,
+}
+
+#[derive(Resource)]
+pub struct Pantallas {
+    carpeta: PathBuf,
+    tema: String,
+    leidas: HashMap<&'static str, Option<Pantalla>>,
+}
+
+pub struct PantallasPlugin;
+
+impl Plugin for PantallasPlugin {
+    fn build(&self, app: &mut App) {
+        let carpeta = app.world().resource::<crate::Datos>().0.join("Interface/RmlUi");
+        app.insert_resource(Pantallas { carpeta, tema: "legacy".into(), leidas: HashMap::new() })
+            .add_message::<Suceso>()
+            .add_observer(pulsar)
+            .add_systems(Update, (montar, resaltar, ordenes));
+    }
+}
+
+/// Un numero con su unidad. `dp` y `px` son lo mismo a esta escala.
+fn medida(v: &str) -> Option<Val> {
+    let v = v.trim();
+    if let Some(c) = v.strip_prefix("calc(").and_then(|c| c.strip_suffix(')')) {
+        // El motor no suma porcentajes y pixeles: si hay de los dos, los pixeles no cuentan.
+        let porcentaje = c.contains('%');
+        let limpio = c.replace("calc", "");
+        let limpio = if porcentaje { sin_pixeles(&limpio).replace('%', "") } else { limpio.replace("px", "").replace("dp", "") };
+        let n = evaluar(&limpio, &|_| Valor::Nulo)?.numero() as f32;
+        return Some(if porcentaje { Val::Percent(n) } else { Val::Px(n) });
+    }
+    let fin = v.find(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | '-' | '+')).unwrap_or(v.len());
+    let (n, unidad) = v.split_at(fin);
+    let n: f32 = n.parse().ok()?;
+    Some(match unidad {
+        "%" => Val::Percent(n),
+        "em" | "rem" => Val::Px(n * LETRA),
+        "vw" => Val::Vw(n),
+        "vh" => Val::Vh(n),
+        "" | "px" | "dp" => Val::Px(n),
+        _ => return None,
+    })
+}
+
+/// Las palabras de un valor, sin partir lo que va entre parentesis.
+fn palabras(v: &str) -> Vec<&str> {
+    let mut hondo = 0_i32;
+    v.split(|c: char| {
+        hondo += i32::from(c == '(') - i32::from(c == ')');
+        hondo == 0 && c.is_whitespace()
+    })
+    .filter(|p| !p.is_empty())
+    .collect()
+}
+
+/// Pone a cero los pixeles de una cuenta.
+fn sin_pixeles(t: &str) -> String {
+    let mut s = String::new();
+    let mut numero = String::new();
+    let mut r = t.chars().peekable();
+    while let Some(c) = r.next() {
+        if c.is_ascii_digit() || (c == '.' && !numero.is_empty()) {
+            numero.push(c);
+            continue;
+        }
+        if !numero.is_empty() {
+            let unidad = matches!(c, 'p' | 'd') && matches!(r.peek(), Some('x' | 'p'));
+            s.push_str(if unidad { "0" } else { &numero });
+            numero.clear();
+            if unidad {
+                r.next();
+                continue;
+            }
+        }
+        s.push(c);
+    }
+    s + &numero
+}
+
+fn largo(e: &Estilo, k: &str) -> Val {
+    e.get(k).and_then(|v| medida(v)).unwrap_or(Val::Auto)
+}
+
+/// `1px 2px 3px 4px`, con sus formas cortas, y cada lado por separado.
+fn lados(e: &Estilo, k: &str, sufijo: &str) -> UiRect {
+    let corto: Vec<Val> = e.get(&format!("{k}{sufijo}")).map(|v| palabras(v).into_iter().filter_map(medida).collect()).unwrap_or_default();
+    let cero = Val::Px(0.0);
+    let (t, r, b, l) = match *corto.as_slice() {
+        [a] => (a, a, a, a),
+        [a, b] => (a, b, a, b),
+        [a, b, c] => (a, b, c, b),
+        [a, b, c, d] => (a, b, c, d),
+        _ => (cero, cero, cero, cero),
+    };
+    let uno = |lado: &str, d: Val| e.get(&format!("{k}-{lado}{sufijo}")).and_then(|v| palabras(v).into_iter().find_map(medida)).unwrap_or(d);
+    UiRect { top: uno("top", t), right: uno("right", r), bottom: uno("bottom", b), left: uno("left", l) }
+}
+
+pub fn color(t: &str) -> Option<Color> {
+    let t = t.trim();
+    if let Some(h) = t.strip_prefix('#') {
+        let d: Vec<u8> = h.chars().filter_map(|c| c.to_digit(16)).map(|d| d as u8).collect();
+        return Some(match *d.as_slice() {
+            [r, g, b] => Color::srgb_u8(r * 17, g * 17, b * 17),
+            [r, g, b, a] => Color::srgba_u8(r * 17, g * 17, b * 17, a * 17),
+            [a, b, c, d, e, f] => Color::srgb_u8(a * 16 + b, c * 16 + d, e * 16 + f),
+            [a, b, c, d, e, f, g, h] => Color::srgba_u8(a * 16 + b, c * 16 + d, e * 16 + f, g * 16 + h),
+            _ => return None,
+        });
+    }
+    if let Some((_, r)) = t.split_once('(') {
+        let n: Vec<f32> = r.trim_end_matches(')').split(',').filter_map(|n| n.trim().trim_end_matches('%').parse().ok()).collect();
+        return match *n.as_slice() {
+            [r, g, b] => Some(Color::srgb(r / 255.0, g / 255.0, b / 255.0)),
+            // RCSS cuenta la opacidad de 0 a 255; un valor de hasta 1 es una fraccion.
+            [r, g, b, a] => Some(Color::srgba(r / 255.0, g / 255.0, b / 255.0, if a <= 1.0 { a } else { a / 255.0 })),
+            _ => None,
+        };
+    }
+    Some(match t {
+        "white" => Color::WHITE,
+        "black" => Color::BLACK,
+        "transparent" => Color::NONE,
+        "red" => Color::srgb_u8(255, 0, 0),
+        "green" => Color::srgb_u8(0, 128, 0),
+        "blue" => Color::srgb_u8(0, 0, 255),
+        "yellow" => Color::srgb_u8(255, 255, 0),
+        "gray" | "grey" => Color::srgb_u8(128, 128, 128),
+        _ => return None,
+    })
+}
+
+fn nodo(e: &Estilo, solo_texto: bool) -> Node {
+    let es = |k: &str, v: &str| e.get(k).is_some_and(|x| x == v);
+    let flex = es("display", "flex") || es("display", "inline-flex");
+    let absoluta = es("position", "absolute") || es("position", "fixed");
+    let alinear = |k: &str| match e.get(k).map(String::as_str) {
+        Some("center") => Some(AlignItems::Center),
+        Some("flex-end") => Some(AlignItems::FlexEnd),
+        Some("flex-start") => Some(AlignItems::FlexStart),
+        Some("stretch") => Some(AlignItems::Stretch),
+        _ => None,
+    };
+    let recorta = |k: &str| match e.get(k).or_else(|| e.get("overflow")).map(String::as_str) {
+        Some("hidden") => OverflowAxis::Clip,
+        Some("auto" | "scroll") => OverflowAxis::Scroll,
+        _ => OverflowAxis::Visible,
+    };
+    let crece = e.get("flex").and_then(|f| f.split_whitespace().next()?.parse().ok());
+    Node {
+        display: match e.get("display").map(String::as_str) {
+            Some("none") => Display::None,
+            Some("flex" | "inline-flex") => Display::Flex,
+            _ if solo_texto => Display::Flex,
+            _ => Display::Block,
+        },
+        position_type: if absoluta { PositionType::Absolute } else { PositionType::Relative },
+        left: largo(e, "left"),
+        right: largo(e, "right"),
+        top: largo(e, "top"),
+        bottom: largo(e, "bottom"),
+        width: largo(e, "width"),
+        height: largo(e, "height"),
+        min_width: largo(e, "min-width"),
+        min_height: largo(e, "min-height"),
+        max_width: largo(e, "max-width"),
+        max_height: largo(e, "max-height"),
+        margin: lados(e, "margin", ""),
+        padding: lados(e, "padding", ""),
+        border: {
+            let corto = lados(e, "border", "");
+            let ancho = lados(e, "border", "-width");
+            if ancho == UiRect::all(Val::Px(0.0)) { corto } else { ancho }
+        },
+        box_sizing: if es("box-sizing", "border-box") { BoxSizing::BorderBox } else { BoxSizing::ContentBox },
+        overflow: Overflow { x: recorta("overflow-x"), y: recorta("overflow-y") },
+        flex_direction: match e.get("flex-direction").map(String::as_str) {
+            Some("column") => FlexDirection::Column,
+            Some("column-reverse") => FlexDirection::ColumnReverse,
+            Some("row-reverse") => FlexDirection::RowReverse,
+            _ => FlexDirection::Row,
+        },
+        flex_wrap: if es("flex-wrap", "wrap") || (solo_texto && !flex) { FlexWrap::Wrap } else { FlexWrap::NoWrap },
+        align_items: alinear("align-items").unwrap_or_default(),
+        justify_content: match e.get(if flex { "justify-content" } else { "text-align" }).map(String::as_str) {
+            Some("center") => JustifyContent::Center,
+            Some("flex-end" | "right") => JustifyContent::FlexEnd,
+            Some("space-between") => JustifyContent::SpaceBetween,
+            Some("space-around") => JustifyContent::SpaceAround,
+            _ => JustifyContent::default(),
+        },
+        flex_grow: crece.or_else(|| e.get("flex-grow")?.parse().ok()).unwrap_or(0.0),
+        flex_shrink: e.get("flex-shrink").and_then(|f| f.parse().ok()).unwrap_or(1.0),
+        row_gap: e.get("row-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
+        column_gap: e.get("column-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
+        ..default()
+    }
+}
+
+/// Las imagenes `.tga` se guardan como `.png`, y a veces al reves.
+fn archivo(p: &Path) -> Option<PathBuf> {
+    [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].into_iter().find(|p| p.is_file())
+}
+
+struct Pintor<'a> {
+    pantalla: &'a Pantalla,
+    nombre: &'static str,
+    figuras: &'a mut Figuras,
+    imagenes: &'a mut Assets<Image>,
+}
+
+impl Pintor<'_> {
+    fn recorte(&mut self, r: &Recorte) -> Option<(Handle<Image>, Rect)> {
+        let h = self.figuras.textura(&archivo(&r.archivo)?, self.imagenes)?;
+        let [x, y, w, a] = r.caja;
+        Some((h, Rect::new(x, y, x + w, y + a)))
+    }
+
+    fn aspecto(&mut self, e: &Estilo) -> Aspecto {
+        let transparencia = e.get("opacity").and_then(|o| o.trim().parse::<f32>().ok()).unwrap_or(1.0);
+        let velar = |c: Color| c.with_alpha(c.alpha() * transparencia);
+        let fondo = e.get("background-color").or_else(|| e.get("background")).and_then(|c| color(c)).map_or(Color::NONE, velar);
+        let tinte = e.get("image-color").and_then(|c| color(c)).map_or(Color::WHITE, |c| c).with_alpha(transparencia);
+        let imagen = e.get("decorator").and_then(|d| {
+            // La primera que se entienda; las demas formas de decorar aun no se dibujan.
+            let d = d.split_once("image(")?.1;
+            let n = d.split(|c: char| c == ')' || c.is_whitespace()).next()?.to_owned();
+            let r = self.pantalla.hoja.recortes.get(&n)?.clone();
+            let (h, mut rect) = self.recorte(&r)?;
+            // `cover` ensena solo el trozo que cabe: los medidores dejan ver la parte de abajo de su imagen.
+            if d.contains("cover") && let Some(Val::Percent(p)) = e.get("height").and_then(|h| medida(h)) {
+                rect.min.y = rect.max.y - rect.height() * (p / 100.0).clamp(0.0, 1.0);
+            }
+            Some((h, rect, tinte))
+        });
+        Aspecto { fondo, imagen }
+    }
+
+    fn caja(&mut self, p: &mut ChildSpawnerCommands, c: &Caja) {
+        let e = &c.estilo;
+        if e.get("display").is_some_and(|d| d == "none") || e.get("visibility").is_some_and(|v| v == "hidden") {
+            return;
+        }
+        let normal = self.aspecto(e);
+        let en_linea = |c: &Caja| matches!(c.etiqueta.as_str(), "span" | "b" | "i" | "br") 
+            && !c.estilo.get("position").is_some_and(|p| p == "absolute")
+            && c.estilo.get("display").is_none_or(|d| d.starts_with("inline"));
+        let solo_texto = !c.hijos.is_empty() && c.hijos.iter().all(|h| match h {
+            Contenido::Texto(_) => true,
+            Contenido::Caja(c) => en_linea(c),
+        });
+        let mut n = nodo(e, solo_texto);
+        let borde = e.iter().filter(|(k, _)| k.starts_with("border")).find_map(|(_, v)| v.split_whitespace().find_map(color).or_else(|| color(v)));
+        if borde.is_none() {
+            n.border = UiRect::ZERO;
+        }
+        let radio = e.get("border-radius").and_then(|r| medida(r.split_whitespace().next()?)).unwrap_or(Val::Px(0.0));
+        n.border_radius = BorderRadius::all(radio);
+        let mut nuevo = p.spawn((n, BackgroundColor(normal.fondo), BorderColor::all(borde.unwrap_or(Color::NONE))));
+        if let Some((image, rect, color)) = &normal.imagen {
+            nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode: NodeImageMode::Stretch, ..default() });
+        }
+        // Los objetos los dibuja el juego en 3D sobre su hueco.
+        if let Some(i) = c.id.strip_prefix("item_icon_").and_then(|n| n.parse().ok()) {
+            nuevo.insert(HuecoIcono(self.nombre, i));
+        }
+        if let Some(z) = e.get("z-index").and_then(|z| z.trim().parse::<f32>().ok()) {
+            nuevo.insert(ZIndex(z as i32));
+        }
+        let clic: Vec<_> = c.sucesos.iter().filter(|(n, _)| n == "click" || n == "mousedown").flat_map(|(_, l)| l.iter().cloned()).collect();
+        let pulsable = !clic.is_empty();
+        if pulsable {
+            nuevo.insert((Pulsable(clic, self.nombre), Tapa));
+        } else if e.get("pointer-events").is_some_and(|p| p == "none") {
+            nuevo.insert(Pickable::IGNORE);
+        } else {
+            nuevo.insert(Tapa);
+        }
+        if let Some(x) = &c.encima {
+            let encima = self.aspecto(x);
+            if encima != normal {
+                nuevo.insert((Cambia { normal, encima }, Hovered::default()));
+            }
+        }
+        nuevo.with_children(|p| {
+            for h in &c.hijos {
+                match h {
+                    Contenido::Caja(c) => self.caja(p, c),
+                    Contenido::Texto(t) => texto(p, t, e, solo_texto),
+                }
+            }
+        });
+    }
+}
+
+fn texto(p: &mut ChildSpawnerCommands, t: &str, e: &Estilo, recorta: bool) {
+    // El espacio fijo cuenta: hay filas que solo lo tienen a el para darles altura.
+    let t = if recorta { t.trim_matches(' ') } else { t };
+    if t.is_empty() {
+        return;
+    }
+    let tamano = match e.get("font-size").and_then(|f| medida(f)) {
+        Some(Val::Px(n)) if n > 0.0 => n,
+        _ => LETRA,
+    };
+    let t = match e.get("text-transform").map(String::as_str) {
+        Some("uppercase") => t.to_uppercase(),
+        Some("lowercase") => t.to_lowercase(),
+        _ => t.to_owned(),
+    };
+    let justify = match e.get("text-align").map(String::as_str) {
+        Some("center") => Justify::Center,
+        Some("right") => Justify::Right,
+        _ => Justify::Left,
+    };
+    let linea = match e.get("line-height").and_then(|l| medida(l)) {
+        Some(Val::Px(n)) if e.get("line-height").is_some_and(|l| l.ends_with("px") || l.ends_with("dp")) => LineHeight::Px(n),
+        Some(Val::Px(n)) if n > 0.0 && n < 4.0 => LineHeight::RelativeToFont(n),
+        _ => LineHeight::RelativeToFont(1.15),
+    };
+    let corte = if e.get("white-space").is_some_and(|w| w == "nowrap") { LineBreak::NoWrap } else { LineBreak::WordBoundary };
+    p.spawn((
+        Text::new(t),
+        TextFont::from_font_size(FontSize::Px(tamano)),
+        linea,
+        TextLayout { justify, linebreak: corte, ..default() },
+        TextColor(e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE)),
+        Pickable::IGNORE,
+    ));
+}
+
+fn montar(
+    mut commands: Commands,
+    mut pantallas: ResMut<Pantallas>,
+    mut figuras: ResMut<Figuras>,
+    mut imagenes: ResMut<Assets<Image>>,
+    abiertas: Query<(Entity, &Abierta), Changed<Abierta>>,
+) {
+    for (e, a) in &abiertas {
+        let Pantallas { carpeta, tema, leidas } = &mut *pantallas;
+        let p = leidas.entry(a.nombre).or_insert_with(|| {
+            Pantalla::cargar(carpeta, a.nombre, tema).inspect_err(|e| error!("{e}")).ok()
+        });
+        commands.entity(e).despawn_related::<Children>();
+        let Some(p) = p else { continue };
+        let (caja, avisos) = p.montar(&a.datos);
+        for x in avisos {
+            warn!("{}: {x}", a.nombre);
+        }
+        let mut pintor = Pintor { pantalla: p, nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes };
+        commands.entity(e).with_children(|h| caja.cajas().for_each(|c| pintor.caja(h, c)));
+    }
+}
+
+fn resaltar(mut cambian: Query<(&Hovered, &Cambia, &mut BackgroundColor, Option<&mut ImageNode>), Changed<Hovered>>) {
+    for (h, c, mut f, i) in &mut cambian {
+        let a = if h.0 { &c.encima } else { &c.normal };
+        f.0 = a.fondo;
+        if let (Some(mut i), Some((imagen, rect, tinte))) = (i, &a.imagen) {
+            (i.image, i.rect, i.color) = (imagen.clone(), Some(*rect), *tinte);
+        }
+    }
+}
+
+fn pulsar(clic: On<PointerClick>, pulsables: Query<&Pulsable>, mut sucesos: MessageWriter<Suceso>) {
+    if let Ok(p) = pulsables.get(clic.entity) {
+        for (nombre, argumentos) in &p.0 {
+            sucesos.write(Suceso { pantalla: p.1, nombre: nombre.clone(), argumentos: argumentos.clone() });
+        }
+    }
+}
+
+/// `pantalla nombre` abre cualquiera sin datos, para verla; `pantalla` sola la cierra.
+fn ordenes(mut commands: Commands, mut recibidas: MessageReader<Orden>, mut sucesos: MessageReader<Suceso>, vistas: Query<Entity, With<DePrueba>>) {
+    for s in sucesos.read() {
+        decir(&serde_json::json!({"pantalla": s.pantalla, "suceso": s.nombre, "argumentos": s.argumentos.iter().map(ToString::to_string).collect::<Vec<_>>()}));
+    }
+    for o in recibidas.read().filter(|o| o.nombre == "pantalla") {
+        for v in &vistas {
+            commands.entity(v).despawn();
+        }
+        if !o.resto.trim().is_empty() {
+            // Solo se usa en pruebas: unas decenas de bytes por pantalla vista.
+            let nombre: &'static str = Box::leak(o.resto.trim().to_owned().into_boxed_str());
+            commands.spawn((DePrueba, Abierta { nombre, datos: Valor::Nulo }, Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() }, Pickable::IGNORE));
+        }
+    }
+}
+
+#[derive(Component)]
+struct DePrueba;
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn entiende_las_medidas_y_los_colores() {
+        assert_eq!(medida("12dp"), Some(Val::Px(12.0)));
+        assert_eq!(medida("calc(145px + 3px * 2)"), Some(Val::Px(151.0)));
+        assert_eq!(medida("calc(50% * 1)"), Some(Val::Percent(50.0)));
+        assert_eq!(medida("calc(100% - 14px)"), Some(Val::Percent(100.0)));
+        assert_eq!(medida("auto"), None);
+        assert_eq!(palabras("1px calc(2px + 3px) auto"), ["1px", "calc(2px + 3px)", "auto"]);
+        assert_eq!(color("#fff"), Some(Color::srgb_u8(255, 255, 255)));
+        assert_eq!(color("rgba(0, 0, 0, 255)"), Some(Color::srgba(0.0, 0.0, 0.0, 1.0)));
+        assert_eq!(color("nada"), None);
+    }
+}

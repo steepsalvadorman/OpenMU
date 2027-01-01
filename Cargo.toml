@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/datos", "crates/red"]
+members = ["crates/datos", "crates/red", "crates/rml"]
 
 # Seguridad de memoria: ni una linea de este proyecto puede saltarse las comprobaciones de Rust.
 [workspace.lints.rust]
@@ -25,6 +25,7 @@ workspace = true
 [dependencies]
 mu-datos = { path = "crates/datos" }
 mu-red = { path = "crates/red" }
+mu-rml = { path = "crates/rml" }
 bevy = { version = "0.20.1", features = ["jpeg", "tga", "bmp"] }
 bevy_hanabi = "0.20"
 bytemuck = "1"

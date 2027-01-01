@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 
 /// Los huecos de lo que se lleva puesto van antes que los de la mochila.
 pub const PUESTOS: u8 = 12;
+/// Lo que bebe cada tecla: vida, mana, escudo y antidoto, por su numero en el grupo de las pociones.
+pub const POCIONES: [std::ops::RangeInclusive<u16>; 4] = [0..=3, 4..=6, 35..=40, 8..=8];
 const COLUMNAS: u8 = 8;
 const FILAS: u8 = 8;
 
@@ -255,7 +257,7 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, foco: Res<bevy::input_focus::InputF
         }
     }
     // Q, W, E y R beben lo primero que haya de su clase: vida, mana, escudo y antidoto.
-    for (t, numeros) in [(KeyCode::KeyQ, 0..=3), (KeyCode::KeyW, 4..=6), (KeyCode::KeyE, 35..=40), (KeyCode::KeyR, 8..=8)] {
+    for (t, numeros) in [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR].into_iter().zip(POCIONES) {
         if teclas.just_pressed(t)
             && let Some((h, _)) = b.mochila.iter().filter(|(h, _)| **h >= PUESTOS).find(|(_, o)| o.grupo == 14 && numeros.contains(&o.numero))
         {

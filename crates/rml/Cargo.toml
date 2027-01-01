@@ -1,0 +1,8 @@
+[package]
+name = "mu-rml"
+version = "0.1.0"
+edition = "2024"
+description = "Las pantallas del MU: lee RML y RCSS, y las llena con los datos del juego. No depende del motor."
+
+[lints]
+workspace = true

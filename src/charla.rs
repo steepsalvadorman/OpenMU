@@ -8,12 +8,14 @@ use crate::{
     guion::{Orden, decir},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
-    ventanas::{CLARO, ORO, Tapa, boton, cuadro, letra, panel},
+    ventanas::{CLARO, ORO, boton, cuadro, letra},
     vestuario::{CUADROS, nombre_clase},
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
 use mu_datos::habilidades::{Habilidades, Uso};
+use crate::pantallas::{Abierta, Suceso};
 use mu_red::paquetes::{envio, juego};
+use mu_rml::Valor;
 use std::collections::VecDeque;
 
 const LINEAS: usize = 9;
@@ -73,10 +75,6 @@ struct Entrada;
 #[derive(Component)]
 struct VentanaPanel;
 #[derive(Component)]
-struct SumarPunto(u8);
-#[derive(Component)]
-struct IrA(u16);
-#[derive(Component)]
 struct BarraHabilidades;
 #[derive(Component)]
 struct ElegirHabilidad(u16);
@@ -111,6 +109,7 @@ impl Plugin for CharlaPlugin {
                     pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>)),
                     pintar_barra.run_if(resource_changed::<MisHabilidades>),
                     lanzar,
+                    atender_pantallas,
                     ordenes,
                 )
                     .run_if(in_state(Fase::Mundo))
@@ -320,6 +319,51 @@ fn mostrar(
     }
 }
 
+/// Los datos que pide la pantalla original del personaje.
+fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
+    let clase = yo.map_or(0, |e| e.aspecto.clase);
+    let linea = |t: String| Valor::mapa([("text", Valor::from(t)), ("source", "".into()), ("hint", Valor::Numero(-1.0))]);
+    let nombres = [("str", "Fuerza"), ("agi", "Agilidad"), ("vit", "Vitalidad"), ("ene", "Energía"), ("cmd", "Mando")];
+    let mut m: Vec<(String, Valor)> = vec![
+        ("name_text".into(), yo.map_or("", |e| &e.nombre).into()),
+        ("classname_text".into(), format!("({})", nombre_clase(clase)).into()),
+        ("classname_opacity".into(), 1.0.into()),
+        ("servername_opacity".into(), 0.0.into()),
+        ("text_px".into(), 9.0.into()),
+        ("level_text".into(), format!("Nivel: {}   Resets: {}", f.nivel, f.resets).into()),
+        ("exp_text".into(), format!("Exp: {}/{}", f.experiencia, f.siguiente).into()),
+        ("levelup_point_text".into(), format!("Puntos: {}", f.puntos).into()),
+        ("can_level_up".into(), (f.puntos > 0).into()),
+        ("show_charisma".into(), (crate::vestuario::clase(clase).0 == crate::vestuario::Clase::Senor).into()),
+        ("master_level_enabled".into(), false.into()),
+        ("vit_lines".into(), vec![linea(format!("Vida: {}/{}", f.vida.0, f.vida.1)), linea(format!("SD: {}/{}", f.escudo.0, f.escudo.1))].into()),
+        ("ene_lines".into(), vec![linea(format!("Maná: {}/{}", f.mana.0, f.mana.1)), linea(format!("AG: {}/{}", f.energia.0, f.energia.1))].into()),
+        ("agi_lines".into(), vec![linea(format!("Velocidad de ataque: {}", f.velocidad))].into()),
+        ("str_lines".into(), vec![].into()),
+    ];
+    for ((k, n), v) in nombres.into_iter().zip(f.atributos) {
+        m.push((format!("{k}_label"), n.into()));
+        m.push((format!("{k}_value_text"), v.to_string().into()));
+    }
+    Valor::mapa(m)
+}
+
+/// Lo que pulsa el jugador en la pantalla del personaje.
+fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "character_info" | "move_command")) {
+        match s.nombre.as_str() {
+            "movecommand_warp" => {
+                red.enviar(envio::warp_command_request(0, s.argumentos.first().map_or(0, |a| a.numero() as u16)));
+                *p = Panel::Ninguno;
+            }
+            "movecommand_close" => *p = Panel::Ninguno,
+            "chainfo_increase_stat" => red.enviar(envio::increase_character_stat_point(s.argumentos.first().map_or(0, |a| a.numero() as u8))),
+            "window_close" => *p = Panel::Ninguno,
+            _ => {}
+        }
+    }
+}
+
 fn pintar_panel(
     mut commands: Commands,
     p: Res<Panel>,
@@ -331,46 +375,36 @@ fn pintar_panel(
     for v in &viejos {
         commands.entity(v).try_despawn();
     }
-    let sitio = Node { position_type: PositionType::Absolute, left: px(0), top: px(20), width: px(190), ..default() };
     match *p {
         Panel::Ninguno => {}
         Panel::Personaje => {
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), panel(sitio))).with_children(|v| {
-                let yo = red.elegido();
-                v.spawn(letra(yo.map_or("", |e| &e.nombre), 12.0, ORO));
-                v.spawn(letra(yo.map_or("", |e| nombre_clase(e.aspecto.clase)), 9.0, CLARO));
-                v.spawn(letra(format!("Nivel {}    Resets {}", f.nivel, f.resets), 9.0, CLARO));
-                v.spawn(letra(format!("Experiencia {} / {}", f.experiencia, f.siguiente), 7.5, CLARO));
-                v.spawn(letra(format!("Puntos por repartir: {}", f.puntos), 9.0, ORO));
-                let nombres = ["Fuerza", "Agilidad", "Vitalidad", "Energía", "Mando"];
-                for (i, (n, valor)) in (0_u8..).zip(nombres.iter().zip(f.atributos)) {
-                    if i == 4 && valor == 0 {
-                        continue;
-                    }
-                    v.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, ..default() }).with_children(|l| {
-                        l.spawn(letra(format!("{n}: {valor}"), 9.0, CLARO));
-                        if f.puntos > 0 {
-                            l.spawn((SumarPunto(i), boton(22.0))).with_child(letra("+", 9.0, ORO));
-                        }
-                    });
-                }
-                for (n, (a, b)) in [("Vida", f.vida), ("Maná", f.mana), ("Escudo", f.escudo), ("AG", f.energia)] {
-                    v.spawn(letra(format!("{n}: {a} / {b}"), 8.0, CLARO));
-                }
-            });
+            let datos = ficha_rml(&f, red.elegido());
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "character_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }));
         }
         Panel::Viajar => {
-            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), panel(Node { row_gap: px(1), ..sitio }))).with_children(|v| {
-                v.spawn(letra("Viajar", 11.0, ORO));
-                for w in &viajes.0 {
-                    let puede = f.nivel >= w.nivel && f.zen >= w.zen;
-                    let color = if puede { CLARO } else { Color::srgb(0.6, 0.3, 0.3) };
-                    v.spawn((IrA(w.indice), Tapa, Node { justify_content: JustifyContent::SpaceBetween, ..default() })).with_children(|l| {
-                        l.spawn((letra(&w.nombre, 7.5, color), Pickable::IGNORE));
-                        l.spawn((letra(format!("{}   {}", w.nivel, w.zen), 7.5, color), Pickable::IGNORE));
-                    });
-                }
+            let filas = viajes.0.iter().map(|w| {
+                let (nivel, zen) = (f.nivel < w.nivel, f.zen < w.zen);
+                Valor::mapa([
+                    ("index", Valor::from(u32::from(w.indice))),
+                    ("map_name", w.nombre.clone().into()),
+                    ("req_level", w.nivel.to_string().into()),
+                    ("req_zen", w.zen.to_string().into()),
+                    ("req_ml_resets", "".into()),
+                    ("can_move", (!nivel && !zen).into()),
+                    ("level_unmet", nivel.into()),
+                    ("zen_unmet", zen.into()),
+                ])
             });
+            let datos = Valor::mapa([
+                ("text_px", Valor::Numero(8.0)),
+                ("title_text", "Viajar".into()),
+                ("head_map", "Mapa".into()),
+                ("head_level", "Nivel".into()),
+                ("head_zen", "Zen".into()),
+                ("close_text", "Cerrar".into()),
+                ("rows", filas.collect::<Vec<_>>().into()),
+            ]);
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "move_command", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: px(200), height: px(400), ..default() }));
         }
     }
 }
@@ -390,20 +424,10 @@ fn pintar_barra(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<
 
 fn pulsar(
     clic: On<PointerClick>,
-    puntos: Query<&SumarPunto>,
-    viajes: Query<&IrA>,
     habilidades: Query<&ElegirHabilidad>,
     mut mias: ResMut<MisHabilidades>,
-    mut p: ResMut<Panel>,
-    red: Option<Res<Red>>,
 ) {
-    let Some(red) = red else { return };
-    if let Ok(s) = puntos.get(clic.entity) {
-        red.enviar(envio::increase_character_stat_point(s.0));
-    } else if let Ok(v) = viajes.get(clic.entity) {
-        red.enviar(envio::warp_command_request(0, v.0));
-        *p = Panel::Ninguno;
-    } else if let Ok(h) = habilidades.get(clic.entity) {
+    if let Ok(h) = habilidades.get(clic.entity) {
         mias.elegida = Some(h.0);
     }
 }

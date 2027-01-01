@@ -157,6 +157,17 @@ impl Figuras {
         }
     }
 
+    /// Una imagen suelta, compartida con los modelos.
+    pub fn textura(&mut self, ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Handle<Image>> {
+        if let Some(h) = self.texturas.get(ruta) {
+            return Some(h.clone());
+        }
+        let t = Textura::leer(ruta).inspect_err(|e| warn!("{e}")).ok()?;
+        let h = imagenes.add(crate::preparar::imagen(t));
+        self.texturas.insert(ruta.to_owned(), h.clone());
+        Some(h)
+    }
+
     /// Suelta lo que ya no usa nadie.
     pub fn limpiar(&mut self) {
         self.archivos.retain(|_, e| !matches!(e, Estado::Lista(l) if Arc::strong_count(l) == 1));

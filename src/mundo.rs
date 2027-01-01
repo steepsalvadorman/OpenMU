@@ -323,7 +323,8 @@ fn aterrizar(
         red.actores.insert(yo, e);
     }
     red.enviar(envio::client_ready_after_map_change());
-    fase.set(Fase::Mundo);
+    // Al viajar ya se estaba en el mundo: volver a entrar vaciaria la mochila y las habilidades.
+    fase.set_if_neq(Fase::Mundo);
 }
 
 fn escalado(e: f32) -> Transform {

@@ -161,6 +161,10 @@ fn seguir(
             match resto {
                 "tab" => manos.tecla(Key::Tab, KeyCode::Tab),
                 "enter" => manos.tecla(Key::Enter, KeyCode::Enter),
+                "c" => manos.tecla(Key::Character("c".into()), KeyCode::KeyC),
+                "i" => manos.tecla(Key::Character("i".into()), KeyCode::KeyI),
+                "m" => manos.tecla(Key::Character("m".into()), KeyCode::KeyM),
+                "esc" => manos.tecla(Key::Escape, KeyCode::Escape),
                 _ => warn!("Tecla desconocida: {resto}"),
             }
             g.espera = 0.2;

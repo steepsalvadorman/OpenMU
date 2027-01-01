@@ -18,6 +18,7 @@ mod iconos;
 mod mapas;
 mod medir;
 mod mundo;
+mod pantallas;
 mod preparar;
 mod ventanas;
 mod vestuario;
@@ -150,7 +151,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)
