@@ -23,7 +23,7 @@ fn recorrer(c: &Caja, f: &mut dyn FnMut(&Caja)) {
 
 /// La imagen de un recorte: un `.tga` puede estar guardado como `.png` o `.jpg`.
 fn existe(p: &Path) -> bool {
-    [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].iter().any(|p| p.is_file())
+    [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].iter().any(|p| mu_datos::hallar(p).is_some())
 }
 
 #[test]

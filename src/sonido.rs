@@ -22,19 +22,19 @@ const ALCANCE: f32 = 14.0;
 struct Archivos {
     carpeta: PathBuf,
     tablas: Sonidos,
-    /// Si cada archivo esta, para preguntarlo una sola vez.
-    hay: HashMap<String, bool>,
+    /// Como se llama de verdad cada archivo, si esta, para buscarlo una sola vez.
+    hay: HashMap<String, Option<String>>,
     /// Cambia en cada sonido, para elegir entre varios.
     cuenta: usize,
 }
 
 impl Archivos {
-    fn esta(&mut self, ruta: &str) -> bool {
+    fn real(&mut self, ruta: &str) -> Option<String> {
         if let Some(h) = self.hay.get(ruta) {
-            return *h;
+            return h.clone();
         }
-        let h = self.carpeta.join(ruta).is_file();
-        self.hay.insert(ruta.to_owned(), h);
+        let h = mu_datos::hallar_en(&self.carpeta, ruta);
+        self.hay.insert(ruta.to_owned(), h.clone());
         h
     }
 }
@@ -217,7 +217,8 @@ fn tocar(
         let lejos = punto.zip(heroe.single().ok()).map_or(0.0, |(p, h)| p.distance(h.pos) / mu_datos::mapa::CASILLA / ALCANCE);
         let fuerza = f32::from(ajustes.sonido) / 10.0 * (1.0 - lejos);
         // El mismo sonido no se amontona.
-        if fuerza <= 0.02 || !archivos.esta(&ruta) || sonando.iter().filter(|s| s.0 == ruta).count() >= usize::from(canales) {
+        let Some(ruta) = archivos.real(&ruta) else { continue };
+        if fuerza <= 0.02 || sonando.iter().filter(|s| s.0 == ruta).count() >= usize::from(canales) {
             continue;
         }
         commands.spawn((AudioPlayer::new(recursos.load(&ruta)), PlaybackSettings { mode: PlaybackMode::Despawn, volume: Volume::Linear(fuerza), ..default() }, Sonando(ruta)));
@@ -254,7 +255,7 @@ fn continuos(
     for (clase, pedido, volumen) in quiere {
         // `None` es no tocar lo que suena.
         let Some(pedido) = pedido else { continue };
-        let pedido = pedido.filter(|r| volumen > 0 && archivos.esta(r));
+        let pedido = pedido.filter(|_| volumen > 0).and_then(|r| archivos.real(&r));
         let actual = actuales.iter().find(|(_, c, _)| **c == clase);
         if actual.map(|(_, _, s)| s.0.as_str()) == pedido.as_deref() {
             continue;

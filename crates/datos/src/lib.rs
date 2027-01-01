@@ -20,7 +20,7 @@ pub mod reglas;
 pub mod sonidos;
 pub mod textura;
 
-pub use archivo::Error;
+pub use archivo::{Error, hallar, hallar_en};
 pub use estilos::Estilos;
 pub use figura::Figura;
 pub use mapa::Mapa;

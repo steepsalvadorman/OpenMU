@@ -34,7 +34,7 @@ fn posar(f: &Figura, m: usize, matrices: &[Mat4]) -> Vec<Vec3> {
 #[test]
 fn todas_las_figuras_se_leen_igual_que_con_el_otro_lector() {
     let mut rutas = vec![];
-    for c in ["Player", "Item", "Monster", "Npc", "Skill", "Effect"] {
+    for c in ["Player", "Item", "Monster", "NPC", "Skill", "Effect"] {
         let d = datos().join(c);
         if d.is_dir() {
             modelos(&d, &mut rutas);

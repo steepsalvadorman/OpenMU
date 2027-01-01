@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Abre el juego con un guion y muestra sus respuestas y los errores:
+#   linux/guion.sh "mundo; estado; salir" --cuenta test0 --personaje test0Dk
+# LIMITE=90 cambia los segundos; MU_EXE, el programa.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p capturas
+guion="$1"; shift
+salida=0
+timeout "${LIMITE:-60}" "${MU_EXE:-target/debug/mu-rust}" --guion "$guion" "$@" > capturas/guion.log 2> capturas/guion.err || salida=$?
+[ "$salida" = 124 ] && echo 'detenido por tiempo'
+sed -n 's/^GUION //p' capturas/guion.log
+cat capturas/guion.log capturas/guion.err | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'WARN|ERROR|panicked' | sed -E 's/^[^ ]+ +//' | sort | uniq -c | cut -c1-260 | head -20 || true
+exit "$salida"

@@ -371,7 +371,7 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
 
 /// Las imagenes `.tga` se guardan como `.png`, y a veces al reves.
 fn archivo(p: &Path) -> Option<PathBuf> {
-    [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].into_iter().find(|p| p.is_file())
+    [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].iter().find_map(|p| mu_datos::hallar(p))
 }
 
 /// Una transformacion de RCSS: una matriz desde la esquina, o giros, escalas y desplazamientos desde el centro.

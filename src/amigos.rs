@@ -184,7 +184,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, tiempo: Res<Time>, mut a: ResMut<
         let sin_amigo = di("Elige antes a un amigo de la lista", "Choose a friend from the list first");
         let sin_carta = di("Elige antes una carta", "Choose a letter first");
         // Un segundo clic en la misma fila la abre.
-        let mut doble = |a: &mut Amigos, fila: String| {
+        let doble = |a: &mut Amigos, fila: String| {
             let ahora = tiempo.elapsed_secs();
             let si = a.clic.take().is_some_and(|(f, t)| f == fila && ahora - t < 0.45);
             a.clic = (!si).then_some((fila, ahora));

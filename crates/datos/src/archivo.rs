@@ -1,10 +1,13 @@
 //! Apertura de archivos con limite de tamano, y lectura de numeros con comprobacion de limites.
 
 use std::{
+    collections::HashMap,
+    ffi::OsString,
     fmt,
     fs::File,
     io::Read,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
+    sync::{Arc, LazyLock, Mutex, PoisonError},
 };
 
 #[derive(Debug)]
@@ -34,9 +37,51 @@ impl Error {
     }
 }
 
+type Nombres = HashMap<String, OsString>;
+
+/// Lo que hay en una carpeta, por su nombre en minusculas. Los datos del juego no cambian mientras se usa.
+fn nombres(dir: &Path) -> Arc<Nombres> {
+    static LEIDAS: LazyLock<Mutex<HashMap<PathBuf, Arc<Nombres>>>> = LazyLock::new(Mutex::default);
+    let mut leidas = LEIDAS.lock().unwrap_or_else(PoisonError::into_inner);
+    leidas
+        .entry(dir.to_owned())
+        .or_insert_with(|| {
+            let hay = std::fs::read_dir(dir).into_iter().flatten().flatten();
+            Arc::new(hay.map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.file_name())).collect())
+        })
+        .clone()
+}
+
+/// Un archivo con su nombre de verdad. Los datos vienen de Windows, donde `Fire01.jpg` y `fire01.JPG` son el mismo; en Linux
+/// hay que buscar como esta escrito.
+pub fn hallar(ruta: &Path) -> Option<PathBuf> {
+    if ruta.is_file() {
+        return Some(ruta.to_owned());
+    }
+    if cfg!(windows) {
+        return None;
+    }
+    let mut real = PathBuf::new();
+    for c in ruta.components() {
+        let Component::Normal(n) = c else {
+            real.push(c);
+            continue;
+        };
+        let directo = real.join(n);
+        real = if directo.exists() { directo } else { real.join(nombres(&real).get(&n.to_string_lossy().to_lowercase())?) };
+    }
+    real.is_file().then_some(real)
+}
+
+/// Lo mismo para un nombre dentro de la carpeta de datos, con `/` como lo piden los recursos del motor.
+pub fn hallar_en(datos: &Path, nombre: &str) -> Option<String> {
+    let real = hallar(&datos.join(nombre))?;
+    Some(real.strip_prefix(datos).ok()?.to_string_lossy().replace('\\', "/"))
+}
+
 /// Lee un archivo entero, si no pasa de `limite` bytes.
 pub(crate) fn leer(ruta: &Path, limite: u64) -> Result<Vec<u8>, Error> {
-    let archivo = File::open(ruta).map_err(|e| match e.kind() {
+    let archivo = File::open(hallar(ruta).as_deref().unwrap_or(ruta)).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => Error::Falta(ruta.to_owned()),
         _ => Error::Lectura(ruta.to_owned(), e),
     })?;
@@ -69,4 +114,21 @@ pub(crate) fn f32_en(b: &[u8], en: usize) -> Option<f32> {
 /// Lee una tabla JSON del cliente.
 pub(crate) fn tabla<T: serde::de::DeserializeOwned>(ruta: &Path) -> Result<T, Error> {
     serde_json::from_slice(&leer(ruta, 8 << 20)?).map_err(|e| Error::corrupto(ruta, e.to_string()))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn halla_un_archivo_aunque_cambien_las_mayusculas() {
+        let dir = std::env::temp_dir().join(format!("mu-hallar-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Effect")).unwrap_or_default();
+        std::fs::write(dir.join("Effect/Fire01.JPG"), b"x").unwrap_or_default();
+        assert!(hallar(&dir.join("effect/fire01.jpg")).is_some());
+        assert!(hallar_en(&dir, "Effect/../effect/FIRE01.jpg").is_some());
+        assert_eq!(leer(&dir.join("EFFECT/fire01.jpg"), 9).unwrap_or_default(), b"x");
+        assert!(hallar(&dir.join("effect/fire02.jpg")).is_none());
+        std::fs::remove_dir_all(dir).unwrap_or_default();
+    }
 }

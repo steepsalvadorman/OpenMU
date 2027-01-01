@@ -30,6 +30,8 @@ Teclas: clic para caminar, atacar, hablar y recoger; boton derecho para la habil
 
 La carpeta de datos es `MU_DATA`, o `Data` junto al programa, o la del cliente original.
 
+En Linux, las mismas ordenes estan en `linux/`: ver `LINUX.md`. Lo que falta por migrar, en `PENDIENTE.md`.
+
 ## Cosas aprendidas
 
 - Bevy enlaza las texturas al cargarlas: modificarlas un fotograma despues no cambia los materiales (`texturas.rs`).

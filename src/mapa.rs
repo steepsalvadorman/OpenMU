@@ -123,7 +123,7 @@ fn abrir(
         // No todos los mapas tienen marcas.
         p.marcas = marcas(&ruta).unwrap_or_default();
     }
-    if (p.abierto && cerrar) || (alternar && (p.abierto || datos.0.join(format!("World{carpeta}/mini_map.png")).is_file())) {
+    if (p.abierto && cerrar) || (alternar && (p.abierto || mu_datos::hallar(&datos.0.join(format!("World{carpeta}/mini_map.png"))).is_some())) {
         p.abierto = !p.abierto && !cerrar;
     }
 }

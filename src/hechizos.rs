@@ -614,7 +614,7 @@ mod pruebas {
         let sonidos = mu_datos::sonidos::Sonidos::cargar(&datos).unwrap_or_default();
         let faltan = std::cell::RefCell::new(std::collections::BTreeSet::new());
         let pedir = |a: &'static str| {
-            if !datos.join(a).is_file() {
+            if mu_datos::hallar(&datos.join(a)).is_none() {
                 faltan.borrow_mut().insert(a);
             }
         };

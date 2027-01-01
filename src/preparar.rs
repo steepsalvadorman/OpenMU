@@ -132,7 +132,7 @@ impl Imagenes {
 }
 
 fn buscar(dir: &Path, nombre: &str, extensiones: &[&str]) -> Option<PathBuf> {
-    extensiones.iter().map(|e| dir.join(format!("{nombre}.{e}"))).find(|r| r.is_file())
+    extensiones.iter().find_map(|e| mu_datos::hallar(&dir.join(format!("{nombre}.{e}"))))
 }
 
 /// El archivo de una textura de suelo, y si tiene huecos transparentes.

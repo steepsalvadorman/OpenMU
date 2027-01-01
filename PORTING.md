@@ -180,4 +180,6 @@ tiempo de espera y las órdenes de la mascota.
 - **Mejoras** (`src/estados.rs`) y **carteles de ayuda** (`src/ayuda.rs`): la tira de arriba y la explicación de botones y habilidades.
 - **Reconexión** (`src/volver.rs`): comprobada cerrando el servidor en mitad de la partida y volviéndolo a abrir. La clave solo está en la
   memoria. Salir o cambiar de servidor desde el menú no la dispara.
+- **Linux** (`LINUX.md`, `linux/`): probado en un Arch limpio dentro de Docker con dibujo por procesador: pruebas, partida contra el servidor
+  compilado allí, paquete e instalador. Falta verlo con una gráfica real, en Wayland y con sonido.
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

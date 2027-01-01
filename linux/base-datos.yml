@@ -1,0 +1,19 @@
+# PostgreSQL para el servidor de desarrollo. Solo accesible desde este PC.
+name: mu-dev
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: openmu
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d openmu"]
+      interval: 2s
+      retries: 30
+volumes:
+  dbdata:

@@ -85,7 +85,7 @@ impl Pantalla {
             bases.push(carpeta.join("themes/legacy"));
         }
         bases.push(carpeta.to_path_buf());
-        let hallar = |n: &str| bases.iter().map(|b| b.join(n)).find(|p| p.is_file());
+        let hallar = |n: &str| bases.iter().find_map(|b| mu_datos::hallar(&b.join(n)));
         let leer = |p: &PathBuf| std::fs::read_to_string(p).map_err(|e| Error(format!("{}: {e}", p.display())));
         let documento = |p: &PathBuf| Elemento::leer(&leer(p)?).map_err(|e| Error(format!("{}: {e}", p.display())));
         let ruta = hallar(&format!("{nombre}.rml")).ok_or_else(|| Error(format!("no existe la pantalla {nombre}")))?;

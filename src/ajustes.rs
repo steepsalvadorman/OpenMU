@@ -33,8 +33,10 @@ impl Default for Ajustes {
 
 /// La carpeta del jugador: sus ajustes y el registro.
 pub fn carpeta() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME"))?;
-    Some(PathBuf::from(base).join("mu-rust"))
+    let de = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
+    // En Windows, `%APPDATA%`; en Linux, `~/.config` si no se dice otra.
+    let base = if cfg!(windows) { de("APPDATA") } else { de("XDG_CONFIG_HOME").or_else(|| Some(de("HOME")?.join(".config"))) };
+    Some(base?.join("mu-rust"))
 }
 
 fn archivo() -> Option<PathBuf> {

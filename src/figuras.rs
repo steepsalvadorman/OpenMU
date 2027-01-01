@@ -430,7 +430,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
             let p: Vec3 = h.iter().zip(w).filter_map(|(h, w)| Some(matrices.get(usize::from(*h))?.transform_point3((*p).into()) * *w)).sum();
             (minimo, maximo) = (minimo.min(p), maximo.max(p));
         }
-        let junto = m.textura.map(|t| dir.join(t)).filter(|t| t.is_file());
+        let junto = m.textura.and_then(|t| mu_datos::hallar(&dir.join(t)));
         let textura = junto.or_else(|| {
             let iguales = indice.get(&nombre.to_lowercase())?;
             iguales.iter().find(|p| p.parent() == Some(dir)).or_else(|| iguales.first()).cloned()
@@ -456,7 +456,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
         // Un `.tga` puede estar guardado como `.png`.
         let propia = c.textura.as_deref().or_else(|| (c.tipo == Tipo::Reflejo).then(|| modo(c.movimiento.as_deref()).1));
         let t = datos.join(propia?);
-        let t = [t.clone(), t.with_extension("png"), t.with_extension("jpg")].into_iter().find(|t| t.is_file())?;
+        let t = [t.clone(), t.with_extension("png"), t.with_extension("jpg")].iter().find_map(|t| mu_datos::hallar(t))?;
         leer_textura(&t, &mut texturas);
         Some(t)
     });
