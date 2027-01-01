@@ -13,6 +13,7 @@ mod bolsa;
 mod camara;
 mod charla;
 mod comunidad;
+mod detalle;
 mod dialogos;
 mod combate;
 mod efectos;
@@ -195,7 +196,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin), pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

@@ -26,6 +26,48 @@ pub enum Arma {
     Otra,
 }
 
+/// Un texto: el nombre de uno compartido (`@asi`), uno igual en todos los idiomas, o uno por idioma.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(untagged)]
+pub enum Texto {
+    Igual(String),
+    Idiomas(BTreeMap<String, String>),
+}
+
+/// Un color que cuenta solo si se cumplen sus condiciones.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct Tinte {
+    pub when: Vec<String>,
+    pub color: String,
+}
+
+/// Una linea del detalle de un objeto.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct Renglon {
+    pub id: String,
+    pub section: String,
+    pub text: Option<Texto>,
+    pub when: Vec<String>,
+    pub color: Option<String>,
+    pub colors: Vec<Tinte>,
+    pub bold: bool,
+    pub values: BTreeMap<String, String>,
+    /// El primer nivel y el ultimo con los que se ve.
+    pub levels: Option<[u8; 2]>,
+    pub after: String,
+    #[serde(rename = "forEachClass")]
+    pub por_clase: bool,
+}
+
+/// Las lineas que un objeto quita de su detalle.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct Cambios {
+    pub hide: Vec<String>,
+}
+
 #[derive(Deserialize, Debug, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Objeto {
@@ -48,6 +90,30 @@ pub struct Objeto {
     /// Lo que hace falta para llevarlo: fuerza, destreza, vitalidad, energia y mando.
     pub requirements: BTreeMap<String, u32>,
     pub class_requirements: BTreeMap<String, u8>,
+    /// Lo que hace falta en cada nivel, en los pocos objetos que no siguen la formula.
+    pub requirements_by_level: BTreeMap<String, Vec<i64>>,
+    pub magic_defense: u16,
+    pub block_rate: u16,
+    pub attack_speed: u16,
+    pub walk_speed: u16,
+    pub magic_power: u16,
+    pub magic_durability: u16,
+    pub resistances: BTreeMap<String, u8>,
+    /// El atributo que sube su bonus antiguo: fuerza, agilidad, energia o vitalidad, desde 1.
+    pub attack_type: u8,
+    pub skill: Option<u16>,
+    pub maximum_sockets: u8,
+    /// Las opciones que puede llevar.
+    pub options: Vec<String>,
+    pub stat_profile: String,
+    pub excellent_bonus: u16,
+    pub excellent_raises_level: Option<bool>,
+    pub wing_tier: String,
+    pub description: Vec<Renglon>,
+    pub name_lines: Vec<Renglon>,
+    pub level_values: BTreeMap<String, Vec<Texto>>,
+    pub tooltip_layout: Option<String>,
+    pub tooltip_layout_changes: Cambios,
 }
 
 impl Objeto {

@@ -5000,7 +5000,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/tooltip.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "El detalle de los objetos lleva las lineas, colores y formulas del original (crates/datos/tests/detalle.rs), dibujado con su propia ventana. Faltan los carteles de los demas botones con esta pantalla."
   },
   "pantalla:trade": {
    "nombre": "trade",

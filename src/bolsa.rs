@@ -12,7 +12,7 @@ use crate::{
     mapas::{Llegada, Terreno},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Pieza, Suceso},
-    ventanas::{CLARO, ORO, Tapa, letra},
+    ventanas::{ORO, Tapa, letra},
 };
 use bevy::{prelude::*, window::PrimaryWindow};
 use mu_datos::{brillo::Lustre, mapa::CASILLA};
@@ -116,7 +116,7 @@ pub struct Precio {
 }
 
 impl Precio {
-    fn texto(self, c: &Catalogos) -> String {
+    pub fn texto(self, c: &Catalogos) -> String {
         let moneda = |m: &str| format!("{} {m}", dinero(self.zen).0);
         match (self.cuantos, self.tipo) {
             (0, 0xFFF0) => moneda("WCoin C"),
@@ -227,10 +227,7 @@ pub struct Recoger(pub Option<u16>);
 struct Ventana;
 
 #[derive(Component, Clone, Copy)]
-struct Hueco(Almacen, u8);
-
-#[derive(Component)]
-struct Detalle;
+pub struct Hueco(pub Almacen, pub u8);
 
 #[derive(Component)]
 struct Cartel(Entity);
@@ -244,7 +241,6 @@ impl Plugin for BolsaPlugin {
         app.init_resource::<Bolsa>()
             .init_resource::<Recoger>()
             .add_observer(pulsar)
-            .add_observer(mirar)
             .add_systems(OnExit(Fase::Mundo), |mut b: ResMut<Bolsa>| *b = Bolsa::default())
             // La mochila llega antes que el mapa: se escucha desde que hay conexion.
             .add_systems(Update, recibir.before(teclas).run_if(resource_exists::<Red>))
@@ -754,15 +750,7 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             Node { position_type: PositionType::Absolute, right: px(derecha), top: px(0), width: px(190), height: px(429), ..default() }, Tapa,
         ));
     }
-    commands.spawn((
-        Ventana,
-        Detalle,
-        Node { position_type: PositionType::Absolute, display: Display::None, padding: UiRect::all(px(5)), max_width: px(190), ..default() },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.9)),
-        GlobalZIndex(10),
-        Pickable::IGNORE,
-        letra("", 8.0, CLARO),
-    ));
+    commands.spawn((Ventana, crate::detalle::cuadro()));
 }
 
 /// Pone los objetos sobre las pantallas recien montadas.
@@ -924,7 +912,7 @@ pub fn cerrar(b: &mut Bolsa, red: &Red) {
 }
 
 /// El objeto que ocupa una casilla, aunque empiece en otra.
-fn objeto_en(b: &Bolsa, Hueco(a, h): Hueco, c: &Catalogos) -> Option<u8> {
+pub fn objeto_en(b: &Bolsa, Hueco(a, h): Hueco, c: &Catalogos) -> Option<u8> {
     let lista = b.ver(a);
     let primero = a.primero();
     if h < primero || lista.contains_key(&h) {
@@ -1052,79 +1040,6 @@ fn hueco_libre(b: &Bolsa, o: &Objeto, c: &Catalogos) -> Option<u8> {
             && y + h <= FILAS
             && (0..w * h).all(|k| objeto_en(b, Hueco(Almacen::Mochila, PUESTOS + (y + k / w) * COLUMNAS + x + k % w), c).is_none())
     }).map(|i| i + PUESTOS)
-}
-
-/// Lo que se cuenta de un objeto.
-fn describir(o: &Objeto, c: &Catalogos) -> String {
-    let mut l = vec![nombre(o, c)];
-    if let Some(t) = c.objetos.objeto(o.grupo, o.numero) {
-        if t.damage_max > 0 {
-            l.push(frase!("Daño: {} ~ {}", "Damage: {} ~ {}", t.damage_min, t.damage_max));
-        }
-        if t.defense > 0 {
-            l.push(frase!("Defensa: {}", "Defense: {}", t.defense));
-        }
-        if t.durability > 0 {
-            l.push(frase!("Durabilidad: {}", "Durability: {}", o.durabilidad));
-        }
-        for (k, v) in &t.requirements {
-            let k = match k.as_str() {
-                "strength" => di("Fuerza", "Strength"),
-                "dexterity" => di("Agilidad", "Agility"),
-                "energy" => di("Energía", "Energy"),
-                "vitality" => di("Vitalidad", "Vitality"),
-                "charisma" | "command" => di("Mando", "Command"),
-                "level" => di("Nivel", "Level"),
-                _ => continue,
-            };
-            l.push(frase!("{k} necesaria: {v}", "Required {k}: {v}"));
-        }
-    }
-    if o.habilidad {
-        l.push(di("Con habilidad", "With skill").into());
-    }
-    if o.suerte {
-        l.push(di("Suerte", "Luck").into());
-    }
-    if let Some((_, n)) = o.opcion {
-        l.push(frase!("Opción adicional +{}", "Additional option +{}", n * 4));
-    }
-    if o.excelentes > 0 {
-        l.push(frase!("Opciones excelentes: {}", "Excellent options: {}", o.excelentes.count_ones()));
-    }
-    if !o.engarces.is_empty() {
-        l.push(frase!("Engarces: {}", "Sockets: {}", o.engarces.len()));
-    }
-    l.join("\n")
-}
-
-fn mirar(sobre: On<PointerOver>, huecos: Query<&Hueco>, b: Res<Bolsa>, c: Res<Catalogos>, ventana: Single<&Window, With<PrimaryWindow>>, escala: Res<UiScale>, mut detalle: Query<(&mut Text, &mut Node), With<Detalle>>) {
-    let Ok((mut t, mut n)) = detalle.single_mut() else { return };
-    let o = huecos.get(sobre.entity).ok().and_then(|h| {
-        let i = objeto_en(&b, *h, &c)?;
-        let precio = match h.0 {
-            Almacen::Puesto => Some(b.precios.get(&i)),
-            Almacen::Escaparate => Some(b.costes.get(&i)),
-            _ => None,
-        };
-        Some((b.ver(h.0).get(&i)?, precio))
-    });
-    let Some((o, precio)) = o else {
-        if huecos.contains(sobre.entity) {
-            n.display = Display::None;
-        }
-        return;
-    };
-    t.0 = describir(o, &c);
-    if let Some(p) = precio {
-        let p = p.map_or_else(|| di("¿? (botón derecho para ponerlo)", "? (right click to set it)").to_owned(), |p| p.texto(&c));
-        t.0 = format!("{}\n{}", frase!("Precio: {p}", "Price: {p}"), t.0);
-    }
-    if let Some(p) = ventana.cursor_position() {
-        n.display = Display::Flex;
-        // A la izquierda del raton: las ventanas estan a la derecha.
-        (n.right, n.top) = (px((ventana.width() - p.x) / escala.0 + 12.0), px((p.y / escala.0 - 10.0).clamp(0.0, 300.0)));
-    }
 }
 
 /// Un clic en el suelo con un objeto en la mano lo tira; sobre algo tirado, va a recogerlo.

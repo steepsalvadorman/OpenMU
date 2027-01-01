@@ -6,6 +6,7 @@
 mod archivo;
 pub mod brillo;
 pub mod catalogo;
+pub mod detalle;
 pub mod estados;
 pub mod estilos;
 pub mod figura;
@@ -21,6 +22,7 @@ pub mod sonidos;
 pub mod textura;
 
 pub use archivo::{Error, hallar, hallar_en};
+pub use detalle::Detalles;
 pub use estilos::Estilos;
 pub use figura::Figura;
 pub use mapa::Mapa;

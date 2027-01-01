@@ -29,6 +29,7 @@ linux/jugar.sh                                       # en otra: el juego
 
 - **Gráfica:** el juego usa Vulkan. En CachyOS instala el controlador de NVIDIA con su gestor de hardware y comprueba que
   `vulkaninfo --summary` nombra tu tarjeta. Si solo sale `llvmpipe`, dibuja el procesador y va lento.
+- **Guiones:** `linux/guion.sh` usa XWayland, porque Wayland no deja que un programa mueva el ratón. El juego normal va en Wayland.
 - **Mayúsculas:** los datos vienen de Windows y sus nombres no siempre coinciden. `mu_datos::hallar` los busca sin distinguirlas.
 - **El cliente original en C++** no hace falta para jugar; aquí solo se usan sus datos.
 - **Windows:** los jugadores siguen necesitando el programa de Windows. Hay que compilarlo allí o con una tarea de GitHub, aún sin hacer.

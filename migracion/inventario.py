@@ -26,6 +26,11 @@ PAQUETES = RAIZ / "OpenMU/src/Network/Packets"
 items = {}
 
 
+def sin_mayusculas(p):
+    """El orden de Windows, para que el inventario salga igual en Linux."""
+    return [x.lower() for x in p.parts]
+
+
 def poner(clave, nombre, area, fuente):
     if clave in items:
         n = 2
@@ -69,7 +74,7 @@ def pantallas():
 def mundo():
     for m in datos("Maps/Maps.json", "maps"):
         poner(f"mapa:{m['maps'][0]}", nombre_en(m, "?"), "Mundo: mapas", "Maps/Maps.json")
-    for f in sorted((CODIGO / "World/GameMaps").glob("*.cpp")):
+    for f in sorted((CODIGO / "World/GameMaps").glob("*.cpp"), key=sin_mayusculas):
         poner(f"mapa-codigo:{f.stem}", f.stem, "Mundo: reglas propias de mapas", f"World/GameMaps/{f.name}")
     for e in ("terreno", "agua", "hierba", "objetos fijos", "objetos animados", "objetos con reglas propias",
               "fuegos y luces", "animales ambientales", "lluvia, hojas y nieve", "cielo y sol", "niebla",
@@ -115,10 +120,10 @@ def contenido():
 
 def modulos():
     """Cada archivo de codigo del cliente, para que ninguna regla se quede sin duenno."""
-    for f in sorted(CODIGO.rglob("*.cpp")):
+    for f in sorted(CODIGO.rglob("*.cpp"), key=sin_mayusculas):
         r = f.relative_to(CODIGO).as_posix()
         poner(f"modulo:{r}", r, "Codigo: " + r.split("/")[0], r)
-    for f in sorted((CLIENTE / "ClientLibrary").rglob("*.cs")):
+    for f in sorted((CLIENTE / "ClientLibrary").rglob("*.cs"), key=sin_mayusculas):
         r = f.relative_to(CLIENTE).as_posix()
         if not re.search(r"/(obj|bin)/", r):
             poner(f"modulo:{r}", r, "Codigo: ClientLibrary", r)

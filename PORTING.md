@@ -106,7 +106,7 @@ Errores que salieron al probar, ya corregidos: la raíz del esqueleto avanzaba a
 llegaba antes que el mapa y se perdía; y el juego se cerraba, en la versión de desarrollo, si alguien cambiaba de ropa mientras se montaba su
 arma.
 
-**Falta de la fase 3:** sockets y opciones detalladas de los objetos, ampliaciones de la mochila, las mezclas con engarces, las misiones de
+**Falta de la fase 3:** poner y quitar engarces, ampliaciones de la mochila, las mezclas con engarces, las misiones de
 cambio de clase y el gesto exacto de cada habilidad. Las de área ya se probaron cazando (41, 42 y 43): dan experiencia y gastan maná.
 
 ## Fase 4: las pantallas originales
@@ -181,5 +181,10 @@ tiempo de espera y las órdenes de la mascota.
 - **Reconexión** (`src/volver.rs`): comprobada cerrando el servidor en mitad de la partida y volviéndolo a abrir. La clave solo está en la
   memoria. Salir o cambiar de servidor desde el menú no la dispara.
 - **Linux** (`LINUX.md`, `linux/`): probado en un Arch limpio dentro de Docker con dibujo por procesador: pruebas, partida contra el servidor
-  compilado allí, paquete e instalador. Falta verlo con una gráfica real, en Wayland y con sonido.
+  compilado allí, paquete e instalador. Después, en CachyOS con una RTX 5080 y Wayland: pruebas y partida. Falta oírlo.
+- **Detalle de los objetos** (`crates/datos/src/detalle.rs`, `src/detalle.rs`): las líneas, condiciones, colores y fórmulas salen de las
+  tablas del original (`Items/Tooltips`, `Options`, `Stats`) y de los archivos de conjuntos, engarces, armonía y nivel 380. Una prueba describe
+  todos los objetos en los dos idiomas sin dejar huecos. Jugando con `test0Dk`, la durabilidad máxima calculada es la que manda el servidor.
+  Conjuntos, armonía y nivel 380 solo se probaron con datos hechos a mano. Algunas traducciones se reescribieron («Enchufe» es «Engarce»), y
+  en español el conjunto va detrás del nombre. Falta lo de las mascotas del Señor Oscuro, la fecha de caducidad, la tabla de Chaos Castle y la negrita.
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

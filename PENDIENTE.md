@@ -8,8 +8,9 @@ El orden es el recomendado: primero lo que más nota quien juega.
 
 ## 1. Terminar lo jugable (fase 3)
 
-- [ ] Engarces (sockets): verlos en el objeto, ponerlos, quitarlos y sus mezclas
-- [ ] Detalle completo del objeto: cada opción excelente, conjunto antiguo, armonía y opción 380
+- [x] Detalle completo del objeto: cada opción excelente, conjunto antiguo, armonía, opción 380 y engarces
+- [ ] Del detalle: información de las mascotas del Señor Oscuro, fecha de caducidad y la tabla de la armadura de Chaos Castle
+- [ ] Engarces (sockets): ponerlos, quitarlos y sus mezclas
 - [ ] Ampliaciones de la mochila y del baúl (`inventory_extension`, `storage_ext`)
 - [ ] Misiones de cambio de clase (`npc_quest`, `Quest.bmd`) y probar la entrega de una misión normal
 - [ ] Árbol maestro: 289 habilidades (`master_level`)

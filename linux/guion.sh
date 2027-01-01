@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p capturas
 guion="$1"; shift
+# Wayland no deja mover el raton desde un programa, y los guiones lo hacen: se usa XWayland si esta.
+if [ -n "${DISPLAY:-}" ]; then unset WAYLAND_DISPLAY; fi
 salida=0
 timeout "${LIMITE:-60}" "${MU_EXE:-target/debug/mu-rust}" --guion "$guion" "$@" > capturas/guion.log 2> capturas/guion.err || salida=$?
 [ "$salida" = 124 ] && echo 'detenido por tiempo'
