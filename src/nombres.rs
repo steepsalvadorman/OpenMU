@@ -7,7 +7,6 @@ use crate::{
     detalle::Contador,
     ejes::U,
     gremio::Gremio,
-    idioma::codigo,
     mapas::Terreno,
     mundo::{Fase, Recibido},
     ventanas::{NATIVA, fuente},
@@ -185,9 +184,10 @@ fn escribir(
     });
     for (e, d) in &dichos.0 {
         let Ok((a, jugador, criatura, fama, yo)) = actores.get(*e) else { continue };
+        let mut invocado = None;
         let nombre = match (jugador, criatura) {
             (Some(j), _) => j.nombre.as_str(),
-            (_, Some(c)) => catalogos.monstruos.de(c.numero).map_or("", |m| m.nombre(codigo())),
+            (_, Some(c)) => invocado.insert(c.nombre(&catalogos)).as_str(),
             _ => continue,
         };
         let alto = APARTE + criatura.and_then(|c| catalogos.monstruos.de(c.numero)).map_or(CAJA, |m| m.caja);
@@ -277,9 +277,9 @@ fn sueltos(
 ) {
     let mut l: Vec<(Renglon, bool, Vec2)> = vec![];
     if let Some((e, Que::Monstruo)) = senalado.0
-        && let Some(x) = m.criaturas.get(e).ok().and_then(|c| m.catalogos.monstruos.de(c.3.numero))
+        && let Ok(x) = m.criaturas.get(e)
     {
-        l.push(((x.nombre(codigo()).to_owned(), Color::srgb_u8(255, 230, 200), Color::srgb_u8(100, 0, 0)), false, Vec2::new(ventana.width() / escala.0 / 2.0, 2.0)));
+        l.push(((x.3.nombre(&m.catalogos), Color::srgb_u8(255, 230, 200), Color::srgb_u8(100, 0, 0)), false, Vec2::new(ventana.width() / escala.0 / 2.0, 2.0)));
     }
     let todos = teclas.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]);
     for (e, s) in &m.suelo {

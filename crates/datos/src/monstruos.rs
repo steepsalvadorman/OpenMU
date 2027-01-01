@@ -70,6 +70,14 @@ pub struct Monstruo {
     /// Sus mallas solo dejan ver los efectos.
     pub invisible: bool,
     pub equipo: Equipo,
+    /// Se dibuja con toda la luz, como si no hubiera suelo.
+    pub pleno: bool,
+    /// Lleva el color de los asesinos.
+    pub asesino: bool,
+    /// Aparece ya envenenado.
+    pub envenenado: bool,
+    /// De que hueso cuelga el arma de cada mano.
+    pub manos: [Option<String>; 2],
     /// Los archivos de las piezas que forman su cuerpo.
     pub piezas: Vec<String>,
     /// Hasta donde llega su caja, en unidades del MU: su nombre va por encima.
@@ -119,6 +127,10 @@ struct Entrada {
     equipment: Equipo,
     sub_type: Option<serde_json::Value>,
     render_style: Option<serde_json::Value>,
+    #[serde(default)]
+    spawn_buffs: Vec<String>,
+    light: Option<bool>,
+    pk_color: Option<String>,
     sound_set: Option<String>,
     facing: Option<serde_json::Value>,
     height_offset: Option<f32>,
@@ -150,6 +162,8 @@ struct ModeloMonstruo {
     parts: Vec<ParteModelo>,
     #[serde(rename = "boundingBox")]
     caja: Option<Caja>,
+    #[serde(rename = "linkBones")]
+    manos: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -221,6 +235,15 @@ impl Monstruos {
                     malla_oculta: texto(e.hidden_mesh.as_ref()),
                     invisible: e.hidden_mesh.as_ref().and_then(serde_json::Value::as_i64) == Some(-2),
                     equipo,
+                    pleno: e.light == Some(false),
+                    asesino: e.pk_color.as_deref() == Some("murderer2"),
+                    envenenado: e.spawn_buffs.iter().any(|b| b == "poison"),
+                    // Los que no dicen nada, del hueso que hace ese papel en su modelo.
+                    manos: match modelo.and_then(|m| m.manos.as_ref()) {
+                        Some(h) => [h.first().cloned(), h.get(1).cloned()],
+                        None if modelo.is_some() => ["weapon.right", "weapon.left"].map(|p| Some(p.to_owned())),
+                        None => [None, None],
+                    },
                     piezas,
                     caja: modelo.and_then(|m| m.caja.as_ref()).map_or(if cuerpo == Cuerpo::Jugador { 120.0 } else { 150.0 }, |c| c.max[2]),
                     disfraz: texto(e.sub_type.as_ref()),
@@ -234,7 +257,7 @@ impl Monstruos {
                         _ => Malla::leer(v).map(|m| Mallas::Solo(vec![m])),
                     }),
                     brillo: e.glow_light.unwrap_or(1.0),
-                    sin_sombra: e.shadow == Some(false),
+                    sin_sombra: e.shadow == Some(false) || e.light == Some(false),
                     velocidades,
                 });
             }

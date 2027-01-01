@@ -1,6 +1,7 @@
 import bevy_pbr::{
     render::{
         forward_io::{VertexOutput, FragmentOutput},
+        mesh_functions,
         mesh_view_bindings::view,
         pbr_fragment::pbr_input_from_standard_material,
         pbr_functions::main_pass_post_lighting_processing,
@@ -16,7 +17,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fragmen
     var color = recortar(p.material.flags, p.material.base_color);
     // Los iconos, que usan una camara sin perspectiva, van con toda la luz.
     if view.clip_from_view[3][3] != 1.0 {
-        color = vec4(color.rgb * iluminar(luz_del_suelo(in.world_position.xyz), in.world_normal), color.a);
+        // Los males de un monstruo cambian la luz que recibe, y algunos lo dibujan dos veces.
+        let tinte = mesh_functions::get_tag(in.instance_index);
+        if tinte == 0u {
+            color = vec4(color.rgb * iluminar(luz_del_suelo(in.world_position.xyz), in.world_normal), color.a);
+        } else if (tinte & 0x2000000u) != 0u {
+            // La suya ya lo llena: ni el suelo ni hacia donde mira cambian nada.
+            color = vec4(color.rgb, color.a);
+        } else {
+            let t = unpack4x8unorm(tinte).rgb;
+            color = vec4(color.rgb * (iluminar(t, in.world_normal) + select(vec3<f32>(0.0), t, tinte >= 0x1000000u)), color.a);
+        }
     }
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(p, color);

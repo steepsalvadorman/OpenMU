@@ -9,7 +9,7 @@ use crate::{
 use bevy::{picking::hover::HoverMap, prelude::*, window::PrimaryWindow};
 use mu_datos::{Monstruos, Objetos, mapa::{CASILLA, ZONA_SEGURA}};
 use mu_red::{Aspecto, Puesto};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 /// Los catalogos del juego, leidos al empezar.
 #[derive(Resource)]
@@ -96,7 +96,28 @@ pub struct Jugador {
 #[derive(Component)]
 pub struct Criatura {
     pub numero: u16,
+    /// Quien la ha invocado.
+    pub dueno: Option<String>,
 }
+
+impl Criatura {
+    /// Su nombre en pantalla; el de una invocacion dice tambien de quien es.
+    pub fn nombre(&self, catalogos: &Catalogos) -> String {
+        let suyo = catalogos.monstruos.de(self.numero).map_or("", |m| m.nombre(crate::idioma::codigo()));
+        match &self.dueno {
+            Some(d) => crate::idioma::frase!("{} De {}", "{} of {}", suyo, d),
+            None => suyo.to_owned(),
+        }
+    }
+}
+
+/// Las mejoras y los males de cualquiera que este a la vista, por su numero.
+#[derive(Component, Default, Clone, PartialEq, Eq, Debug)]
+pub struct Estados(pub BTreeSet<u8>);
+
+/// Acaba de nacer: no estaba ahi antes de que se le viera.
+#[derive(Component)]
+pub struct Nuevo;
 
 /// El heroe quiere ir andando a algun sitio: la red se lo cuenta al servidor.
 #[derive(Message)]

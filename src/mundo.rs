@@ -2,7 +2,7 @@
 
 use crate::idioma::{di, frase, txt};
 use crate::{
-    actores::{Actor, Andar, Criatura, Heroe, Jugador},
+    actores::{Actor, Andar, Criatura, Estados, Heroe, Jugador, Nuevo},
     mapas::{Llegada, Lugares, Terreno, Viajar},
     vestuario,
 };
@@ -339,7 +339,7 @@ fn aterrizar(
         red.actores.insert(yo, e);
     } else if let Some(f) = red.elegido.clone() {
         let (c, _) = vestuario::clase(f.aspecto.clase);
-        let e = commands.spawn((Heroe, nuevo, Jugador { nombre: f.nombre, aspecto: f.aspecto }, escalado(vestuario::escala(c)), Visibility::default())).id();
+        let e = commands.spawn((Heroe, nuevo, Estados::default(), Jugador { nombre: f.nombre, aspecto: f.aspecto }, escalado(vestuario::escala(c)), Visibility::default())).id();
         red.actores.insert(yo, e);
     }
     red.enviar(envio::client_ready_after_map_change());
@@ -452,6 +452,7 @@ fn atender(
             let id = j.id() & 0x7FFF;
             let Some(aspecto) = Aspecto::leer(j.appearance_and_effects()) else { continue };
             let jugador = Jugador { nombre: j.name(), aspecto };
+            let estados = Estados(Aspecto::estados(j.appearance_and_effects()).iter().copied().collect());
             if id == red.yo {
                 if let Some((_, _, Some(mut mio))) = red.actores.get(&id).and_then(|e| actores.get_mut(*e).ok()) {
                     mio.set_if_neq(jugador);
@@ -463,7 +464,7 @@ fn atender(
                 a.caminar_a(t, (j.target_position_x().into(), j.target_position_y().into()));
             }
             let (c, _) = vestuario::clase(jugador.aspecto.clase);
-            let e = commands.spawn((a, jugador, crate::nombres::Fama(j.hero_state()), escalado(vestuario::escala(c)), Visibility::default())).id();
+            let e = commands.spawn((a, jugador, estados, crate::nombres::Fama(j.hero_state()), escalado(vestuario::escala(c)), Visibility::default())).id();
             if let Some(viejo) = red.actores.insert(id, e) {
                 commands.entity(viejo).try_despawn();
             }
@@ -475,8 +476,35 @@ fn atender(
                     a.caminar_a(t, (n.target_position_x().into(), n.target_position_y().into()));
                 }
                 let escala = catalogos.monstruos.de(n.type_number()).map_or(0.9, |m| m.escala);
-                let e = commands.spawn((a, Criatura { numero: n.type_number() }, escalado(escala), Visibility::default())).id();
+                // Los bits altos dicen de quien es en el asedio.
+                let numero = n.type_number() & 0x3FF;
+                let estados = Estados(catalogos.monstruos.de(numero).filter(|m| m.envenenado).map(|_| crate::hud::VENENO).into_iter().collect());
+                let e = commands.spawn((a, Criatura { numero, dueno: None }, estados, escalado(escala), Visibility::default())).id();
+                if n.id() & 0x8000 != 0 {
+                    commands.entity(e).insert(Nuevo);
+                }
                 if let Some(viejo) = red.actores.insert(id, e) {
+                    commands.entity(viejo).try_despawn();
+                }
+            }
+        } else if let Some(l) = juego::AddSummonedMonstersToScope::leer(&m) {
+            let mut resto = l.summoned_monsters();
+            for _ in 0..l.monster_count() {
+                let Some((&[i1, i2, t1, t2, x, y, tx, ty, giro, n @ .., cuantos], cola)) = resto.split_first_chunk::<20>() else { break };
+                let (suyos, cola) = cola.split_at_checked(cuantos.into()).unwrap_or((cola, &[]));
+                resto = cola;
+                let (id, numero) = (u16::from_be_bytes([i1, i2]), u16::from_be_bytes([t1, t2]) & 0x3FF);
+                let mut a = Actor::en(id & 0x7FFF, x, y, giro >> 4);
+                if let Some(t) = &terreno {
+                    a.caminar_a(t, (tx.into(), ty.into()));
+                }
+                let dueno = String::from_utf8_lossy(n.split(|b| *b == 0).next().unwrap_or_default()).into_owned();
+                let escala = catalogos.monstruos.de(numero).map_or(0.9, |m| m.escala);
+                let e = commands.spawn((a, Criatura { numero, dueno: Some(dueno).filter(|d| !d.is_empty()) }, Estados(suyos.iter().copied().collect()), escalado(escala), Visibility::default())).id();
+                if id & 0x8000 != 0 {
+                    commands.entity(e).insert(Nuevo);
+                }
+                if let Some(viejo) = red.actores.insert(id & 0x7FFF, e) {
                     commands.entity(viejo).try_despawn();
                 }
             }

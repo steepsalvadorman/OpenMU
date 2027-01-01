@@ -126,6 +126,11 @@ impl Figura {
         globales
     }
 
+    /// El hueso que hace un papel, o que se llama asi.
+    pub fn union(&self, papel: &str) -> Option<usize> {
+        self.uniones.get(papel).copied().or_else(|| self.huesos.iter().position(|h| h.nombre.eq_ignore_ascii_case(papel)))
+    }
+
     fn interpretar(bytes: &[u8], ruta: &Path) -> Result<Self, Error> {
         let error = |m: &str| Error::corrupto(ruta, m);
         let largo = u32_en(bytes, 12).and_then(|l| usize::try_from(l).ok()).ok_or_else(|| error("incompleto"))?;

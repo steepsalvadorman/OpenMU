@@ -857,7 +857,10 @@ class Traductor:
         return ["hnom", n] if isinstance(n, str) else n
 
     def f_g_isCharacterBuff(self, a):
-        return 0
+        # Solo al lanzar una habilidad; en lo demas aun no se mira.
+        n = self.val(a[1])
+        q = self.dueno(a[0]) if self.golpe else 0
+        return ["estado", n, q] if q and isinstance(n, int) else 0
 
     def f_FindMesh(self, a):
         return 0
@@ -1422,7 +1425,7 @@ def efectos():
                     T.tope = max(T.tope, U.tope)
                     return b
                 a = en(255)
-                for w in (24, 39, 58):
+                for w in (3, 24, 39, 58):
                     if (b := en(w)) != a:
                         a = [["si", ["==", Lugar(GLOBAL, *GLOBALES["Mundo"]).leer(), w], b, a]]
                 if not any(f'["{x}"' in json.dumps(a) for x in ("malla", "calca", "aro")):
@@ -1612,6 +1615,14 @@ def objetos(mundo, tipos, aparte=()):
         T.sabidas["o"] = Obj(YO, "OBJECT")
         T.bloque(LIBRE_MOVER if n == "MoveObject" else arbol(n)[0], [])
         vistos |= T.vistos
+    # Y de cuales solo al crearlos.
+    T = Traductor(tipo=TIPO, mundo=mundo)
+    T.archivo.append("Engine/Object/ZzzObject.cpp")
+    T.sabidas |= {"o": Obj(YO, "OBJECT"), "Type": TIPO}
+    for n, d in (("Position", [3]), ("Angle", [3]), ("Scale", [])):
+        T.local(n, 0, d)
+    T.bloque(CREAR, [])
+    vistos |= T.vistos
     for t in sorted({x for x in vistos if isinstance(x, int) and 0 <= x < tipos} | set(aparte)):
         par = []
         for n in ("MoveObject", "UpdateObjectVisual"):
@@ -1642,10 +1653,25 @@ def objetos(mundo, tipos, aparte=()):
 DE_MONSTRUO = """MoveCharacterVisual(c, o); UpdateMonsterBodyEffects(c, o, b); UpdateCharacterBodyEffects(c, o); UpdateEventCharacterEffects(o); UpdateRenderObjectEffects(o); UpdateTypeAndMapMonsterEffects(c, o, b);"""
 
 
+def manos(modelo):
+    """De que huesos cuelgan las armas de un modelo (`ApplyLinkBones`)."""
+    b = (DATOS / modelo["file"].removeprefix("Data/")).read_bytes()
+    j = json.loads(b[20:20 + int.from_bytes(b[12:16], "little")])
+    juntas, nombres = j["skins"][0]["joints"], [n.get("name") for n in j["nodes"]]
+    if "linkBones" in modelo:
+        r = [juntas.index(nombres.index(h)) if h in nombres else 0 for h in modelo["linkBones"]]
+        return (r + [0, 0])[:2]
+    def papel(n, otro):
+        i = nombres.index(f"attach.{n}") if f"attach.{n}" in nombres else None
+        return next((juntas.index(p) for p, q in enumerate(j["nodes"]) if i in q.get("children", []) and p in juntas), otro)
+    return papel("weapon.right", 33), papel("weapon.left", 42)
+
+
 def monstruos():
     """{numero: {mapa: programa}}; el mapa 255 vale para los demas."""
     cuerpo = cpp.analizar(DE_MONSTRUO)
     r = {}
+    armas = {m["slot"]: manos(m) for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"] if (DATOS / m["file"].removeprefix("Data/")).exists()}
     for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
         if m.get("model") in (None, "player"):
             continue
@@ -1658,7 +1684,7 @@ def monstruos():
                 T = Traductor(tipo=CTES["MODEL_MONSTER01"] + modelo, mundo=w)
                 T.archivo.append("Engine/Object/ZzzCharacter.cpp")
                 T.sabidas |= {"o": Obj(YO, "OBJECT"), "c": Obj(YO, "CHARACTER"), "b": Modelo()}
-                T.personaje = PERSONAJE | {"MonsterIndex": n["number"], "Level": m.get("lookLevel", 0), "SubType": sub if isinstance(sub, int) else CTES.get(sub, 0), "Kind": CTES["KIND_NPC" if m["kind"] == "npc" else "KIND_MONSTER"]}
+                T.personaje = PERSONAJE | {"armas": armas.get(m["model"], (33, 42)), "MonsterIndex": n["number"], "Level": m.get("lookLevel", 0), "SubType": sub if isinstance(sub, int) else CTES.get(sub, 0), "Kind": CTES["KIND_NPC" if m["kind"] == "npc" else "KIND_MONSTER"]}
                 a = []
                 T.bloque(cuerpo, a)
                 if util(a):
@@ -1688,18 +1714,21 @@ def al_aparecer():
                  "effect": f"CreateEffect({t}, Position, o->Angle, Light, {sub}, {suyo}, {-1 if clave is None else clave});",
                  "particle": f"CreateParticle({t}, Position, o->Angle, Light, {sub}, {escala if 'scale' in e else '1.0f'});"}[clase]
         return "{" + r + f"for (int i = 0; i < {n}; i++) {{ {llama} }}" + "}"
-    r = {}
-    for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
-        texto = "".join(uno(e) for e in m.get("spawnEffects", [])) + "".join(uno(e, False) for e in m.get("appear", {}).get("effects", []))
-        if not texto:
-            continue
+    def compilar(texto):
         T = Traductor(mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
         T.archivo.append("Engine/Object/ZzzCharacter.cpp")
         T.sabidas |= {"o": Obj(YO, "OBJECT"), "b": Modelo()}
         a = []
         T.bloque(cpp.analizar("vec3_t Position, Target, Light;" + texto), a)
-        if util(a):
-            r |= {n["number"]: guardar(a, T.tope) for n in m["numbers"]}
+        return guardar(a, T.tope) if util(a) else None
+    r = {}
+    for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
+        # Lo que lleva siempre, y lo que se ve si nace delante de uno.
+        par = []
+        for texto in ("".join(uno(e) for e in m.get("spawnEffects", [])), "".join(uno(e, False) for e in m.get("appear", {}).get("effects", []))):
+            par.append(compilar(texto))
+        if par != [None, None]:
+            r |= {n["number"]: par for n in m["numbers"]}
     return r
 
 
@@ -1774,7 +1803,7 @@ if __name__ == "__main__":
     figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa}
     print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0))}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1))}
     salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}, "persona": {k: v[0] for k, v in PERSONA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values()), "persona": max(v[0] + math.prod(v[2]) for v in PERSONA.values())},
               "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")

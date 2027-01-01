@@ -1,6 +1,8 @@
 //! La tira con las mejoras y los males que lleva el heroe.
 
 use crate::{
+    actores::{Criatura, Estados, Heroe},
+    figuras::Colgante,
     ayuda::Ayuda,
     guion::{Orden, decir},
     dialogos::{Accion, Dialogos},
@@ -8,17 +10,17 @@ use crate::{
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Suceso},
 };
-use bevy::prelude::*;
-use mu_datos::estados::{Estados, recorte};
+use bevy::{mesh::MeshTag, prelude::*};
+use mu_datos::estados::{Estados as Tabla, recorte};
 use mu_red::paquetes::{envio, juego};
 use mu_rml::Valor;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 /// Con menos de estos segundos se ve la cuenta atras.
 const CUENTA: f32 = 60.0;
 
 #[derive(Resource)]
-struct Catalogo(Estados);
+struct Catalogo(Tabla);
 
 /// Cada estado del heroe: cuando acaba y cuanto duraba. Algunos no se acaban solos.
 #[derive(Resource, Default)]
@@ -37,9 +39,9 @@ pub struct EstadosPlugin;
 
 impl Plugin for EstadosPlugin {
     fn build(&self, app: &mut App) {
-        let c = Estados::cargar(&app.world().resource::<crate::Datos>().0).unwrap_or_else(|e| {
+        let c = Tabla::cargar(&app.world().resource::<crate::Datos>().0).unwrap_or_else(|e| {
             error!("{e}");
-            Estados::default()
+            Tabla::default()
         });
         app.insert_resource(Catalogo(c))
             .init_resource::<Activos>()
@@ -55,11 +57,80 @@ impl Plugin for EstadosPlugin {
             .add_systems(OnExit(Fase::Mundo), |mut a: ResMut<Activos>| a.0.clear())
             // Llegan antes que el mapa.
             .add_systems(Update, recibir.run_if(resource_exists::<Red>))
-            .add_systems(Update, (ordenes, pintar, atender.run_if(resource_exists::<Red>)).chain().after(recibir).run_if(in_state(Fase::Mundo)));
+            .add_systems(Update, (ordenes, pintar, tenir, atender.run_if(resource_exists::<Red>)).chain().after(recibir).run_if(in_state(Fase::Mundo)));
     }
 }
 
-fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, red: Res<Red>, tiempo: Res<Time>) {
+/// La luz con que se dibuja un monstruo envenenado o helado (`TintByDebuffs`), y si se vuelve a dibujar encima
+/// (`DrawDebuffPass`), como lo lee `cuerpo.wesl`.
+fn tinte(e: &Estados) -> u32 {
+    const DOBLE: u32 = 1 << 24;
+    let tiene = |n: u8| e.0.contains(&n);
+    let color = |r: u32, g: u32, b: u32| r | g << 8 | b << 16;
+    match (tiene(crate::hud::VENENO), tiene(HIELO), tiene(DESTRUCCION)) {
+        (true, true, _) => color(77, 255, 204) | DOBLE,
+        (true, false, golpe) => color(77, 255, 128) | if golpe { DOBLE } else { 0 },
+        (_, true, _) | (_, _, true) => color(77, 128, 255) | DOBLE,
+        _ => 0,
+    }
+}
+
+/// Con toda la luz, mire hacia donde mire.
+const PLENO: u32 = 1 << 25;
+const HIELO: u8 = 56;
+const DESTRUCCION: u8 = 86;
+
+/// Desde aqui, la fama es de asesino y sus armas se ven rojas.
+const ASESINO: u8 = 6;
+const ROJO: u32 = 255 | 26 << 8 | 26 << 16;
+
+/// Tine las mallas de los monstruos con males, y lo que llevan en las manos los asesinos; lo que se monta despues, tambien.
+fn tenir(
+    mut commands: Commands,
+    (catalogos, ficha): (Res<crate::actores::Catalogos>, Res<crate::combate::Ficha>),
+    actores: Query<(Entity, &Estados, Option<&Criatura>, Option<&crate::nombres::Fama>, Has<Heroe>)>,
+    hijos: Query<&Children>,
+    (cuelgan, padres): (Query<(), With<Colgante>>, Query<&ChildOf>),
+    mallas: Query<Option<&MeshTag>, With<Mesh3d>>,
+    mut tenidos: Local<HashSet<Entity>>,
+) {
+    for (e, estados, c, fama, heroe) in &actores {
+        let m = c.and_then(|c| catalogos.monstruos.de(c.numero));
+        // Los que llevan el cuerpo de un jugador no se tinen.
+        let cuerpo = match m.filter(|m| m.cuerpo != mu_datos::monstruos::Cuerpo::Jugador) {
+            None => 0,
+            Some(m) => match tinte(estados) {
+                0 if m.pleno => PLENO,
+                t => t,
+            },
+        };
+        let fama = if heroe { ficha.estado } else { fama.map_or(0, |f| f.0) };
+        let manos = if fama >= ASESINO || m.is_some_and(|m| m.asesino) {
+            ROJO
+        } else if m.is_some_and(|m| m.pleno) {
+            PLENO
+        } else {
+            0
+        };
+        if cuerpo | manos == 0 {
+            if !tenidos.remove(&e) {
+                continue;
+            }
+        } else {
+            tenidos.insert(e);
+        }
+        for h in hijos.iter_descendants(e) {
+            let Ok(ahora) = mallas.get(h) else { continue };
+            let t = if padres.iter_ancestors(h).take_while(|p| *p != e).any(|p| cuelgan.contains(p)) { manos } else { cuerpo };
+            if ahora.map_or(0, |m| m.value) != t {
+                commands.entity(h).insert(MeshTag::new(t));
+            }
+        }
+    }
+    tenidos.retain(|e| actores.contains(*e));
+}
+
+fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, mut todos: Query<&mut Estados>, red: Res<Red>, tiempo: Res<Time>) {
     for Recibido(m) in recibidos.read() {
         let ahora = tiempo.elapsed_secs();
         // El largo solo se usa para uno mismo, y trae el tiempo.
@@ -70,6 +141,13 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, red: 
         } else {
             continue;
         };
+        if let Some(mut e) = red.actor(quien & 0x7FFF).and_then(|e| todos.get_mut(e).ok()) {
+            if activo {
+                e.0.insert(cual);
+            } else {
+                e.0.remove(&cual);
+            }
+        }
         if quien & 0x7FFF != red.yo() {
             continue;
         }

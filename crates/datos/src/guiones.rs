@@ -59,6 +59,10 @@ pub trait Juego {
     fn claves(&self, _accion: i32) -> f32 {
         1.0
     }
+    /// Si lleva una mejora o un mal.
+    fn estado(&self, _n: i32, _de: De) -> bool {
+        false
+    }
     fn calca(&mut self, _c: Calca) {}
     fn aro(&mut self, _a: Aro) {}
     fn objeto(&mut self, _tipo: i32, _pos: [f32; 3], _angulo: [f32; 3]) {}
@@ -283,6 +287,7 @@ enum E {
     Borra(Box<E>, De, Box<E>),
     Busca(Box<E>, De, Box<E>),
     Cerca(Box<E>),
+    Estado(i32, De),
     Alumbra(Box<E>, Box<E>, Sitio),
     Claves,
     /// Un paso de la animacion, a una velocidad.
@@ -525,6 +530,7 @@ fn expresion(v: &Value) -> Option<E> {
         ))),
         "borra" => E::Borra(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "busca" => E::Busca(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "estado" => E::Estado(i32::try_from(arg(1)?.as_i64()?).ok()?, De::leer(arg(2)?)?),
         "cerca" => E::Cerca(caja(arg(1)?)?),
         "alumbra" => E::Alumbra(caja(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
         "claves" => E::Claves,
@@ -934,6 +940,7 @@ impl<J: Juego> Maquina<'_, J> {
                 let (t, s) = (self.val(t).i(), self.val(s).i());
                 N::I(i32::from(self.juego.busca(t, *de, s)))
             }
+            E::Estado(n, de) => N::I(i32::from(self.juego.estado(*n, *de))),
             E::Cerca(r) => {
                 let (r, o) = (self.val(r).f(), GUIONES.de_objeto.pos);
                 let lugar = [0, 1, 2].map(|k| self.lee(1, o + k));
@@ -1253,6 +1260,9 @@ pub struct Tipos {
     pub jugador: i32,
     /// Desde aqui van los modelos de los objetos, 512 por grupo.
     pub objeto: i32,
+    /// Lo que se ve al invocar una criatura.
+    pub circulo: i32,
+    pub invocacion: i32,
 }
 
 #[derive(Deserialize)]
@@ -1275,7 +1285,7 @@ struct Crudos {
     efectos: HashMap<i32, [Option<usize>; 4]>,
     modelos: HashMap<i32, String>,
     especies: HashMap<u16, i32>,
-    aparecen: HashMap<u16, usize>,
+    aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
     trozos: Vec<Value>,
     programas: Vec<Value>,
@@ -1427,7 +1437,7 @@ pub struct Guiones {
     /// El tipo de cada monstruo por su numero.
     especies: HashMap<u16, i32>,
     /// Lo que cuelga de un monstruo desde que aparece.
-    aparecen: HashMap<u16, usize>,
+    aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
     trozos: Vec<Trozo>,
     programas: Vec<Guion>,
@@ -1606,9 +1616,9 @@ impl Guiones {
         numero.and_then(|n| self.especies.get(&n)).copied().unwrap_or(self.tipos.jugador)
     }
 
-    /// Lo que se cuelga de un monstruo al aparecer.
-    pub fn aparece(&self, numero: u16) -> Option<&Guion> {
-        self.programa(self.aparecen.get(&numero).copied())
+    /// Lo que se cuelga de un monstruo al aparecer, y lo que se ve si nace entonces.
+    pub fn aparece(&self, numero: u16) -> [Option<&Guion>; 2] {
+        self.aparecen.get(&numero).map_or([None; 2], |p| p.map(|i| self.programa(i)))
     }
 
     /// Coloca los objetos que no estan en el archivo de un mapa.

@@ -308,19 +308,21 @@ impl Estilos {
     /// El estilo de un objeto que no tiene uno, pero cuyo efecto hace brillar una malla.
     pub fn de_efecto(&self, efecto: &str, valores: &Map<String, Value>) -> Option<Estilo> {
         let cero = Numero::Fijo(0.0);
-        let (mut malla, mut fuerza, mut corre) = (None, Numero::Fijo(1.0), [cero; 2]);
+        let (mut malla, mut fuerza, mut corre) = (None::<Mallas>, Numero::Fijo(1.0), [cero; 2]);
         for v in self.efectos.get(efecto)?.values_before.iter().filter(|v| se_dibuja(v.get("onlyWhen"))) {
             let numero = |k, sin| campo(v, valores, k).and_then(Numero::leer).unwrap_or(sin);
-            malla = campo(v, valores, "glowMesh").and_then(Malla::leer).or(malla);
+            let suya = |v: &Value| if v == "all" { Some(Mallas::Todas) } else { Malla::leer(v).map(|m| Mallas::Solo(vec![m])) };
+            malla = campo(v, valores, "glowMesh").and_then(suya).or(malla);
             fuerza = numero("glowStrength", fuerza);
             corre = [numero("scrollU", corre[0]), numero("scrollV", corre[1])];
         }
-        let m = vec![malla?];
+        let m = malla?;
+        let brilla = Capa { mallas: m.clone(), suma: true, brilla: m.clone(), fuerza, corre, ..Capa::simple(Tipo::Textura) };
         Some(Estilo {
-            capas: vec![
-                Capa { mallas: Mallas::Menos(m.clone()), ..Capa::simple(Tipo::Textura) },
-                Capa { mallas: Mallas::Solo(m), suma: true, fuerza, corre, ..Capa::simple(Tipo::Textura) },
-            ],
+            capas: match m {
+                Mallas::Solo(l) => vec![Capa { mallas: Mallas::Menos(l), ..Capa::simple(Tipo::Textura) }, brilla],
+                _ => vec![brilla],
+            },
         })
     }
 

@@ -344,6 +344,8 @@ fn llegar(
                 };
                 if z.suma_luz {
                     sumar_luz(&mut base);
+                    // Despues de la capa del suelo que se mezcla, este donde este.
+                    base.depth_bias = 500.0;
                 }
                 let poses = z.poses.map_or_else(|| sin_poses.clone(), |i| imagenes.add(i));
                 let h = objetos.add(MaterialObjeto { base, extension: Objeto { datos: z.datos, poses, luz: luz.clone() } });

@@ -65,7 +65,7 @@ pub fn experiencia_de(nivel: u16) -> u64 {
 }
 
 /// El estado que pone verde la vida.
-const VENENO: u8 = 55;
+pub const VENENO: u8 = 55;
 
 /// Lo que ensena la barra.
 fn datos(f: &Ficha, b: &Bolsa, veneno: bool, habilidades: (&MisHabilidades, &Saberes, &Atajos, &Catalogos)) -> Valor {

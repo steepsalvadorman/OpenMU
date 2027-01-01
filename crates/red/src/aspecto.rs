@@ -40,6 +40,12 @@ fn puesto(b: [u8; 3]) -> Option<Puesto> {
 impl Aspecto {
     pub const LARGO: usize = 27;
 
+    /// Las mejoras y los males que lleva: van detras de su aspecto.
+    pub fn estados(b: &[u8]) -> &[u8] {
+        let Some([n, resto @ ..]) = b.get(Self::LARGO..) else { return &[] };
+        resto.get(..usize::from(*n)).unwrap_or(resto)
+    }
+
     pub fn leer(b: &[u8]) -> Option<Self> {
         let [clase, marcas, resto @ ..] = b.first_chunk::<{ Self::LARGO }>()?;
         let (objetos, cola) = resto.as_chunks::<3>();

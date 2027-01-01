@@ -602,7 +602,12 @@ fn ordenes(
 ) {
     for o in recibidas.read() {
         match o.nombre.as_str() {
-            "decir" => hablar(&red, &o.resto),
+            // `{cerca}` es el numero del monstruo mas proximo.
+            "decir" => {
+                let yo = heroe.single_mut().map(|h| h.1.pos).unwrap_or_default();
+                let cerca = otros.iter().min_by(|a, b| a.0.pos.distance(yo).total_cmp(&b.0.pos.distance(yo))).map_or(0, |o| o.0.id);
+                hablar(&red, &o.resto.replace("{cerca}", &cerca.to_string()));
+            }
             "charla" => decir(&serde_json::json!(charla.avisos.iter().map(|l| &l.0).chain(charla.lineas.iter().map(|l| &l.0)).rev().take(8).collect::<Vec<_>>())),
             "habilidades" => decir(&serde_json::json!(mias.lista.iter().map(|(i, n)| (i, n, saberes.0.de(*n).map(|h| (h.nombre("es"), format!("{:?}", h.uso))))).collect::<Vec<_>>())),
             "elegir" => mias.elegida = o.resto.trim().parse().ok(),

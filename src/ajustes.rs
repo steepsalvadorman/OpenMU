@@ -143,11 +143,12 @@ fn esconder_hierba(a: Res<Ajustes>, nuevas: Query<(), Added<Hierba>>, mut hierba
     }
 }
 
-/// Con calidad baja los cuerpos no dejan sombra en el suelo.
-fn apagar_sombras(a: Res<Ajustes>, nuevas: Query<(), Added<crate::figuras::EnElSuelo>>, mut sombras: Query<&mut Visibility, With<crate::figuras::EnElSuelo>>) {
-    if a.is_changed() || !nuevas.is_empty() {
+/// Con calidad baja los cuerpos no dejan sombra en el suelo; en Icaro y en Kalima, nunca.
+fn apagar_sombras(a: Res<Ajustes>, terreno: Option<Res<crate::mapas::Terreno>>, nuevas: Query<(), Added<crate::figuras::EnElSuelo>>, mut sombras: Query<&mut Visibility, With<crate::figuras::EnElSuelo>>) {
+    if a.is_changed() || !nuevas.is_empty() || terreno.as_ref().is_some_and(|t| t.is_changed()) {
+        let sin = terreno.is_some_and(|t| t.lugar.mapas.iter().any(|m| matches!(m, 10 | 24..=29 | 36)));
         for mut v in &mut sombras {
-            v.set_if_neq(if a.calidad == Calidad::Baja { Visibility::Hidden } else { Visibility::Inherited });
+            v.set_if_neq(if sin || a.calidad == Calidad::Baja { Visibility::Hidden } else { Visibility::Inherited });
         }
     }
 }

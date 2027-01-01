@@ -26,6 +26,8 @@ const MEZCLA: f32 = 0.18;
 pub struct Colgado {
     pub archivo: String,
     pub hueso: usize,
+    /// El papel o el nombre del hueso en el modelo, que manda sobre su numero.
+    pub papel: Option<String>,
     /// Un giro antes de colocarlo, que solo cuenta si el lugar lo aplasta.
     pub dentro: Quat,
     /// Lugar en los ejes del hueso, que son los del MU.
@@ -222,6 +224,10 @@ impl Huesos {
         self.juntas.len()
     }
 
+    pub fn union(&self, papel: &str) -> Option<usize> {
+        self.fuente.figura.union(papel)
+    }
+
     pub fn llamada(&self, nombre: &str) -> Option<usize> {
         self.fuente.figura.huesos.iter().position(|h| h.nombre.eq_ignore_ascii_case(nombre))
     }
@@ -278,6 +284,10 @@ fn mirar(tiempo: Res<Time>, camara: Query<&GlobalTransform, (With<crate::camara:
 /// Lo que monta [`Figurante`]: cuelga de la entidad y se cambia entero.
 #[derive(Component)]
 struct Montaje;
+
+/// Cuelga de un cuerpo: las armas y las alas.
+#[derive(Component)]
+pub struct Colgante;
 
 #[derive(Clone)]
 enum Materia {
@@ -409,11 +419,19 @@ struct Taller<'a> {
     vivos: &'a mut Vivos,
 }
 
+/// Lo que se mezcla se dibuja despues del suelo y de los objetos del mapa.
+fn al_final(m: &mut StandardMaterial) {
+    if !matches!(m.alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) {
+        m.depth_bias = 1000.0;
+    }
+}
+
 impl Taller<'_> {
     /// Un material que quita luz en vez de sumarla.
     fn oscura(&mut self, mut m: StandardMaterial, capa: &Capa) -> Materia {
         pintar(&mut m, capa, 0.0);
         m.alpha_mode = AlphaMode::Multiply;
+        al_final(&mut m);
         let material = Materia::Reflejo(self.reflejos.add(ExtendedMaterial { base: m, extension: Reflejo { datos: DatosReflejo { modo: 10, recorta: 0 } } }));
         self.vivos.0.push((material.clone(), capa.clone()));
         material
@@ -421,6 +439,7 @@ impl Taller<'_> {
 
     /// La malla que suma luz de un monstruo: lleva la del suelo, mire hacia donde mire.
     fn iluminada(&mut self, mut m: StandardMaterial, capa: Option<&Capa>) -> Materia {
+        al_final(&mut m);
         if let Some(c) = capa {
             pintar(&mut m, c, 0.0);
         }
@@ -433,6 +452,7 @@ impl Taller<'_> {
     }
 
     fn capa(&mut self, mut m: StandardMaterial, capa: Option<&Capa>) -> Materia {
+        al_final(&mut m);
         if let Some(c) = capa {
             pintar(&mut m, c, 0.0);
         }
@@ -975,12 +995,14 @@ fn montar(
             }
         }
         for c in &f.colgados {
-            let Some(hueso) = juntas.get(c.hueso) else { continue };
+            let cual = c.papel.as_deref().and_then(|p| cuerpo.figura.union(p)).unwrap_or(c.hueso);
+            let Some(hueso) = juntas.get(cual) else { continue };
             // El modelo colgado trae su propio giro a los ejes del motor, que aqui sobra.
             let hueso = if c.dentro == Quat::IDENTITY { hueso } else { &commands.spawn((Montaje, c.lugar, Visibility::default(), ChildOf(*hueso))).id() };
             let lugar = if c.dentro == Quat::IDENTITY { c.lugar } else { Transform::from_rotation(c.dentro) };
             let lugar = lugar.with_rotation(lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
             commands.spawn((
+                Colgante,
                 Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, sombra: if c.lustre.is_some_and(|l| l.grupo == 12) { Sombra::Entera } else { Sombra::Ninguna }, ..default() },
                 Gesto { accion: c.accion, velocidad: c.velocidad, repite: true },
                 lugar,
