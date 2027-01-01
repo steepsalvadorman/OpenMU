@@ -452,6 +452,11 @@ impl Default for Azar {
 }
 
 impl Azar {
+    /// Otra serie, desde otro principio.
+    pub fn con(semilla: u32) -> Self {
+        Self(semilla.max(1).wrapping_mul(0x9E37_79B9) | 1)
+    }
+
     fn sigue(&mut self) -> u32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
@@ -994,6 +999,9 @@ pub struct Tipos {
     pub llamarada: i32,
     pub gota: i32,
     pub chispa: i32,
+    pub cinta: i32,
+    pub energia: i32,
+    pub resplandor: i32,
 }
 
 #[derive(Deserialize)]
@@ -1075,6 +1083,8 @@ pub struct CamposObjeto {
     pub angulo: usize,
     pub mezcla: usize,
     pub accion: usize,
+    /// El ojo izquierdo: de ahi cuelgan algunas estelas.
+    pub ojo: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -1165,6 +1175,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             angulo: o("Angle"),
             mezcla: o("BlendMesh"),
             accion: o("CurrentAction"),
+            ojo: o("EyeLeft"),
         },
         de_estela: CamposEstela {
             vive: t("Live"),

@@ -18,6 +18,7 @@ mod detalle;
 mod dialogos;
 mod combate;
 mod efectos;
+mod fauna;
 mod ejes;
 mod entrada;
 mod estados;
@@ -194,6 +195,7 @@ fn main() -> AppExit {
             entrada::EntradaPlugin,
             ventanas::VentanasPlugin,
             efectos::EfectosPlugin,
+            fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
             figuras::FigurasPlugin,

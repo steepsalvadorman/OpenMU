@@ -21,6 +21,14 @@ use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
 #[derive(Resource, Default)]
 pub struct LucesVivas(pub Vec<(Vec2, Vec3, i32)>);
 
+/// Lo que piden los animales del ambiente, que se mueven por su cuenta: donde esta cada uno, sus estelas y sus brillos.
+#[derive(Resource, Default)]
+pub struct Animados {
+    pub sitios: HashMap<Entity, [f32; 3]>,
+    pub estelas: Vec<(Entity, NaceEstela)>,
+    pub brillos: Vec<Brillo>,
+}
+
 /// Las luces vivas se suman a la luz pintada en el suelo (`AddTerrainLight`): iluminan el mapa, los objetos y a quien pasa.
 fn iluminar_suelo(luz: Option<Res<crate::mapas::LuzSuelo>>, mut vivas: ResMut<LucesVivas>, mut imagenes: ResMut<Assets<Image>>, mut encendido: Local<bool>) {
     let Some(luz) = luz else { return };
@@ -369,6 +377,7 @@ impl Plugin for EfectosPlugin {
         app.add_plugins(MaterialPlugin::<Chispero>::default())
             .insert_resource(Efectos::nuevo(datos))
             .init_resource::<LucesVivas>()
+            .init_resource::<Animados>()
             .add_systems(Update, (llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
             .add_systems(PostUpdate, (iluminar_suelo, pintar.after(crate::camara::seguir).before(TransformSystems::Propagate)));
     }
@@ -446,6 +455,7 @@ fn vivir(
     criaturas: Query<(Entity, &Criatura, &Actor, &Gesto, &Huesos, &GlobalTransform)>,
     lugares: Query<&GlobalTransform>,
     catalogos: Res<Catalogos>,
+    mut animados: ResMut<Animados>,
     mut efectos: ResMut<Efectos>,
     mut luces: ResMut<LucesVivas>,
     mut imagenes: ResMut<Assets<Image>>,
@@ -510,7 +520,15 @@ fn vivir(
     // Los monstruos y los vendedores.
     let donde = |h: Entity| lugares.get(h).ok().copied();
     let o = g.de_objeto;
-    e.criaturas.retain(|c, _| criaturas.contains(*c));
+    e.criaturas.retain(|c, _| criaturas.contains(*c) || animados.sitios.contains_key(c));
+    for (a, sitio) in &animados.sitios {
+        let suyo = e.criaturas.entry(*a).or_insert_with(|| g.objeto_nuevo());
+        poner(suyo, o.pos, *sitio);
+        poner(suyo, o.ojo, *sitio);
+        poner(suyo, o.luz, [1.0; 3]);
+    }
+    rayos.extend(animados.estelas.drain(..).map(|(a, n)| (n, Some(Dueno::Criatura(a)))));
+    escena.brillos.append(&mut animados.brillos);
     for (entidad, c, actor, gesto, huesos, lugar) in &criaturas {
         let Some(programa) = g.monstruo(e.mundo, c.numero) else { continue };
         let p = lugar.translation();
@@ -524,6 +542,8 @@ fn vivir(
             for (i, x) in [(o.vive, 1.0), (o.alfa, 1.0), (o.malla_oculta, -1.0), (o.mezcla, -1.0), (o.brillo, 1.0), (o.se_ve, 1.0), (o.escala, monstruo.map_or(1.0, |m| m.escala))] {
                 poner(&mut v, i, [x]);
             }
+            // Visto en el original: las llamas del Lich Maldito llevan toda la luz.
+            poner(&mut v, o.luz, [1.0; 3]);
             v
         });
         poner(suyo, o.pos, en_mu(p));
