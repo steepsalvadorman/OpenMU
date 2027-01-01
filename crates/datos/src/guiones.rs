@@ -12,6 +12,7 @@ pub trait Juego {
     /// Cuantos fotogramas del original (25 por segundo) dura este.
     fn paso(&self) -> f32;
     fn particula(&mut self, _p: Nace) {}
+    fn estela(&mut self, _e: NaceEstela) {}
     fn brillo(&mut self, _b: Brillo) {}
     /// Luz en el suelo: lugar, color y radio en casillas.
     fn luz(&mut self, _x: f32, _y: f32, _color: [f32; 3], _radio: i32) {}
@@ -54,6 +55,19 @@ pub struct Nace {
     pub angulo: [f32; 3],
     pub luz: [f32; 3],
     pub escala: f32,
+    pub con_dueno: bool,
+}
+
+/// Un rayo o una estela que nace (`CreateJoint`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NaceEstela {
+    pub tipo: i32,
+    pub sub: i32,
+    pub pos: [f32; 3],
+    pub destino: [f32; 3],
+    pub angulo: [f32; 3],
+    pub escala: f32,
+    pub clave: i32,
     pub con_dueno: bool,
 }
 
@@ -168,6 +182,9 @@ enum E {
     Dibujo(Box<E>, Sitio, Box<E>, Box<E>, Sitio, Vec<E>),
     Mezcla(u8),
     Velo(Box<[E; 6]>),
+    Estela(Box<([E; 4], [Sitio; 3], u8)>),
+    /// La ultima punta de una estela sigue a su cabeza; a veces deja otra detras.
+    Cola(Sitio, bool, usize, Box<E>),
     MallaLlamada(String),
     Pasada(Box<[E; 9]>),
     Nada,
@@ -378,8 +395,14 @@ fn expresion(v: &Value) -> Option<E> {
         "velo" => E::Velo(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?, expresion(arg(5)?)?, expresion(arg(6)?)?])),
         "mnom" => E::MallaLlamada(arg(1)?.as_str()?.to_owned()),
         "malla" => E::Pasada(Box::new(a.iter().skip(1).map(expresion).collect::<Option<Vec<_>>>()?.try_into().ok()?)),
-        // Todavia no se dibujan: estelas y efectos con modelo propio.
-        "junta" | "efecto" => E::Nada,
+        "junta" => E::Estela(Box::new((
+            [expresion(arg(1)?)?, expresion(arg(5)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?],
+            [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
+            u8::try_from(arg(6)?.as_u64()?).ok()?,
+        ))),
+        "cola" => E::Cola(sitio(arg(1)?)?, arg(2)?.as_i64()? == 1, usize::try_from(arg(3)?.as_u64()?).ok()?, caja(arg(4)?)?),
+        // Todavia no se dibujan: los efectos con modelo propio.
+        "efecto" => E::Nada,
         _ => return None,
     })
 }
@@ -696,6 +719,27 @@ impl<J: Juego> Maquina<'_, J> {
                 self.juego.velo(t, uv, [c, c >> 8, c >> 16].map(|c| (c & 255) as f32 / 255.0));
                 CERO
             }
+            E::Estela(e) => {
+                let ([tipo, sub, escala, clave], [pos, destino, angulo], dueno) = &**e;
+                let n = NaceEstela {
+                    tipo: self.val(tipo).i(),
+                    sub: self.val(sub).i(),
+                    pos: self.vector(pos),
+                    destino: self.vector(destino),
+                    angulo: self.vector(angulo),
+                    escala: self.val(escala).f(),
+                    clave: self.val(clave).i(),
+                    con_dueno: *dueno != 0,
+                };
+                self.juego.estela(n);
+                CERO
+            }
+            E::Cola(m, siempre, eje, doble) => {
+                let (m, doble) = (self.matriz(m), self.val(doble).si());
+                let deja = *siempre || self.lee(4, GUIONES.globales.deja_cola) != 0.0;
+                cola(self.yo, &m, deja, *siempre, *eje, doble);
+                CERO
+            }
             E::MallaLlamada(n) => N::I(self.juego.malla_llamada(n)),
             E::Pasada(p) => {
                 let [malla, banderas, alfa, brilla, fuerza, u, v, oculta, textura] = &**p;
@@ -865,6 +909,59 @@ impl<J: Juego> Maquina<'_, J> {
     }
 }
 
+/// Cuantos numeros ocupa un tramo de cola: cuatro esquinas.
+pub const TRAMO: usize = 12;
+
+/// `FollowTail` y `CreateTail`: mueve la ultima punta con la cabeza y, si toca, empuja la cola y deja una nueva.
+fn cola(yo: &mut [f32], m: &[f32; 12], deja: bool, siempre: bool, eje: usize, doble: bool) {
+    let c = GUIONES.de_estela;
+    let lee = |yo: &[f32], i: usize| yo.get(i).copied().unwrap_or(0.0);
+    if !siempre && let Some(d) = yo.get(c.tope_base).copied().zip(yo.get_mut(c.tope)) {
+        *d.1 = d.0;
+    }
+    let punta = |yo: &mut [f32]| {
+        let (medio, pos) = (lee(yo, c.escala) * 0.5, [0, 1, 2].map(|k| lee(yo, c.pos + k)));
+        let mut lados = [[0.0; 3]; 4];
+        for (k, (lado, signo)) in lados.iter_mut().zip([-medio, medio, -medio, medio]).enumerate() {
+            if let Some(l) = lado.get_mut(if k < 2 { 0 } else { eje }) {
+                *l = signo;
+            }
+        }
+        for (k, lado) in lados.into_iter().enumerate() {
+            let p = rotar(lado, m);
+            for (j, (p, q)) in p.into_iter().zip(pos).enumerate() {
+                if let Some(d) = yo.get_mut(c.cola + k * 3 + j) {
+                    *d = p + q;
+                }
+            }
+        }
+    };
+    if !deja && lee(yo, c.tramos) != 0.0 {
+        punta(yo);
+        return;
+    }
+    for vuelta in 0..if doble { 2 } else { 1 } {
+        let tramos = (lee(yo, c.tramos) + 1.0).min(lee(yo, c.tope) - 1.0);
+        if let Some(d) = yo.get_mut(c.tramos) {
+            *d = tramos;
+        }
+        let n = tramos.max(0.0) as usize * TRAMO;
+        if c.cola + n + TRAMO <= yo.len() {
+            yo.copy_within(c.cola..c.cola + n, c.cola + TRAMO);
+        }
+        punta(yo);
+        // La primera de las dos se queda a medio camino.
+        if doble && vuelta == 0 && tramos > 1.0 {
+            for k in 0..TRAMO {
+                let medio = (lee(yo, c.cola + k) + lee(yo, c.cola + TRAMO + k)) / 2.0;
+                if let Some(d) = yo.get_mut(c.cola + k) {
+                    *d = medio;
+                }
+            }
+        }
+    }
+}
+
 fn largo([x, y, z]: [f32; 3]) -> f32 {
     (x * x + y * y + z * z).sqrt()
 }
@@ -874,7 +971,7 @@ impl Guion {
         let a = v.as_array()?;
         let texto = v.to_string();
         let lleva = |n: &str| texto.contains(&format!("[\"{n}\""));
-        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz"].iter().any(|n| lleva(n)) })
+        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz", "junta"].iter().any(|n| lleva(n)) })
     }
 
     /// Ejecuta el programa. `entrada` son sus primeras variables.
@@ -888,14 +985,27 @@ impl Guion {
 
 // --- Las tablas ------------------------------------------------------------------------------------------------------
 
+/// Las clases que el dibujo trata de otra manera.
+#[derive(Deserialize, Debug, Default, Clone, Copy)]
+pub struct Tipos {
+    pub rayo: i32,
+    pub rayo_alto: i32,
+    pub fuerza: i32,
+    pub llamarada: i32,
+    pub gota: i32,
+    pub chispa: i32,
+}
+
 #[derive(Deserialize)]
 struct Crudos {
+    tipos: Tipos,
     campos: HashMap<String, HashMap<String, usize>>,
     tamano: HashMap<String, usize>,
     globales: HashMap<String, usize>,
     iniciales: Vec<f32>,
     texturas: HashMap<i32, String>,
     particulas: HashMap<i32, [Option<usize>; 3]>,
+    estelas: HashMap<i32, [Option<usize>; 2]>,
     mapas: HashMap<u16, HashMap<u8, [Option<usize>; 3]>>,
     clima: HashMap<u16, [Option<usize>; 2]>,
     velos: HashMap<u16, usize>,
@@ -921,6 +1031,28 @@ pub struct CamposParticula {
     pub se_mueve: usize,
     pub inicio: usize,
     pub fuerza: usize,
+}
+
+/// Donde guarda las suyas una estela.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct CamposEstela {
+    pub vive: usize,
+    pub tipo: usize,
+    pub textura: usize,
+    pub sub: usize,
+    pub mezcla: usize,
+    pub caras: usize,
+    pub escala: usize,
+    pub pos: usize,
+    pub luz: usize,
+    pub vida: usize,
+    pub repite: usize,
+    pub al_reves: usize,
+    pub clave: usize,
+    pub tramos: usize,
+    pub tope: usize,
+    pub tope_base: usize,
+    pub cola: usize,
 }
 
 /// Donde guarda las suyas un objeto.
@@ -962,19 +1094,25 @@ pub struct Globales {
     /// La luz del modelo que se dibuja y su malla que corre.
     pub luz_cuerpo: usize,
     pub corre: usize,
+    /// Si en este fotograma las estelas dejan un tramo nuevo.
+    pub deja_cola: usize,
 }
 
 /// Lo que nace, lo que se mueve y como se pinta.
 #[derive(Default)]
 pub struct Guiones {
+    pub tipos: Tipos,
     pub de_particula: CamposParticula,
     pub de_objeto: CamposObjeto,
+    pub de_estela: CamposEstela,
     pub globales: Globales,
     pub tamano_particula: usize,
     pub tamano_objeto: usize,
+    pub tamano_estela: usize,
     pub iniciales: Vec<f32>,
     texturas: HashMap<i32, String>,
     particulas: HashMap<i32, [Option<usize>; 3]>,
+    estelas: HashMap<i32, [Option<usize>; 2]>,
     mapas: HashMap<u16, HashMap<u8, [Option<usize>; 3]>>,
     clima: HashMap<u16, [Option<usize>; 2]>,
     velos: HashMap<u16, usize>,
@@ -990,10 +1128,11 @@ pub struct Guiones {
 static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
     let Ok(c) = serde_json::from_str::<Crudos>(include_str!("../reglas/efectos.json")) else { return Guiones::default() };
     let campo = |que: &str, n: &str| c.campos.get(que).and_then(|t| t.get(n)).copied().unwrap_or(usize::MAX / 2);
-    let (p, o) = (|n: &str| campo("particula", n), |n: &str| campo("objeto", n));
+    let (p, o, t) = (|n: &str| campo("particula", n), |n: &str| campo("objeto", n), |n: &str| campo("estela", n));
     let g = |n: &str| c.globales.get(n).copied().unwrap_or(usize::MAX / 2);
     let leidos: Vec<_> = c.programas.iter().map(Guion::leer).collect();
     Guiones {
+        tipos: c.tipos,
         de_particula: CamposParticula {
             vive: p("Live"),
             tipo: p("Type"),
@@ -1027,6 +1166,25 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             mezcla: o("BlendMesh"),
             accion: o("CurrentAction"),
         },
+        de_estela: CamposEstela {
+            vive: t("Live"),
+            tipo: t("Type"),
+            textura: t("TexType"),
+            sub: t("SubType"),
+            mezcla: t("RenderType"),
+            caras: t("RenderFace"),
+            escala: t("Scale"),
+            pos: t("Position"),
+            luz: t("Light"),
+            vida: t("LifeTime"),
+            repite: t("bTileMapping"),
+            al_reves: t("m_byReverseUV"),
+            clave: t("PKKey"),
+            tramos: t("NumTails"),
+            tope: t("MaxTails"),
+            tope_base: t("ReferenceMaxTails"),
+            cola: t("Tails"),
+        },
         globales: Globales {
             reloj: g("WorldTime"),
             paso: g("FPS_ANIMATION_FACTOR"),
@@ -1042,14 +1200,17 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             pulso: g("Time_Effect"),
             luz_cuerpo: g("BodyLight"),
             corre: g("StreamMesh"),
+            deja_cola: g("s_layTails"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),
+        tamano_estela: c.tamano.get("estela").copied().unwrap_or(0),
         rotos: leidos.iter().filter(|l| l.is_none()).count(),
         programas: leidos.into_iter().map(|l| l.unwrap_or(Guion { tope: 0, cuerpo: vec![], con_huesos: false, suelta: false })).collect(),
         iniciales: c.iniciales,
         texturas: c.texturas,
         particulas: c.particulas,
+        estelas: c.estelas,
         mapas: c.mapas,
         clima: c.clima,
         velos: c.velos,
@@ -1071,6 +1232,11 @@ impl Guiones {
     /// Como nace, se mueve y se pinta una clase de particula.
     pub fn particula(&self, tipo: i32) -> [Option<&Guion>; 3] {
         self.particulas.get(&tipo).map_or([None; 3], |p| p.map(|i| self.programa(i)))
+    }
+
+    /// Como nace y se mueve una clase de estela.
+    pub fn estela(&self, tipo: i32) -> Option<[Option<&Guion>; 2]> {
+        self.estelas.get(&tipo).map(|p| p.map(|i| self.programa(i)))
     }
 
     /// Lo que hace en cada fotograma un objeto de un mapa, lo que suelta cuando se ve y como empieza.
@@ -1119,11 +1285,6 @@ impl Guiones {
     pub fn textura(&self, mundo: u16, tipo: i32) -> Option<(&str, bool)> {
         let suya = self.propias.get(&mundo).and_then(|t| t.get(&tipo));
         suya.map(|t| (t.as_str(), true)).or_else(|| self.texturas.get(&tipo).map(|t| (t.as_str(), t.contains('*'))))
-    }
-
-    /// El numero de la textura que se lee de un archivo.
-    pub fn tipo_de(&self, archivo: &str) -> i32 {
-        self.texturas.iter().find(|(_, t)| t.ends_with(archivo)).map_or(-1, |(t, _)| *t)
     }
 
     /// La memoria de un objeto recien creado (`CreateObject`).

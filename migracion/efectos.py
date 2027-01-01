@@ -136,7 +136,10 @@ _i = _s.index("} PARTICLE;")
 PARTICULA = campos(_s[_s.rindex("typedef struct", 0, _i):_i])
 _s = TEXTOS["Engine/Object/w_ObjectInfo.h"]
 OBJETO = campos(_s[_s.index("class OBJECT"):])
-CAPAS = {"PARTICLE": PARTICULA, "OBJECT": OBJETO}
+_s = TEXTOS["Core/Globals/_struct.h"]
+_i = _s.index("} JOINT;")
+ESTELA = campos(_s[_s.rindex("typedef struct", 0, _i):_i])
+CAPAS = {"PARTICLE": PARTICULA, "OBJECT": OBJETO, "JOINT": ESTELA}
 
 SUELTAS = {}
 GLOBALES = {}
@@ -153,7 +156,7 @@ def nueva_global(nombre, entero, dims, inicial=0):
     return GLOBALES[nombre]
 
 
-for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, [])):
+for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, []), ("s_layTails", 1, [])):
     nueva_global(_n, _e, _d)
 
 
@@ -534,7 +537,7 @@ class Traductor:
                 if nombre == "iMap":
                     defecto = "gMapManager.WorldActive"
                 arg = cpp.Analizador(defecto).expresion()
-            if tipo in ("vec3_t", "OBJECT", "BMD", "PARTICLE", "CHARACTER", "DrawLook") or pun or dims:
+            if tipo in ("vec3_t", "OBJECT", "BMD", "PARTICLE", "JOINT", "CHARACTER", "DrawLook") or pun or dims:
                 try:
                     nuevo[nombre] = self.cosa(arg)
                 except NoSe:
@@ -614,6 +617,28 @@ class Traductor:
     def f_MovePosition(self, a):
         return ["mueve", self.ref(a[0]), self.ref(a[1]), self.ref(a[2])]
 
+    # Las colas de las estelas: lo que se mueve la ultima punta y si deja otra nueva.
+    def cola(self, a, siempre, eje):
+        return ["cola", self.ref(a[1]), siempre, eje, self.val(a[2]) if eje == 2 and len(a) > 2 else 0]
+
+    def f_FollowTail(self, a):
+        return self.cola(a, 0, 2)
+
+    def f_CreateTail(self, a):
+        return self.cola(a, 1, 2)
+
+    def eje(self, a):
+        v = self.val(a[2])
+        if not isinstance(v, int):
+            raise NoSe("eje de la cola")
+        return 2 if v == 0 else 1
+
+    def f_FollowTailAxis(self, a):
+        return self.cola(a[:2], 0, self.eje(a))
+
+    def f_CreateTailAxis(self, a):
+        return self.cola(a[:2], 1, self.eje(a))
+
     # Lo que hace el juego
     def dueno(self, e):
         if e is None or cte(e) == 0:
@@ -636,7 +661,7 @@ class Traductor:
         return ["luz", self.val(a[0]), self.val(a[1]), self.ref(a[2]), self.val(a[3])]
 
     def f_CreateJoint(self, a):
-        return ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0]
+        return ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0, self.val(a[7]) if len(a) > 7 else -1]
 
     def f_CreateJointFpsChecked(self, a):
         return ["y", ["fps", 1], self.f_CreateJoint(a)]
@@ -1089,6 +1114,41 @@ def particulas():
 
 CON_NOMBRE = {n: h for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"] for n, h in m.get("namedBones", {}).items()}
 
+def estelas():
+    """{tipo: [crear, mover]} de las estelas y los rayos."""
+    crear, archivo = arbol("CreateJoint")
+    dentro = buscar(crear, lambda a: a[0] == "si" and a[1] == ["un", "!", [".", ["id", "o"], "Live"]])[2]
+    mover = [x for x in FUNCIONES["MoveJoint"] if x[0] == "MoveJoint"][0]
+    mover = cpp.analizar(mover[3])
+    tipos = set()
+    for arb in (dentro, mover):
+        def mira(a):
+            if isinstance(a, list):
+                if a and a[0] == "switch":
+                    tipos.update(v for x in (a[2][1] if a[2][0] == "bloque" else []) if x[0] == "case" and x[1] and (v := cte(x[1])) is not None and v > 20000)
+                for x in a:
+                    mira(x)
+        mira(arb)
+    r = {}
+    for t in sorted(tipos):
+        ps = []
+        for cuerpo, que in ((dentro, 0), (mover, 1)):
+            T = Traductor(tipo=t, capa="JOINT", mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+            T.archivo.append(archivo)
+            yo = Obj(YO, "JOINT")
+            T.sabidas |= {"o": yo, "Target": Obj(DUENO, "OBJECT"), "Type": t, "vPriorColor": 0, "SkillIndex": 0, "SkillSerialNum": 0, "sTargetindex": -1, "iChaIndex": -1}
+            if que == 0:
+                for n, e, d in (("Position", 0, [3]), ("TargetPosition", 0, [3]), ("Angle", 0, [3]), ("SubType", 1, []), ("Scale", 0, []), ("PKKey", 1, []), ("i", 1, [])):
+                    T.local(n, e, d)
+            else:
+                T.local("iIndex", 1, [])
+            a = []
+            T.sentencia(["bloque", cuerpo[1] if cuerpo[0] == "bloque" else cuerpo], a)
+            ps.append(guardar(a, T.tope))
+        r[t] = ps
+    return r
+
+
 # Lo que hace `MoveLeaves` con cada hoja: crearla o moverla, y `RenderLeaves` al pintarla.
 CLIMA = {
     "crear": """Vector(1.f, 1.f, 1.f, o->Light); if (CreateDevilSquareRain(o, i)) return 1; if (CreateChaosCastleRain(o, i)) return 1; if (CreateLorenciaLeaf(o)) return 1; if (CreateHeavenRain(o, i)) return 1;
@@ -1250,11 +1310,14 @@ if __name__ == "__main__":
                 propias[w] = suyas
     print("dibujos", {k: len(v) for k, v in mallas.items()}, file=sys.stderr)
     print("mapas", len(mapas), "climas", sorted(climas), "velos", sorted(velos), "programas", len(PROGRAMAS), file=sys.stderr)
+    colas = estelas()
+    print("estelas", len(colas), "programas", len(PROGRAMAS), file=sys.stderr)
     bichos = monstruos()
     print("monstruos", len(bichos), "programas", len(PROGRAMAS), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    salida = {"campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "programas": PROGRAMAS}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0))}
+    salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values())},
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "estelas": colas, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):

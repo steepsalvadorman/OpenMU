@@ -14,7 +14,7 @@ use bevy::{
     render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor, SpecializedMeshPipelineError},
     shader::ShaderRef,
 };
-use mu_datos::{Figura, Mapa, Textura, guiones::{Brillo, Dibujo, Guion, Guiones, Juego, Memoria, Nace, guiones, matriz, rotar}, mapa::CASILLA};
+use mu_datos::{Figura, Mapa, Textura, guiones::{Brillo, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEstela, TRAMO, guiones, matriz, rotar}, mapa::CASILLA};
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::Arc};
 
 /// La luz que se suma al suelo durante este fotograma: lugar en casillas, color y radio. Se vacia al usarla.
@@ -148,6 +148,13 @@ struct Particula {
     dueno: Option<Dueno>,
 }
 
+/// Un rayo o una estela: la cola que deja algo al moverse.
+struct Estela {
+    tipo: i32,
+    yo: Vec<f32>,
+    dueno: Option<Dueno>,
+}
+
 /// Una textura de efecto, ya leida.
 #[derive(Clone)]
 struct Dibujada {
@@ -169,6 +176,7 @@ pub struct Efectos {
     /// La de cada monstruo que esta a la vista.
     criaturas: HashMap<Entity, Vec<f32>>,
     particulas: Vec<Particula>,
+    estelas: Vec<Estela>,
     hojas: Vec<Vec<f32>>,
     texturas: HashMap<i32, Option<Dibujada>>,
     brillos: Vec<Brillo>,
@@ -180,6 +188,7 @@ pub struct Efectos {
 /// Cuantas particulas caben, como en el original.
 const MUCHAS: usize = 3000;
 const HOJAS: usize = 200;
+const ESTELAS: usize = 500;
 
 /// Quien ejecuta un programa, para saber donde estan sus huesos.
 #[derive(Clone, Copy)]
@@ -201,6 +210,7 @@ struct Escena<'a> {
     quien: Quien<'a>,
     texturas: &'a HashMap<i32, Option<Dibujada>>,
     nacen: Vec<Nace>,
+    rayos: Vec<NaceEstela>,
     brillos: Vec<Brillo>,
     luces: &'a mut Vec<(Vec2, Vec3, i32)>,
     dibujos: Vec<(Dibujo, u8)>,
@@ -213,6 +223,9 @@ impl Juego for Escena<'_> {
     }
     fn particula(&mut self, p: Nace) {
         self.nacen.push(p);
+    }
+    fn estela(&mut self, e: NaceEstela) {
+        self.rayos.push(e);
     }
     fn brillo(&mut self, b: Brillo) {
         self.brillos.push(b);
@@ -312,6 +325,7 @@ impl Efectos {
             suyas: vec![],
             criaturas: HashMap::new(),
             particulas: vec![],
+            estelas: vec![],
             hojas: vec![],
             texturas: HashMap::new(),
             brillos: vec![],
@@ -369,6 +383,7 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
         commands.entity(grupo).despawn();
     }
     e.particulas.clear();
+    e.estelas.clear();
     e.hojas.clear();
     // Las que son de un mapa cambian con el: se vuelven a leer.
     let (antes, ahora) = (e.mundo, mundo_de(&t.lugar.mapas));
@@ -405,7 +420,7 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
         poner(&mut yo, o.angulo, x.angulo);
         if let Some(crear) = crear {
             let [a, b, d] = x.angulo;
-            let mut escena = Escena { velos: vec![], paso: 1.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], brillos: vec![], luces: &mut luces, dibujos: vec![], mezcla: SUMA };
+            let mut escena = Escena { velos: vec![], paso: 1.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], rayos: vec![], brillos: vec![], luces: &mut luces, dibujos: vec![], mezcla: SUMA };
             crear.correr(&mut escena, &mut e.memoria, &mut yo, None, &[px, py, pz, a, b, d, x.escala]);
         }
         nuevas.push((c, yo));
@@ -461,7 +476,7 @@ fn vivir(
         mapa: &terreno.mapa,
         quien: Quien::Nadie,
         texturas: &e.texturas,
-        nacen: vec![],
+        nacen: vec![], rayos: vec![],
         brillos: vec![],
         luces: &mut luces.0,
         dibujos: vec![],
@@ -469,6 +484,7 @@ fn vivir(
     };
     // Los objetos: lo que hacen siempre y lo que sueltan cuando se ven.
     let mut nacidas: Vec<(Nace, Option<Dueno>)> = vec![];
+    let mut rayos: Vec<(NaceEstela, Option<Dueno>)> = vec![];
     for (i, (cosa, suyo)) in e.cosas.iter().zip(&mut e.suyas).enumerate() {
         if cosa.casilla.distance_squared(casilla) > LEJOS * LEJOS {
             poner(suyo, g.de_objeto.se_ve, [0.0]);
@@ -486,6 +502,7 @@ fn vivir(
         }
         escena.quien = Quien::Nadie;
         nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Cosa(i)))));
+        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Cosa(i)))));
     }
 
     // Los monstruos y los vendedores.
@@ -515,6 +532,7 @@ fn vivir(
         programa.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
         escena.quien = Quien::Nadie;
         nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Criatura(entidad)))));
+        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(Dueno::Criatura(entidad)))));
     }
 
     // Las particulas que ya estaban.
@@ -527,8 +545,45 @@ fn vivir(
             mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[]);
         }
         nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
+        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
     }
     e.particulas.retain(|p| leer(&p.yo, f.vive) != 0.0);
+
+    // Las estelas que ya estaban.
+    let s = g.de_estela;
+    for (i, p) in e.estelas.iter_mut().enumerate() {
+        let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas);
+        if p.dueno.is_some() && dueno.is_none() {
+            poner(&mut p.yo, s.vive, [0.0]);
+            continue;
+        }
+        escena.quien = match p.dueno {
+            Some(Dueno::Criatura(c)) => criaturas.get(c).map_or(Quien::Nadie, |c| Quien::Criatura(c.4, &donde)),
+            Some(Dueno::Cosa(i)) => e.cosas.get(i).map_or(Quien::Nadie, Quien::Cosa),
+            None => Quien::Nadie,
+        };
+        if let Some([_, Some(mover)]) = g.estela(p.tipo) {
+            mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[i as f32]);
+        }
+        escena.quien = Quien::Nadie;
+        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
+        rayos.extend(escena.rayos.drain(..).map(|n| (n, n.con_dueno.then_some(p.dueno).flatten())));
+    }
+    e.estelas.retain(|p| leer(&p.yo, s.vive) != 0.0);
+    for (n, dueno) in rayos {
+        let Some([Some(crear), _]) = g.estela(n.tipo) else { continue };
+        if e.estelas.len() >= ESTELAS {
+            break;
+        }
+        let mut p = Estela { tipo: n.tipo, yo: vec![0.0; g.tamano_estela], dueno };
+        poner(&mut p.yo, s.tipo, [n.tipo as f32]);
+        let ([x, y, z], [dx, dy, dz], [a, b, c]) = (n.pos, n.destino, n.angulo);
+        let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas);
+        crear.correr(&mut escena, &mut e.memoria, &mut p.yo, de, &[x, y, z, dx, dy, dz, a, b, c, n.sub as f32, n.escala, n.clave as f32, e.estelas.len() as f32]);
+        nacidas.extend(escena.nacen.drain(..).map(|n| (n, n.con_dueno.then_some(dueno).flatten())));
+        escena.rayos.clear();
+        e.estelas.push(p);
+    }
 
     clima(g, e.mundo, paso, &mut e.memoria, &mut e.hojas, &mut escena);
     nacidas.extend(escena.nacen.drain(..).map(|n| (n, None)));
@@ -555,7 +610,7 @@ fn vivir(
     (e.brillos, e.velos) = (escena.brillos, escena.velos);
 
     // Las texturas que se van a necesitar.
-    let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).collect();
+    let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).chain(e.estelas.iter().map(|p| leer(&p.yo, s.textura) as i32)).collect();
     tipos.extend(e.hojas.iter().map(|h| leer(h, f.tipo) as i32));
     tipos.extend(e.velos.iter().map(|v| v.0));
     tipos.sort_unstable();
@@ -656,7 +711,7 @@ fn pintar(
     let mut juntos: HashMap<(i32, u8), Cuadros> = HashMap::new();
     if let Some(t) = terreno {
         let mut sin_luces = vec![];
-        let mut escena = Escena { velos: vec![], paso: 0.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], brillos: vec![], luces: &mut sin_luces, dibujos: vec![], mezcla: SUMA };
+        let mut escena = Escena { velos: vec![], paso: 0.0, segundos: 0.0, mapa: &t.mapa, quien: Quien::Nadie, texturas: &e.texturas, nacen: vec![], rayos: vec![], brillos: vec![], luces: &mut sin_luces, dibujos: vec![], mezcla: SUMA };
         let f = g.de_particula;
         for (i, p) in e.particulas.iter_mut().enumerate() {
             let Some(d) = e.texturas.get(&(leer(&p.yo, f.textura) as i32)).and_then(Option::as_ref) else { continue };
@@ -685,6 +740,9 @@ fn pintar(
             juntos.entry((d.textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen)).cuadro(p, uv, c);
         }
         hojear(g, e, (derecha, arriba, origen), &mut juntos);
+        for p in &e.estelas {
+            estelar(g, p, e.reloj, origen, &mut juntos);
+        }
         // `RenderBitmapUV`: lo que tapa la pantalla entera, pegado a la camara.
         if let Projection::Perspective(l) = lente {
             let cerca = l.near * 1.5;
@@ -723,6 +781,91 @@ fn pintar(
     }
 }
 
+/// `DescribeJoint`: una cola son tramos seguidos, con una cara tumbada y otra de pie.
+fn estelar(g: &Guiones, p: &Estela, reloj: f32, origen: Vec3, juntos: &mut HashMap<(i32, u8), Cuadros>) {
+    let es = |t: i32| p.tipo == t;
+    let (s, yo) = (g.de_estela, &p.yo);
+    let (sub, tramos, tope, caras) = (leer(yo, s.sub) as i32, leer(yo, s.tramos), leer(yo, s.tope), leer(yo, s.caras) as i32);
+    if tramos <= 0.0 || caras == 0 {
+        return;
+    }
+    let (rayo, fuerza, llama) = (es(g.tipos.rayo) || es(g.tipos.rayo_alto), es(g.tipos.fuerza), es(g.tipos.llamarada) && (matches!(sub, 0..=4) || matches!(sub, 11..=13)));
+    let repite = leer(yo, s.repite) != 0.0;
+    let al_reves = leer(yo, s.al_reves) as i32;
+    let mezcla = match leer(yo, s.mezcla) as i32 {
+        1 => RECORTE,
+        2 => RESTA,
+        3 => SUAVE,
+        _ => SUMA,
+    };
+    let textura = leer(yo, s.textura) as i32;
+    let corre = reloj.fract();
+    let luz = tres(yo, s.luz);
+    let esquina = |j: usize, k: usize| tres(yo, s.cola + j * TRAMO + k * 3);
+    // Un tramo que aun no tiene sitio no se dibuja (`IsValidTailQuad`).
+    let vale = |j: usize| (Vec3::from(esquina(j, 0)) + Vec3::from(esquina(j, 1))).length_squared() >= 4.0;
+    let destino = juntos.entry((textura, mezcla)).or_insert_with(|| Cuadros::nuevo(origen));
+    for j in 0..tramos as usize {
+        if !vale(j) || !vale(j + 1) {
+            continue;
+        }
+        let n = j as f32;
+        let partes = |j: f32| {
+            let mut u = if repite {
+                (tramos - j) / 16.0
+            } else if al_reves == 3 {
+                1.0 - j / (tope - 1.0)
+            } else {
+                (tramos - j) / (tope - 1.0)
+            };
+            if rayo {
+                u = u * 2.0 - corre;
+            }
+            if llama {
+                u = (tramos - j) / ((tope - 1.0) / 2.0).floor().max(1.0) - corre;
+            }
+            if repite { u * 2.0 - corre * 2.0 } else { u }
+        };
+        let (mut u1, mut u2) = (partes(n), partes(n + 1.0));
+        let cuanto = |c: f32| luz.map(|l| (l * c).clamp(0.0, 1.0));
+        let [r, g, b] = if fuerza && sub == 0 {
+            [(tope - n) / tope * 2.0 * luz[0]; 3].map(|l| l.clamp(0.0, 1.0))
+        } else if es(g.tipos.rayo_alto) && sub == 0 {
+            // Una luz que baja por el rayo: lo que ya paso se queda encendido.
+            let punta = luz[2];
+            let v = if punta as usize == j { punta - n } else if (punta as usize) < j { 0.0 } else { 0.7 };
+            [v; 3]
+        } else if llama {
+            cuanto((tramos - 1.0 - n) / tope * 2.0)
+        } else if fuerza && sub == 1 {
+            cuanto((1.0 - (tramos - n) / tramos) * 2.0)
+        } else {
+            cuanto(1.0)
+        };
+        let (mut v1, mut v2) = (0.0, 1.0);
+        match al_reves {
+            1 => (v1, v2) = (1.0, 0.0),
+            2 => (u1, u2) = (1.0 - u1, 1.0 - u2),
+            _ => {}
+        }
+        let punto = |j: usize, k: usize| {
+            let [x, y, z] = esquina(j, k);
+            pos(x, y, z)
+        };
+        let color = [r, g, b, 1.0];
+        if caras & 1 != 0 && !(fuerza && sub == 0) {
+            destino.cuadro([punto(j, 2), punto(j, 3), punto(j + 1, 3), punto(j + 1, 2)], [[u1, v2], [u1, v1], [u2, v1], [u2, v2]], color);
+        }
+        if caras & 2 != 0 || (fuerza && sub == 0) {
+            if rayo {
+                u1 += corre * 2.0;
+                u2 += corre * 2.0;
+            }
+            destino.cuadro([punto(j, 0), punto(j, 1), punto(j + 1, 1), punto(j + 1, 0)], [[u1, v1], [u1, v2], [u2, v2], [u2, v1]], color);
+        }
+    }
+}
+
 /// La malla de una textura y una mezcla.
 #[derive(Component)]
 struct Grupo;
@@ -733,7 +876,7 @@ fn hojear(g: &Guiones, e: &Efectos, (derecha, arriba, origen): (Vec3, Vec3, Vec3
     let caos = matches!(e.mundo, 18..=23 | 53);
     let copos = matches!(e.mundo, 2 | 57 | 58 | 62);
     let mezcla = if copos || matches!(e.mundo, 7 | 10 | 30 | 42 | 63 | 66 | 69..=71 | 79) { SUMA } else { RECORTE };
-    let (gota, chispa) = (g.tipo_de("rain01.tga"), g.tipo_de("firesnuff.jpg"));
+    let (gota, chispa) = (g.tipos.gota, g.tipos.chispa);
     for h in e.hojas.iter().filter(|h| leer(h, f.vive) != 0.0) {
         let tipo = leer(h, f.tipo) as i32;
         let Some(t) = e.texturas.get(&tipo).and_then(Option::as_ref) else { continue };
