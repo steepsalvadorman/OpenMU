@@ -1,5 +1,6 @@
 //! Viajar entre mapas: se prepara el nuevo en segundo plano y se entrega de una vez.
 
+use crate::idioma::frase;
 use crate::{
     efectos::{Fuego, Humo},
     preparar::{self, Capa, DatosObjeto, Preparado},
@@ -203,7 +204,7 @@ fn llegar(
         Ok(p) => p,
         Err(e) => {
             error!("{}: {e}", viaje.lugar.nombre);
-            carga.error = Some(format!("{}: no se puede abrir", viaje.lugar.nombre));
+            carga.error = Some(frase!("{}: no se puede abrir", "{}: cannot be opened", viaje.lugar.nombre));
             return;
         }
     };

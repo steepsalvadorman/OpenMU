@@ -1,5 +1,6 @@
 //! La conversacion con el servidor: entrar, elegir personaje y mantener el mapa al dia.
 
+use crate::idioma::{di, frase};
 use crate::{
     actores::{Actor, Andar, Criatura, Heroe, Jugador},
     mapas::{Llegada, Lugares, Terreno, Viajar},
@@ -180,7 +181,7 @@ fn pedir(mut commands: Commands, mut pedidos: MessageReader<PedirEntrada>, servi
     if ya.is_some() {
         return;
     }
-    aviso.0 = "Conectando...".into();
+    aviso.0 = di("Conectando...", "Connecting...").into();
     let s = servidor.clone();
     // Conectar espera a la red: va en su propio hilo y no ocupa los del motor.
     let (envia, recibe) = std::sync::mpsc::channel();
@@ -188,7 +189,7 @@ fn pedir(mut commands: Commands, mut pedidos: MessageReader<PedirEntrada>, servi
         let _ = envia.send(sesion::conectar(&s.direccion, s.puerto, None));
     });
     if let Err(e) = hilo {
-        aviso.0 = format!("No se pudo conectar: {e}");
+        aviso.0 = frase!("No se pudo conectar: {e}", "Could not connect: {e}");
         return;
     }
     let tarea = AsyncComputeTaskPool::get().spawn(async move {
@@ -209,12 +210,12 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
     let b = match r {
         Ok(b) => b,
         Err(e) => {
-            aviso.0 = format!("No se pudo conectar: {e}");
+            aviso.0 = frase!("No se pudo conectar: {e}", "Could not connect: {e}");
             return;
         }
     };
     let Some(m) = sesion::entrar(&c.usuario, &c.clave, tiempo.elapsed().as_millis() as u32) else {
-        aviso.0 = "La cuenta admite 10 letras, y la clave, 20".into();
+        aviso.0 = di("La cuenta admite 10 letras, y la clave, 20", "The account allows 10 letters, and the password, 20").into();
         return;
     };
     let red = Red {
@@ -227,28 +228,28 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
         velocidad: (0, 0),
     };
     red.enviar(m);
-    aviso.0 = "Entrando...".into();
+    aviso.0 = di("Entrando...", "Entering...").into();
     commands.insert_resource(red);
 }
 
 /// Lo que responde el servidor a la cuenta, en palabras.
 fn motivo(r: u8) -> &'static str {
     match r {
-        0 => "La clave no es correcta",
-        2 => "Esa cuenta no existe",
-        3 => "Esa cuenta ya está conectada",
-        4 => "El servidor está lleno",
-        5 | 14 => "La cuenta está bloqueada",
-        6 => "El servidor pide otra versión del juego",
-        8 => "Demasiados intentos",
-        _ => "El servidor no permite entrar",
+        0 => di("La clave no es correcta", "The password is not correct"),
+        2 => di("Esa cuenta no existe", "That account does not exist"),
+        3 => di("Esa cuenta ya está conectada", "That account is already connected"),
+        4 => di("El servidor está lleno", "The server is full"),
+        5 | 14 => di("La cuenta está bloqueada", "The account is blocked"),
+        6 => di("El servidor pide otra versión del juego", "The server needs another game version"),
+        8 => di("Demasiados intentos", "Too many attempts"),
+        _ => di("El servidor no permite entrar", "The server does not allow you to enter"),
     }
 }
 
 fn elegir(mut pedidos: MessageReader<ElegirPersonaje>, personajes: Res<Personajes>, mut red: ResMut<Red>, mut aviso: ResMut<Aviso>) {
     let Some(ElegirPersonaje(nombre)) = pedidos.read().last() else { return };
     let Some(f) = personajes.0.iter().find(|p| p.nombre == *nombre) else {
-        aviso.0 = format!("No hay ningún personaje llamado {nombre}");
+        aviso.0 = frase!("No hay ningún personaje llamado {nombre}", "There is no character named {nombre}");
         return;
     };
     red.elegido = Some(f.clone());
@@ -351,7 +352,7 @@ fn atender(
             Some(Ok(m)) => m,
             Some(Err(e)) => {
                 warn!("Conexion terminada: {e}");
-                aviso.0 = format!("Conexión terminada: {e}");
+                aviso.0 = frase!("Conexión terminada: {e}", "Connection closed: {e}");
                 for e in red.actores.values() {
                     commands.entity(*e).try_despawn();
                 }
@@ -402,7 +403,7 @@ fn atender(
             personajes.0.push(Ficha { nombre: c.character_name(), nivel: c.level(), aspecto });
             aviso.0.clear();
         } else if juego::CharacterCreationFailed::leer(&m).is_some() {
-            aviso.0 = "No se pudo crear: el nombre ya existe o no es válido".into();
+            aviso.0 = di("No se pudo crear: el nombre ya existe o no es válido", "It could not be created: the name is taken or not valid").into();
         } else if let Some(i) = juego::CharacterInformationExtended::leer(&m) {
             red.velocidad = (i.attack_speed(), i.magic_speed());
             let (x, y) = (i.x(), i.y());

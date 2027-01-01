@@ -1,7 +1,7 @@
 //! Dibuja las pantallas originales que interpreta `mu-rml`: convierte sus cajas en nodos del motor.
 
 use crate::{figuras::Figuras, guion::{Orden, decir}, ventanas::Tapa};
-use bevy::{picking::hover::Hovered, prelude::*, text::{Justify, LineHeight, LineBreak}};
+use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{Justify, LineHeight, LineBreak}};
 use mu_rml::{Caja, Contenido, Estilo, Pantalla, Recorte, Valor, evaluar};
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
@@ -70,6 +70,7 @@ pub struct Pantallas {
     carpeta: PathBuf,
     tema: String,
     leidas: HashMap<&'static str, Option<Pantalla>>,
+    bajadas: HashMap<(&'static str, u8), f32>,
 }
 
 #[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
@@ -84,7 +85,11 @@ pub struct PantallasPlugin;
 impl Plugin for PantallasPlugin {
     fn build(&self, app: &mut App) {
         let carpeta = app.world().resource::<crate::Datos>().0.join("Interface/RmlUi");
-        app.insert_resource(Pantallas { carpeta, tema: "legacy".into(), leidas: HashMap::new() })
+        app.insert_resource(Pantallas { carpeta, tema: "legacy".into(), leidas: HashMap::new(), bajadas: HashMap::new() })
+            .init_resource::<RuedaTomada>()
+            .add_observer(tirar)
+            .add_systems(PreUpdate, rodar.after(bevy::picking::PickingSystems::Hover))
+            .add_systems(PostUpdate, seguir_listas.after(bevy::ui::UiSystems::Layout))
             .add_message::<Suceso>()
             .add_observer(pulsar)
             .add_observer(apretar)
@@ -275,7 +280,9 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
         Some("stretch") => Some(AlignItems::Stretch),
         _ => None,
     };
-    let recorta = |k: &str| match e.get(k).or_else(|| e.get("overflow")).map(String::as_str) {
+    // `overflow` lleva uno o dos valores: a lo ancho y a lo alto.
+    let general = |i: usize| e.get("overflow").and_then(|o| o.split_whitespace().nth(i).or_else(|| o.split_whitespace().next()));
+    let recorta = |k: &str, i: usize| match e.get(k).map(String::as_str).or_else(|| general(i)) {
         Some("hidden") => OverflowAxis::Clip,
         Some("auto" | "scroll") => OverflowAxis::Scroll,
         _ => OverflowAxis::Visible,
@@ -307,7 +314,7 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
             if ancho == UiRect::all(Val::Px(0.0)) { corto } else { ancho }
         },
         box_sizing: if es("box-sizing", "border-box") { BoxSizing::BorderBox } else { BoxSizing::ContentBox },
-        overflow: Overflow { x: recorta("overflow-x"), y: recorta("overflow-y") },
+        overflow: Overflow { x: recorta("overflow-x", 0), y: recorta("overflow-y", 1) },
         flex_direction: match e.get("flex-direction").map(String::as_str) {
             Some("column") => FlexDirection::Column,
             Some("column-reverse") => FlexDirection::ColumnReverse,
@@ -380,6 +387,9 @@ struct Pintor<'a> {
     imagenes: &'a mut Assets<Image>,
     celdas: usize,
     campos: u8,
+    listas: u8,
+    /// Hasta donde se habia bajado en cada lista.
+    bajadas: &'a HashMap<(&'static str, u8), f32>,
 }
 
 impl Pintor<'_> {
@@ -446,6 +456,10 @@ impl Pintor<'_> {
         let radio = e.get("border-radius").and_then(|r| medida(r.split_whitespace().next()?)).unwrap_or(Val::Px(0.0));
         n.border_radius = BorderRadius::all(radio);
         let (ancho, alto) = (n.width, n.height);
+        let lista = (n.overflow.y == OverflowAxis::Scroll).then(|| {
+            self.listas += 1;
+            (self.nombre, self.listas)
+        });
         let mut nuevo = p.spawn((n, BackgroundColor(normal.fondo), BorderColor::all(borde.unwrap_or(Color::NONE))));
         if let Some((image, rect, color)) = &normal.imagen {
             let d = e.get("decorator").map_or("", String::as_str);
@@ -500,7 +514,16 @@ impl Pintor<'_> {
                 nuevo.insert((Cambia { normal, encima }, Hovered::default()));
             }
         }
+        if let Some(l) = lista {
+            nuevo.insert((Lista(l), ScrollPosition(Vec2::new(0.0, self.bajadas.get(&l).copied().unwrap_or(0.0)))));
+        }
+        // El chat se ve sin su barra, como en el original hasta que se pide su marco.
+        let pulgar = lista.filter(|l| l.0 != "chat_log").and_then(|_| self.figuras.textura(&archivo(&self.carpeta.join("../../../newui_scroll_on.tga"))?, self.imagenes));
         nuevo.with_children(|p| {
+            if let Some(h) = pulgar {
+                p.spawn((Pulgar, ImageNode::new(h).with_rect(Rect::new(0.0, 0.0, 15.0, PULGAR)), IgnoreScroll(BVec2::TRUE), Visibility::Hidden, ZIndex(1), Tapa,
+                    Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(15), height: px(PULGAR), ..default() }));
+            }
             for h in &c.hijos {
                 match h {
                     Contenido::Caja(c) => self.caja(p, c),
@@ -555,7 +578,7 @@ fn montar(
     abiertas: Query<(Entity, &Abierta), Changed<Abierta>>,
 ) {
     for (e, a) in &abiertas {
-        let Pantallas { carpeta, tema, leidas } = &mut *pantallas;
+        let Pantallas { carpeta, tema, leidas, bajadas } = &mut *pantallas;
         let p = leidas.entry(a.nombre).or_insert_with(|| {
             Pantalla::cargar(carpeta, a.nombre, tema).inspect_err(|e| error!("{e}")).ok()
         });
@@ -567,10 +590,65 @@ fn montar(
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
-        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0 };
+        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0, listas: 0, bajadas };
         commands.entity(e).with_children(|h| if caja.id.is_empty() { caja.cajas().for_each(|c| pintor.caja(h, c)) } else { pintor.caja(h, &caja) });
     }
 }
+
+/// Una caja cuyo contenido se desplaza, y su numero dentro de la pantalla.
+#[derive(Component)]
+struct Lista((&'static str, u8));
+
+/// El mando de la barra: mide lo mismo sea cual sea el largo de la lista, como en el original.
+#[derive(Component)]
+struct Pulgar;
+const PULGAR: f32 = 30.0;
+
+/// Lo que se puede bajar en una lista, en puntos.
+fn recorrido(n: &ComputedNode) -> f32 {
+    ((n.content_size.y - n.size.y) * n.inverse_scale_factor).max(0.0)
+}
+
+/// La rueda baja la lista que hay debajo del raton; si no hay ninguna, es de la camara.
+fn rodar(mut rueda: MessageReader<MouseWheel>, raton: Res<HoverMap>, padres: Query<&ChildOf>, mut listas: Query<(&ComputedNode, &mut ScrollPosition), With<Lista>>, mut tomada: ResMut<RuedaTomada>) {
+    let bajo = raton.values().flat_map(|m| m.keys()).find_map(|e| std::iter::once(*e).chain(padres.iter_ancestors(*e)).find(|e| listas.contains(*e)));
+    tomada.0 = bajo.is_some();
+    let pasos: f32 = rueda.read().map(|r| if r.unit == MouseScrollUnit::Line { r.y * 30.0 } else { r.y }).sum();
+    if pasos != 0.0 && let Some((n, mut p)) = bajo.and_then(|e| listas.get_mut(e).ok()) {
+        p.y = (p.y - pasos).clamp(0.0, recorrido(n));
+    }
+}
+
+fn tirar(tiron: On<PointerDrag>, pulgares: Query<&ChildOf, With<Pulgar>>, mut listas: Query<(&ComputedNode, &mut ScrollPosition), With<Lista>>) {
+    if let Some((n, mut p)) = pulgares.get(tiron.entity).ok().and_then(|c| listas.get_mut(c.parent()).ok()) {
+        let via = (n.size.y * n.inverse_scale_factor - PULGAR).max(1.0);
+        p.y = (p.y + tiron.delta.y * recorrido(n) / via).clamp(0.0, recorrido(n));
+    }
+}
+
+/// Coloca cada mando y recuerda hasta donde se bajo, porque una ventana se vuelve a montar cuando cambian sus datos.
+fn seguir_listas(listas: Query<(&Lista, Ref<ComputedNode>, Ref<ScrollPosition>, &Children)>, mut pulgares: Query<(&mut Node, &mut Visibility), With<Pulgar>>, mut pantallas: ResMut<Pantallas>) {
+    for (l, n, p, hijos) in &listas {
+        if !(n.is_changed() || p.is_changed()) {
+            continue;
+        }
+        pantallas.bypass_change_detection().bajadas.insert(l.0, p.y);
+        let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR);
+        for h in hijos {
+            if let Ok((mut nodo, mut v)) = pulgares.get_mut(*h) {
+                v.set_if_neq(if hay > 0.5 { Visibility::Inherited } else { Visibility::Hidden });
+                let arriba = px(if hay > 0.5 { via * p.y / hay } else { 0.0 });
+                if nodo.top != arriba {
+                    nodo.top = arriba;
+                }
+            }
+        }
+    }
+}
+
+/// La rueda la esta usando una lista.
+#[derive(Resource, Default)]
+pub struct RuedaTomada(pub bool);
 
 fn resaltar(mut cambian: Query<(&Hovered, &Cambia, &mut BackgroundColor, Option<&mut ImageNode>), Changed<Hovered>>) {
     for (h, c, mut f, i) in &mut cambian {

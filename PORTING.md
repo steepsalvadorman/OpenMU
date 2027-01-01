@@ -169,4 +169,7 @@ tiempo de espera y las órdenes de la mascota.
   sombras, hierba, suavizado y brillo. Falta medirla en una gráfica integrada.
 - **Instalador:** `empaquetar.ps1` prepara `paquete\MU.zip` con el programa, los datos y `Instalar.cmd`, que instala sin permisos de
   administrador, actualiza conservando `servidor.txt` y desinstala con `-Quitar`. Falta el actualizador por Internet y firmar el programa.
-- **Idiomas:** español e inglés es lo decidido; por ahora solo hay español.
+- **Idiomas** (`src/idioma.rs`): español e inglés. Cada texto del programa se escribe junto a su traducción con `di` o `frase!`, así que no
+  compila si falta una. Mapas, objetos, monstruos y misiones salen de los datos del original. Empieza con el idioma de Windows y se cambia
+  en las opciones sin reiniciar. Los avisos que escribe el servidor llegan en su propio idioma.
+- **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

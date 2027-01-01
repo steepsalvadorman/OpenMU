@@ -1,5 +1,6 @@
 //! Que modelos lleva cada personaje y como se mueve, con las reglas del cliente original.
 
+use crate::idioma::di;
 use crate::acciones::*;
 use crate::figuras::{Colgado, Figurante, Gesto, lugar};
 use bevy::prelude::*;
@@ -42,25 +43,25 @@ pub fn clase(numero: u8) -> (Clase, u8) {
 
 pub fn nombre_clase(numero: u8) -> &'static str {
     match numero {
-        0 => "Mago Oscuro",
-        2 => "Maestro de Almas",
-        3 => "Gran Maestro",
-        4 => "Caballero Oscuro",
-        6 => "Caballero de Espada",
-        7 => "Maestro de Espada",
-        8 => "Elfa",
-        10 => "Elfa Musa",
-        11 => "Alta Elfa",
-        12 => "Gladiador Mágico",
-        13 => "Maestro de Duelos",
-        16 => "Señor Oscuro",
-        17 => "Señor Emperador",
-        20 => "Invocadora",
-        22 => "Invocadora Sangrienta",
-        23 => "Maestra Dimensional",
-        24 => "Luchador",
-        25 => "Maestro del Puño",
-        _ => "Desconocido",
+        0 => di("Mago Oscuro", "Dark Wizard"),
+        2 => di("Maestro de Almas", "Soul Master"),
+        3 => di("Gran Maestro", "Grand Master"),
+        4 => di("Caballero Oscuro", "Dark Knight"),
+        6 => di("Caballero de Espada", "Blade Knight"),
+        7 => di("Maestro de Espada", "Blade Master"),
+        8 => di("Elfa", "Fairy Elf"),
+        10 => di("Elfa Musa", "Muse Elf"),
+        11 => di("Alta Elfa", "High Elf"),
+        12 => di("Gladiador Mágico", "Magic Gladiator"),
+        13 => di("Maestro de Duelos", "Duel Master"),
+        16 => di("Señor Oscuro", "Dark Lord"),
+        17 => di("Señor Emperador", "Lord Emperor"),
+        20 => di("Invocadora", "Summoner"),
+        22 => di("Invocadora Sangrienta", "Bloody Summoner"),
+        23 => di("Maestra Dimensional", "Dimension Master"),
+        24 => di("Luchador", "Rage Fighter"),
+        25 => di("Maestro del Puño", "Fist Master"),
+        _ => di("Desconocido", "Unknown"),
     }
 }
 

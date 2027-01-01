@@ -1,5 +1,6 @@
 //! El chat, los avisos del servidor, la ventana del personaje, las habilidades y los viajes.
 
+use crate::idioma::{di, frase};
 use crate::{
     acciones::*,
     actores::{Actor, Catalogos, Heroe, Jugador, RatonEnVentana, Una, casilla_del_raton},
@@ -342,22 +343,22 @@ fn mostrar(
 fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
     let clase = yo.map_or(0, |e| e.aspecto.clase);
     let linea = |t: String| Valor::mapa([("text", Valor::from(t)), ("source", "".into()), ("hint", Valor::Numero(-1.0))]);
-    let nombres = [("str", "Fuerza"), ("agi", "Agilidad"), ("vit", "Vitalidad"), ("ene", "Energía"), ("cmd", "Mando")];
+    let nombres = [("str", di("Fuerza", "Strength")), ("agi", di("Agilidad", "Agility")), ("vit", di("Vitalidad", "Vitality")), ("ene", di("Energía", "Energy")), ("cmd", di("Mando", "Command"))];
     let mut m: Vec<(String, Valor)> = vec![
         ("name_text".into(), yo.map_or("", |e| &e.nombre).into()),
         ("classname_text".into(), format!("({})", nombre_clase(clase)).into()),
         ("classname_opacity".into(), 1.0.into()),
         ("servername_opacity".into(), 0.0.into()),
         ("text_px".into(), 9.0.into()),
-        ("level_text".into(), format!("Nivel: {}   Resets: {}", f.nivel, f.resets).into()),
+        ("level_text".into(), frase!("Nivel: {}   Resets: {}", "Level: {}   Resets: {}", f.nivel, f.resets).into()),
         ("exp_text".into(), format!("Exp: {}/{}", f.experiencia, f.siguiente).into()),
-        ("levelup_point_text".into(), format!("Puntos: {}", f.puntos).into()),
+        ("levelup_point_text".into(), frase!("Puntos: {}", "Points: {}", f.puntos).into()),
         ("can_level_up".into(), (f.puntos > 0).into()),
         ("show_charisma".into(), (crate::vestuario::clase(clase).0 == crate::vestuario::Clase::Senor).into()),
         ("master_level_enabled".into(), false.into()),
-        ("vit_lines".into(), vec![linea(format!("Vida: {}/{}", f.vida.0, f.vida.1)), linea(format!("SD: {}/{}", f.escudo.0, f.escudo.1))].into()),
-        ("ene_lines".into(), vec![linea(format!("Maná: {}/{}", f.mana.0, f.mana.1)), linea(format!("AG: {}/{}", f.energia.0, f.energia.1))].into()),
-        ("agi_lines".into(), vec![linea(format!("Velocidad de ataque: {}", f.velocidad))].into()),
+        ("vit_lines".into(), vec![linea(frase!("Vida: {}/{}", "HP: {}/{}", f.vida.0, f.vida.1)), linea(format!("SD: {}/{}", f.escudo.0, f.escudo.1))].into()),
+        ("ene_lines".into(), vec![linea(frase!("Maná: {}/{}", "Mana: {}/{}", f.mana.0, f.mana.1)), linea(format!("AG: {}/{}", f.energia.0, f.energia.1))].into()),
+        ("agi_lines".into(), vec![linea(frase!("Velocidad de ataque: {}", "Attack speed: {}", f.velocidad))].into()),
         ("str_lines".into(), vec![].into()),
     ];
     for ((k, n), v) in nombres.into_iter().zip(f.atributos) {
@@ -368,7 +369,9 @@ fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
 }
 
 /// Las filas del menu corto: las que aun no existen en este cliente no salen.
-const MENU: [(&str, Option<Panel>); 6] = [("Sistema (Esc)", None), ("Gremio (G)", Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), ("Viajar (M)", Some(Panel::Viajar)), ("Mapa (Tab)", Some(Panel::Mapa)), ("Misiones (T)", Some(Panel::Misiones))];
+fn menu() -> [(&'static str, Option<Panel>); 6] {
+    [(di("Sistema (Esc)", "System (Esc)"), None), (di("Gremio (G)", "Guild (G)"), Some(Panel::Gremio)), ("Party (P)", Some(Panel::Party)), (di("Viajar (M)", "Warp (M)"), Some(Panel::Viajar)), (di("Mapa (Tab)", "Map (Tab)"), Some(Panel::Mapa)), (di("Misiones (T)", "Quests (T)"), Some(Panel::Misiones))]
+}
 
 /// Lo que pulsa el jugador en la pantalla del personaje.
 fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>, mut dialogos: ResMut<crate::dialogos::Dialogos>) {
@@ -380,8 +383,8 @@ fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, r
             }
             "movecommand_close" => *p = Panel::Ninguno,
             "chainfo_increase_stat" => red.enviar(envio::increase_character_stat_point(s.argumentos.first().map_or(0, |a| a.numero() as u8))),
-            "windowmenu_select" => match s.argumentos.first().map(|a| a.numero() as usize).and_then(|i| MENU.get(i)) {
-                Some((_, Some(n))) => *p = *n,
+            "windowmenu_select" => match s.argumentos.first().map(|a| a.numero() as usize).and_then(|i| menu().get(i).copied()) {
+                Some((_, Some(n))) => *p = n,
                 _ => {
                     *p = Panel::Ninguno;
                     dialogos.menu_del_juego();
@@ -427,7 +430,7 @@ fn pintar_panel(
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "my_quest_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }, Tapa));
         }
         Panel::Menu => {
-            let filas = MENU.iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", (*t).into())]));
+            let filas = menu().into_iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", t.into())]));
             let datos = Valor::mapa([("text_px", Valor::Numero(8.0)), ("rows", filas.collect::<Vec<_>>().into())]);
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "window_menu", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() }, Pickable::IGNORE));
         }
@@ -447,11 +450,11 @@ fn pintar_panel(
             });
             let datos = Valor::mapa([
                 ("text_px", Valor::Numero(8.0)),
-                ("title_text", "Viajar".into()),
-                ("head_map", "Mapa".into()),
-                ("head_level", "Nivel".into()),
+                ("title_text", di("Viajar", "Warp").into()),
+                ("head_map", di("Mapa", "Map").into()),
+                ("head_level", di("Nivel", "Level").into()),
                 ("head_zen", "Zen".into()),
-                ("close_text", "Cerrar".into()),
+                ("close_text", di("Cerrar", "Close").into()),
                 ("rows", filas.collect::<Vec<_>>().into()),
             ]);
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "move_command", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: px(200), height: px(400), ..default() }));

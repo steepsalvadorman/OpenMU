@@ -9,7 +9,7 @@ use crate::{
 };
 use bevy::{
     ecs::system::SystemParam,
-    input::{ButtonState, keyboard::{Key, KeyboardInput}, mouse::MouseButtonInput},
+    input::{ButtonState, keyboard::{Key, KeyboardInput}, mouse::{MouseButtonInput, MouseScrollUnit, MouseWheel}, touch::TouchPhase},
     prelude::*,
     render::view::screenshot::{Screenshot, save_to_disk},
     window::{CursorMoved, PrimaryWindow, WindowEvent},
@@ -54,6 +54,7 @@ struct Manos<'w, 's> {
     sucesos: MessageWriter<'w, WindowEvent>,
     teclado: MessageWriter<'w, KeyboardInput>,
     botones: MessageWriter<'w, MouseButtonInput>,
+    rueda: MessageWriter<'w, MouseWheel>,
 }
 
 impl Manos<'_, '_> {
@@ -172,6 +173,10 @@ fn seguir(
                 _ => warn!("Tecla desconocida: {resto}"),
             }
             g.espera = 0.2;
+        }
+        "rueda" => {
+            let window = manos.ventana.0;
+            manos.rueda.write(MouseWheel { unit: MouseScrollUnit::Line, x: 0.0, y: resto.parse().unwrap_or(-1.0), window, phase: TouchPhase::Moved });
         }
         "clic" => {
             if let Some((x, y)) = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?))) {

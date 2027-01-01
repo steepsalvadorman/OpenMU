@@ -1,273 +1,240 @@
 {
  "goblinNormal": {
   "6": {
-   "nombre": "Fruta",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Fruta",
+   "en": "Create Fruit",
+   "peligrosa": true
   },
   "3": {
-   "nombre": "Objeto +10",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +10",
+   "en": "Create +10 item",
+   "peligrosa": true
   },
   "4": {
-   "nombre": "Objeto +11",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +11",
+   "en": "Create +11 item",
+   "peligrosa": true
   },
   "22": {
-   "nombre": "Objeto +12",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +12",
+   "en": "+12 Item creation",
+   "peligrosa": true
   },
   "23": {
-   "nombre": "Objeto +13",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +13",
+   "en": "+13 Item creation",
+   "peligrosa": true
   },
   "49": {
-   "nombre": "Objeto +14",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +14",
+   "en": "+14 Item Creation",
+   "peligrosa": true
   },
   "50": {
-   "nombre": "Objeto +15",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Objeto +15",
+   "en": "+15 Item Creation",
+   "peligrosa": true
   },
   "11": {
-   "nombre": "Alas de primer nivel",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Alas de primer nivel",
+   "en": "Create Wings",
+   "peligrosa": true
   },
   "7": {
-   "nombre": "Alas de segundo nivel",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Alas de segundo nivel",
+   "en": "Create Wings",
+   "peligrosa": true
   },
   "5": {
-   "nombre": "Dinorant",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Dinorant",
+   "en": "Create Dinorant",
+   "peligrosa": true
   },
   "8": {
-   "nombre": "Capa de invisibilidad",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Capa de invisibilidad",
+   "en": "Create cloak of Invisibility",
+   "peligrosa": true
   },
   "2": {
-   "nombre": "Invitación a la Plaza del Diablo",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Invitación a la Plaza del Diablo",
+   "en": "create a ticket of Devil Square",
+   "peligrosa": true
   },
   "24": {
-   "nombre": "Capa del Señor",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Capa del Señor",
+   "en": "Create cloak item",
+   "peligrosa": true
   },
   "25": {
-   "nombre": "fragmento de cuerno Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "fragmento de cuerno Crear",
+   "en": "Fragment of horn Create",
+   "peligrosa": true
   },
   "26": {
-   "nombre": "Cuerno roto Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Cuerno roto Crear",
+   "en": "Broken horn Create",
+   "peligrosa": true
   },
   "27": {
-   "nombre": "El cuerno de Fenrir Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "El cuerno de Fenrir Crear",
+   "en": "Fenrir's horn Create",
+   "peligrosa": true
   },
   "28": {
-   "nombre": "El cuerno de Fenrir +Destruir Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "El cuerno de Fenrir +Destruir Crear",
+   "en": "Fenrir's horn +Destroy Create",
+   "peligrosa": true
   },
   "30": {
-   "nombre": "poción SD Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "poción SD Crear",
+   "en": "SD potion Create",
+   "peligrosa": true
   },
   "31": {
-   "nombre": "poción SD Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "poción SD Crear",
+   "en": "SD potion Create",
+   "peligrosa": true
   },
   "32": {
-   "nombre": "poción SD Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "poción SD Crear",
+   "en": "SD potion Create",
+   "peligrosa": true
   },
   "15": {
-   "nombre": "Poción de bendición",
-   "avisos": []
+   "es": "Poción de bendición",
+   "en": "Potion of bless Create",
+   "peligrosa": false
   },
   "16": {
-   "nombre": "Poción de alma",
-   "avisos": []
+   "es": "Poción de alma",
+   "en": "Potion of soul Create",
+   "peligrosa": false
   },
   "17": {
-   "nombre": "Piedra de vida",
-   "avisos": []
+   "es": "Piedra de vida",
+   "en": "Life Stone Create",
+   "peligrosa": false
   },
   "37": {
-   "nombre": "Pergamino de sangre Crear",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Pergamino de sangre Crear",
+   "en": "Scroll of Blood Create",
+   "peligrosa": true
   },
   "38": {
-   "nombre": "Pluma de cóndor",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Pluma de cóndor",
+   "en": "Condor's feather Create",
+   "peligrosa": true
   },
   "39": {
-   "nombre": "Alas de tercer nivel",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Alas de tercer nivel",
+   "en": "3rd wing Create",
+   "peligrosa": true
   },
   "46": {
-   "nombre": "Secromicón completo",
-   "avisos": []
+   "es": "Secromicón completo",
+   "en": "Complete Secromicon",
+   "peligrosa": false
   },
   "47": {
-   "nombre": "Caja Dorada",
-   "avisos": []
+   "es": "Caja Dorada",
+   "en": "Golden Box",
+   "peligrosa": false
   }
  },
  "goblinChaosItem": {
   "1": {
-   "nombre": "Arma del caos",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Arma del caos",
+   "en": "Chaos Weapon Combination",
+   "peligrosa": true
   }
  },
  "goblinAdd380": {
   "36": {
-   "nombre": "Agregar opción de 380 elementos Crear",
-   "avisos": []
+   "es": "Agregar opción de 380 elementos Crear",
+   "en": "Add 380 item option Create",
+   "peligrosa": false
   }
  },
  "castleSenior": {
   "18": {
-   "nombre": "Almacenar",
-   "avisos": []
+   "es": "Almacenar",
+   "en": "Store",
+   "peligrosa": false
   }
  },
  "trainer": {
   "14": {
-   "nombre": "Revivir al Cuervo Oscuro",
-   "avisos": []
+   "es": "Revivir al Cuervo Oscuro",
+   "en": "Dark Raven Resurrection",
+   "peligrosa": false
   },
   "13": {
-   "nombre": "Revivir al Caballo Oscuro",
-   "avisos": []
+   "es": "Revivir al Caballo Oscuro",
+   "en": "Dark horse Resurrection",
+   "peligrosa": false
   }
  },
  "osbourne": {
   "34": {
-   "nombre": "Refinar",
-   "avisos": []
+   "es": "Refinar",
+   "en": "Refine",
+   "peligrosa": false
   }
  },
  "jerridon": {
   "35": {
-   "nombre": "Mejorar Artículo de equipo Restaurar",
-   "avisos": []
+   "es": "Mejorar Artículo de equipo Restaurar",
+   "en": "Improve Equipment item Restore",
+   "peligrosa": false
   }
  },
  "elpis": {
   "33": {
-   "nombre": "Refinar piedras preciosas",
-   "avisos": []
+   "es": "Refinar piedras preciosas",
+   "en": "Refine Gemstone",
+   "peligrosa": false
   }
  },
  "chaosCard": {
   "40": {
-   "nombre": "Combinación de cartas del caos",
-   "avisos": [
-    "Si la mezcla falla, los objetos",
-    "pueden perderse."
-   ]
+   "es": "Combinación de cartas del caos",
+   "en": "Chaos card combination",
+   "peligrosa": true
   }
  },
  "cherryBlossom": {
   "41": {
-   "nombre": "Montaje de ramas de cerezos en flor",
-   "avisos": []
+   "es": "Montaje de ramas de cerezos en flor",
+   "en": "Cherry Blossoms branches assembly",
+   "peligrosa": false
   }
  },
  "extractSeed": {
   "42": {
-   "nombre": "Extracción de semillas",
-   "avisos": []
+   "es": "Extracción de semillas",
+   "en": "Seed Extraction",
+   "peligrosa": false
   }
  },
  "seedSphere": {
   "43": {
-   "nombre": "Asamblea de esfera de semillas",
-   "avisos": []
+   "es": "Asamblea de esfera de semillas",
+   "en": "Seed Sphere Assembly",
+   "peligrosa": false
   }
  },
  "attachSocket": {
   "44": {
-   "nombre": "Aplicación de esfera de semillas.",
-   "avisos": []
+   "es": "Aplicación de esfera de semillas.",
+   "en": "Seed sphere application",
+   "peligrosa": false
   }
  },
  "detachSocket": {
   "45": {
-   "nombre": "Destrucción de la esfera de semillas",
-   "avisos": []
+   "es": "Destrucción de la esfera de semillas",
+   "en": "Seed sphere destruction",
+   "peligrosa": false
   }
  }
 }

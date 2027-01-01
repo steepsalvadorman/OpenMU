@@ -1,5 +1,6 @@
 //! El party: invitar, aceptar, ver a los demas y salir.
 
+use crate::idioma::di;
 use crate::{
     actores::{Actor, Jugador},
     charla::{Charla, Panel},
@@ -82,14 +83,14 @@ impl Plugin for ComunidadPlugin {
 
 fn motivo(r: u8) -> &'static str {
     match r {
-        1 => "Rechazaron tu invitación",
-        2 => "El party está lleno",
-        3 => "Ese jugador ya no está en el juego",
-        4 => "Ese jugador ya está en otro party",
-        5 => "Saliste del party",
-        6 => "No puedes hacer party con la otra facción",
-        7 | 8 => "Aquí no se puede hacer party",
-        _ => "No se pudo crear el party",
+        1 => di("Rechazaron tu invitación", "Your invitation was refused"),
+        2 => di("El party está lleno", "The party is full"),
+        3 => di("Ese jugador ya no está en el juego", "That player is no longer in the game"),
+        4 => di("Ese jugador ya está en otro party", "That player is already in another party"),
+        5 => di("Saliste del party", "You left the party"),
+        6 => di("No puedes hacer party con la otra facción", "You cannot party with the other faction"),
+        7 | 8 => di("Aquí no se puede hacer party", "You cannot party here"),
+        _ => di("No se pudo crear el party", "The party could not be created"),
     }
 }
 
@@ -97,9 +98,9 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut grupo: ResMut<Grupo>, mut
     for Recibido(m) in recibidos.read() {
         if let Some(p) = juego::PartyRequest::leer(m) {
             let id = p.requester_id() & 0x7FFF;
-            let quien = red.actor(id).and_then(|e| jugadores.get(e).ok()).map_or_else(|| "Un jugador".to_owned(), |j| j.nombre.clone());
+            let quien = red.actor(id).and_then(|e| jugadores.get(e).ok()).map_or_else(|| di("Un jugador", "A player").to_owned(), |j| j.nombre.clone());
             dialogos.preguntar(
-                vec![quien, "te invita a su party".into()],
+                vec![quien, di("te invita a su party", "invites you to a party").into()],
                 Accion::Enviar(envio::party_invite_response(true, p.requester_id())),
                 Accion::Enviar(envio::party_invite_response(false, p.requester_id())),
             );
@@ -148,7 +149,7 @@ fn invitar(
     let otros = jugadores.iter().filter(|(a, _)| a.id != red.yo());
     match bajo_el_raton(&ventana, *camara, otros) {
         Some(id) => red.enviar(pedido.mensaje(id)),
-        None => charla.decir("Pon el ratón sobre un jugador", "error"),
+        None => charla.decir(di("Pon el ratón sobre un jugador", "Place the mouse over a player"), "error"),
     }
 }
 
@@ -215,7 +216,7 @@ fn tarjetas(mut commands: Commands, grupo: Res<Grupo>, red: Res<Red>, jugadores:
 
 /// Los datos de la ventana del party.
 pub fn ventana(g: &Grupo, lugares: &Lugares, yo: &str) -> Valor {
-    let ayuda = ["Escribe /party con el ratón", "sobre el jugador con quien", "quieras hacer party.", "Con un party se reparte la", "experiencia según el nivel", "de cada miembro."];
+    let ayuda = [di("Escribe /party con el ratón", "Type /party with the mouse"), di("sobre el jugador con quien", "over the player you want"), di("quieras hacer party.", "to party with."), di("Con un party se reparte la", "A party shares experience"), di("experiencia según el nivel", "according to the level"), di("de cada miembro.", "of each member.")];
     let filas = g.0.iter().enumerate().map(|(i, m)| {
         let (hay, tope) = m.vida;
         let lugar = lugares.todos.iter().find(|l| l.mapas.contains(&m.mapa)).map_or("", |l| l.nombre.as_str());
@@ -233,7 +234,7 @@ pub fn ventana(g: &Grupo, lugares: &Lugares, yo: &str) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(8.0)),
         ("window_title", "Party".into()),
-        ("exit_tooltip", "Cerrar (P)".into()),
+        ("exit_tooltip", di("Cerrar (P)", "Close (P)").into()),
         ("has_party", (!g.0.is_empty()).into()),
         ("empty_state_lines", ayuda.map(|t| Valor::mapa([("text", t)])).to_vec().into()),
         ("members", filas.collect::<Vec<_>>().into()),

@@ -1,5 +1,6 @@
 //! El mapa grande (Tab): la imagen del lugar girada 45 grados con el heroe en el centro, como la coloca el original.
 
+use crate::idioma::{codigo, di};
 use crate::{
     actores::{Actor, Heroe},
     charla::Panel,
@@ -21,6 +22,7 @@ const CORRE: f32 = 25.0;
 struct Plano {
     abierto: bool,
     carpeta: u16,
+    idioma: &'static str,
     marcas: Vec<Marca>,
 }
 
@@ -75,7 +77,7 @@ fn datos(p: &Plano, (x, y): (i32, i32)) -> Valor {
         ("map_transform", matriz(esquina, 45.0).into()),
         ("markers", marcas.collect::<Vec<_>>().into()),
         ("side_lines", lados().into()),
-        ("close_hint", "Cerrar".into()),
+        ("close_hint", di("Cerrar", "Close").into()),
         ("hint_visible", false.into()),
         ("text_px", Valor::Numero(8.0)),
     ])
@@ -114,9 +116,10 @@ fn abrir(
     }
     let alternar = pedido || (teclas.just_pressed(KeyCode::Tab) && escribe.is_empty());
     let carpeta = terreno.lugar.carpeta;
-    if p.carpeta != carpeta {
-        p.carpeta = carpeta;
-        let ruta = datos.0.join(format!("Local/Spn/Minimap/Minimap_World{carpeta}_spn.bmd"));
+    if (p.carpeta, p.idioma) != (carpeta, codigo()) {
+        (p.carpeta, p.idioma) = (carpeta, codigo());
+        let (dir, fin) = (di("Spn", "Eng"), di("spn", "eng"));
+        let ruta = datos.0.join(format!("Local/{dir}/Minimap/Minimap_World{carpeta}_{fin}.bmd"));
         // No todos los mapas tienen marcas.
         p.marcas = marcas(&ruta).unwrap_or_default();
     }

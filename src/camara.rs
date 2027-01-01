@@ -115,12 +115,13 @@ fn ambientar(
 
 fn seguir(
     mut rueda: MessageReader<MouseWheel>,
+    tomada: Res<crate::pantallas::RuedaTomada>,
     mut zoom: ResMut<Zoom>,
     heroe: Query<&Transform, (With<Heroe>, Without<CamaraMapa>)>,
     terreno: Option<Res<Terreno>>,
     mut camara: Single<&mut Transform, With<CamaraMapa>>,
 ) {
-    for r in rueda.read() {
+    for r in rueda.read().filter(|_| !tomada.0) {
         zoom.0 = (zoom.0 - r.y.signum() * 100.0).clamp(1000.0, 1700.0);
     }
     // Detras del heroe en diagonal y por encima; el original resta 150 a la altura.

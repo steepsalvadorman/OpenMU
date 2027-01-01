@@ -1,5 +1,6 @@
 //! Hablar con los personajes del servidor y las misiones: aceptar, ver lo que piden, entregarlas y dejarlas.
 
+use crate::idioma::{codigo, di, frase};
 use crate::{
     actores::Catalogos,
     bolsa,
@@ -26,6 +27,15 @@ type Mision = (u16, u16);
 
 #[derive(Resource)]
 pub struct Textos(Misiones);
+
+impl Textos {
+    pub fn cargar(datos: &std::path::Path) -> Self {
+        Self(Misiones::cargar(datos, codigo()).unwrap_or_else(|e| {
+            error!("{e}");
+            Misiones::default()
+        }))
+    }
+}
 
 /// Una linea de lo que pide o da una mision, con su clase en la pantalla original.
 #[derive(Clone, Debug)]
@@ -69,11 +79,8 @@ pub struct MisionesPlugin;
 
 impl Plugin for MisionesPlugin {
     fn build(&self, app: &mut App) {
-        let textos = Misiones::cargar(&app.world().resource::<crate::Datos>().0).unwrap_or_else(|e| {
-            error!("{e}");
-            Misiones::default()
-        });
-        app.insert_resource(Textos(textos))
+        let textos = Textos::cargar(&app.world().resource::<crate::Datos>().0);
+        app.insert_resource(textos)
             .init_resource::<Encargos>()
             .add_systems(OnEnter(Fase::Mundo), |red: Option<Res<Red>>| {
                 if let Some(r) = red {
@@ -108,48 +115,48 @@ fn partir(t: &str, ancho: usize) -> Vec<String> {
 
 /// Un objeto por sus bytes, con su nombre.
 fn objeto(b: &[u8], c: &Catalogos) -> String {
-    Objeto::leer(b).map_or_else(|| "Un objeto".to_owned(), |(o, _)| bolsa::nombre(&o, c))
+    Objeto::leer(b).map_or_else(|| di("Un objeto", "An item").to_owned(), |(o, _)| bolsa::nombre(&o, c))
 }
 
 /// Las filas de lo que pide y da una mision. Dice tambien si esta cumplida.
 fn filas(piden: impl Iterator<Item = (u8, u16, u32, u32, String)>, dan: impl Iterator<Item = (u8, u16, u32, String)>, c: &Catalogos, s: &Saberes) -> (Vec<Fila>, bool) {
-    let mut l = vec![Fila("Requisitos".into(), "heading")];
+    let mut l = vec![Fila(di("Requisitos", "Requirements").into(), "heading")];
     let mut cumplida = true;
-    let monstruo = |n: u16| c.monstruos.de(n).map_or_else(|| format!("Monstruo {n}"), |m| m.nombre("es").to_owned());
+    let monstruo = |n: u16| c.monstruos.de(n).map_or_else(|| frase!("Monstruo {n}", "Monster {n}"), |m| m.nombre(codigo()).to_owned());
     for (tipo, id, hacen, llevas, cosa) in piden {
         let t = match tipo {
-            0 => "Ninguno".to_owned(),
+            0 => di("Ninguno", "None").to_owned(),
             1 => format!("{}: {llevas}/{hacen}", monstruo(id)),
-            2 => format!("Habilidad: {}", s.0.de(id).map_or("", |h| h.nombre("es"))),
+            2 => frase!("Habilidad: {}", "Skill: {}", s.0.de(id).map_or("", |h| h.nombre(codigo()))),
             3 => format!("{cosa}: {llevas}/{hacen}"),
-            4 => format!("Nivel: {hacen}"),
-            5 => "Sigue las indicaciones".to_owned(),
-            6 => "Recibe la bendición".to_owned(),
-            7 => format!("Jugadores derrotados: {llevas}/{hacen}"),
-            8 | 9 => format!("Derrotas en el evento: {llevas}/{hacen}"),
-            10 => format!("Completar el Castillo de Sangre: {llevas}/{hacen}"),
-            11 => format!("Completar el Castillo del Caos: {llevas}/{hacen}"),
-            12 => format!("Completar la Plaza del Diablo: {llevas}/{hacen}"),
-            13 => format!("Completar el Templo Ilusorio: {llevas}/{hacen}"),
-            14 => format!("Puntos en la Plaza del Diablo: {llevas}/{hacen}"),
+            4 => frase!("Nivel: {hacen}", "Level: {hacen}"),
+            5 => di("Sigue las indicaciones", "Follow the instructions").to_owned(),
+            6 => di("Recibe la bendición", "Receive the blessing").to_owned(),
+            7 => frase!("Jugadores derrotados: {llevas}/{hacen}", "Players defeated: {llevas}/{hacen}"),
+            8 | 9 => frase!("Derrotas en el evento: {llevas}/{hacen}", "Kills in the event: {llevas}/{hacen}"),
+            10 => frase!("Completar el Castillo de Sangre: {llevas}/{hacen}", "Complete Blood Castle: {llevas}/{hacen}"),
+            11 => frase!("Completar el Castillo del Caos: {llevas}/{hacen}", "Complete Chaos Castle: {llevas}/{hacen}"),
+            12 => frase!("Completar la Plaza del Diablo: {llevas}/{hacen}", "Complete Devil Square: {llevas}/{hacen}"),
+            13 => frase!("Completar el Templo Ilusorio: {llevas}/{hacen}", "Complete Illusion Temple: {llevas}/{hacen}"),
+            14 => frase!("Puntos en la Plaza del Diablo: {llevas}/{hacen}", "Points in Devil Square: {llevas}/{hacen}"),
             15 => format!("Zen: {hacen}"),
-            17 => format!("Hablar con {}", monstruo(id)),
+            17 => frase!("Hablar con {}", "Talk to {}", monstruo(id)),
             _ => format!("{llevas}/{hacen}"),
         };
         let falta = tipo != 0 && llevas < hacen;
         cumplida &= !falta;
         l.push(Fila(t, if falta { "requirement-unmet" } else { "requirement" }));
     }
-    l.push(Fila("Recompensa".into(), "heading"));
+    l.push(Fila(di("Recompensa", "Reward").into(), "heading"));
     for (tipo, id, cuanto, cosa) in dan {
         let azar = tipo & 0x20 != 0;
         let t = match tipo & 0x1F {
-            1 => format!("Experiencia: {cuanto}"),
+            1 => frase!("Experiencia: {cuanto}", "Experience: {cuanto}"),
             2 => format!("Zen: {cuanto}"),
             4 => if cuanto > 1 { format!("{cosa} x{cuanto}") } else { cosa },
-            8 => format!("Bendición {id}"),
-            16 => format!("Contribución: {cuanto}"),
-            _ => "Ninguna".to_owned(),
+            8 => frase!("Bendición {id}", "Blessing {id}"),
+            16 => frase!("Contribución: {cuanto}", "Contribution: {cuanto}"),
+            _ => di("Ninguna", "None").to_owned(),
         };
         l.push(Fila(t, if azar { "random-reward" } else { "reward" }));
     }
@@ -185,17 +192,17 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut e: ResMut<Encargos>, mut 
                     e.activas.retain(|q| *q != id);
                     e.piden.remove(&id);
                     e.abrir(Ventana::Ninguna);
-                    charla.decir("Misión cumplida", "system");
+                    charla.decir(di("Misión cumplida", "Quest completed"), "system");
                 }
-                2 => charla.decir("Ya no puedes llevar más zen", "error"),
-                3 => charla.decir("No hay sitio en la mochila para la recompensa", "error"),
-                _ => charla.decir("Aún no cumples lo que pide la misión", "error"),
+                2 => charla.decir(di("Ya no puedes llevar más zen", "You cannot carry more zen"), "error"),
+                3 => charla.decir(di("No hay sitio en la mochila para la recompensa", "No room in the inventory for the reward"), "error"),
+                _ => charla.decir(di("Aún no cumples lo que pide la misión", "You do not meet the quest requirements yet"), "error"),
             }
         } else if let Some(c) = juego::QuestCancelled::leer(m) {
             let id = (c.quest_group(), c.quest_number());
             e.activas.retain(|q| *q != id);
             e.elegida.take_if(|q| *q == id);
-            charla.decir("Dejaste la misión", "system");
+            charla.decir(di("Dejaste la misión", "You abandoned the quest"), "system");
         } else if let Some(l) = juego::QuestStateList::leer(m) {
             e.activas = l.quests().map(|q| (q.group(), q.number())).filter(|q| q.1 != 0xFF).collect();
         } else if juego::ActiveQuestListReady::leer(m).is_some() {
@@ -209,7 +216,7 @@ fn avanzar(e: &mut Encargos, charla: &mut Charla, id: Mision) {
     e.activas.retain(|q| q.0 != id.0);
     if id.1 == 0xFF {
         e.abrir(Ventana::Ninguna);
-        charla.decir("Misión cumplida", "system");
+        charla.decir(di("Misión cumplida", "Quest completed"), "system");
         return;
     }
     e.activas.push(id);
@@ -226,7 +233,7 @@ fn escena(e: &Encargos, t: &Misiones) -> Escena {
     let (dice, respuestas) = match &e.ventana {
         Ventana::Ninguna => ("", vec![]),
         Ventana::Hablar { situacion } => t.dialogo(e.npc, *situacion).map_or(("", vec![]), |(d, r)| (d, r.into_iter().map(|(t, _)| t.to_owned()).collect())),
-        Ventana::Lista(l) => (t.texto(if l.is_empty() { 1502 } else { 1501 }), l.iter().map(|q| t.titulo(q.0, q.1).to_owned()).chain(["Volver".to_owned()]).collect()),
+        Ventana::Lista(l) => (t.texto(if l.is_empty() { 1502 } else { 1501 }), l.iter().map(|q| t.titulo(q.0, q.1).to_owned()).chain([di("Volver", "Back").to_owned()]).collect()),
         Ventana::Paso(q) => t.charla(q.0, q.1).map_or(("", vec![]), |(d, _, r)| (d, r.into_iter().map(str::to_owned).collect())),
     };
     Escena { dice: partir(dice, ANCHO), respuestas }
@@ -303,7 +310,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, teclas: Res<ButtonInput<KeyCode>>
             }
             "myquest_click_giveup" => {
                 if let Some(q) = e.elegida {
-                    dialogos.preguntar(vec!["¿Dejar esta misión?".into(), t.titulo(q.0, q.1).to_owned()], Accion::Enviar(envio::quest_cancel_request(q.1, q.0)), Accion::Nada);
+                    dialogos.preguntar(vec![di("¿Dejar esta misión?", "Abandon this quest?").into(), t.titulo(q.0, q.1).to_owned()], Accion::Enviar(envio::quest_cancel_request(q.1, q.0)), Accion::Nada);
                 }
             }
             "myquest_click_exit" => *panel = Panel::Ninguno,
@@ -327,7 +334,7 @@ fn pintar(mut commands: Commands, e: Res<Encargos>, textos: Res<Textos>, catalog
     let s = escena(&e, t);
     let paginas = s.dice.len().div_ceil(LINEAS).max(1);
     let dice: Vec<String> = s.dice.iter().skip(e.pagina * LINEAS).take(LINEAS).cloned().collect();
-    let npc = catalogos.monstruos.de(e.npc).map_or("", |m| m.nombre("es"));
+    let npc = catalogos.monstruos.de(e.npc).map_or("", |m| m.nombre(codigo()));
     // Con una sola pagina, las respuestas salen enseguida.
     let contesta = e.contesta || paginas == 1;
     let respuestas: Vec<Valor> = s
@@ -357,7 +364,7 @@ fn pintar(mut commands: Commands, e: Res<Encargos>, textos: Res<Textos>, catalog
             ("active_view", Valor::from(vista)),
             ("reward_rows", filas.collect::<Vec<_>>().into()),
             ("request_complete", cumplida.into()),
-            ("ok_label", "Entregar".into()),
+            ("ok_label", di("Entregar", "Deliver").into()),
         ]);
         "quest_progress"
     } else {
@@ -379,7 +386,7 @@ pub fn ventana(e: &Encargos, textos: &Textos) -> Valor {
     let t = &textos.0;
     let lista = e.activas.iter().enumerate().map(|(i, q)| {
         let titulo = t.titulo(q.0, q.1);
-        Valor::mapa([("index", Valor::from(i as u32)), ("text", if titulo.is_empty() { format!("Misión {}-{}", q.0, q.1).into() } else { titulo.into() }), ("selected", (e.elegida == Some(*q)).into())])
+        Valor::mapa([("index", Valor::from(i as u32)), ("text", if titulo.is_empty() { frase!("Misión {}-{}", "Quest {}-{}", q.0, q.1).into() } else { titulo.into() }), ("selected", (e.elegida == Some(*q)).into())])
     });
     let mut contenido = vec![];
     if let Some(q) = e.elegida {
@@ -391,20 +398,20 @@ pub fn ventana(e: &Encargos, textos: &Textos) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(8.0)),
         ("active_tab", Valor::Numero(e.pestana as f64)),
-        ("tab_quest_label", "Misiones".into()),
-        ("tab_jobchange_label", "Clase".into()),
-        ("tab_castletemple_label", "Eventos".into()),
+        ("tab_quest_label", di("Misiones", "Quests").into()),
+        ("tab_jobchange_label", di("Clase", "Class").into()),
+        ("tab_castletemple_label", di("Eventos", "Events").into()),
         ("quest_list_empty", e.activas.is_empty().into()),
-        ("empty_quest_lines", lineas(&["No tienes misiones en curso.".into(), "Habla con los personajes".into(), "de la ciudad para conseguir una.".into()])),
+        ("empty_quest_lines", lineas(&[di("No tienes misiones en curso.", "You have no active quests.").into(), di("Habla con los personajes", "Talk to the characters").into(), di("de la ciudad para conseguir una.", "in town to get one.").into()])),
         ("quests", lista.collect::<Vec<_>>().into()),
         ("contents", contenido.collect::<Vec<_>>().into()),
         ("open_enabled", e.elegida.is_some().into()),
         ("giveup_enabled", e.elegida.is_some().into()),
-        ("open_tooltip", "Abrir".into()),
-        ("giveup_tooltip", "Dejar la misión".into()),
-        ("jobchange_title", "Cambio de clase".into()),
-        ("castle_title", "Castillo de Sangre".into()),
-        ("temple_title", "Templo Ilusorio".into()),
+        ("open_tooltip", di("Abrir", "Open").into()),
+        ("giveup_tooltip", di("Dejar la misión", "Abandon quest").into()),
+        ("jobchange_title", di("Cambio de clase", "Class change").into()),
+        ("castle_title", di("Castillo de Sangre", "Blood Castle").into()),
+        ("temple_title", di("Templo Ilusorio", "Illusion Temple").into()),
     ])
 }
 

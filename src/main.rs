@@ -22,6 +22,7 @@ mod guion;
 mod hechizos;
 mod hud;
 mod iconos;
+mod idioma;
 mod mapa;
 mod mapas;
 mod medir;
@@ -140,7 +141,8 @@ fn main() -> AppExit {
 
     let datos = carpeta_datos();
     let datos = std::path::absolute(&datos).unwrap_or(datos);
-    let todos = match mu_datos::catalogo::lugares(&datos, "es") {
+    idioma::poner(ajustes::Ajustes::leer().idioma);
+    let todos = match mu_datos::catalogo::lugares(&datos, idioma::codigo()) {
         Ok(l) => l,
         Err(e) => {
             eprintln!("No se encuentran los datos del juego: {e}");
@@ -188,7 +190,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, idioma::IdiomaPlugin, pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

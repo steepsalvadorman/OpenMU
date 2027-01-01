@@ -32,6 +32,7 @@ bytemuck = "1"
 image = "0.25.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sys-locale = "0.3"
 
 # El codigo propio compila rapido; las dependencias van optimizadas para que el juego sea fluido.
 [profile.dev]

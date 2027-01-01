@@ -1,5 +1,6 @@
 //! Las preguntas y los menus del centro de la pantalla, con las ventanas originales. Se atienden de uno en uno.
 
+use crate::idioma::di;
 use crate::{
     charla::{Entrada, Panel},
     ajustes::Ajustes,
@@ -62,11 +63,11 @@ impl Dialogos {
 
     pub fn menu_del_juego(&mut self) {
         self.0.push_back(Dialogo::Menu(vec![
-            ("Salir del juego", Accion::Salir),
-            ("Elegir servidor", Accion::Enviar(envio::log_out(2))),
-            ("Cambiar de personaje", Accion::Enviar(envio::log_out(1))),
-            ("Opciones", Accion::Ajustes),
-            ("Cancelar", Accion::Nada),
+            (di("Salir del juego", "Exit game"), Accion::Salir),
+            (di("Elegir servidor", "Select server"), Accion::Enviar(envio::log_out(2))),
+            (di("Cambiar de personaje", "Switch character"), Accion::Enviar(envio::log_out(1))),
+            (di("Opciones", "Options"), Accion::Ajustes),
+            (di("Cancelar", "Cancel"), Accion::Nada),
         ]));
     }
 
@@ -126,8 +127,9 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
     // `responder n`: 0 es la primera respuesta; sin numero, cancelar.
     let escritos = ordenes.read().filter(|o| o.nombre == "responder").map(|o| o.resto.trim().parse().ok());
     for cual in pulsados.chain(escritos) {
-        if let (Some(Dialogo::Ajustes), Some(n @ 0..=3)) = (dialogos.0.front(), cual) {
+        if let (Some(Dialogo::Ajustes), Some(n @ 0..=4)) = (dialogos.0.front(), cual) {
             ajustes.girar(n);
+            crate::idioma::poner(ajustes.idioma);
             dialogos.set_changed();
             continue;
         }
@@ -191,13 +193,13 @@ fn pintar(mut commands: Commands, ajustes: Res<Ajustes>, dialogos: Res<Dialogos>
         Dialogo::Menu(_) | Dialogo::Ajustes => {
             let textos: Vec<String> = match d {
                 Dialogo::Menu(b) => b.iter().map(|(t, _)| (*t).to_owned()).collect(),
-                _ => ajustes.filas().into_iter().chain(["Volver".to_owned()]).collect(),
+                _ => ajustes.filas().into_iter().chain([di("Volver", "Back").to_owned()]).collect(),
             };
             let botones = textos.iter().map(|t| Valor::mapa([("label", Valor::from(t.as_str())), ("enabled", true.into()), ("lines", vec![].into()), ("tooltip", "".into())]));
             (
                 "generic_menu_dialog",
                 Valor::mapa([
-                    ("kind", "system-menu".into()),
+                    ("kind", if matches!(d, Dialogo::Menu(_)) { "system-menu" } else { "" }.into()),
                     ("menu_id", "system-menu".into()),
                     ("is_system_menu", true.into()),
                     ("canvas_top", Valor::Numero(0.0)),

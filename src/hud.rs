@@ -1,5 +1,6 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
+use crate::idioma::frase;
 use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}, combate::Ficha, mundo::Fase, bolsa::Bolsa, charla::{MisHabilidades, Saberes, icono, lanzables}, iconos::Iconos, pantallas::{Abierta, HuecoIcono, Suceso}};
 use mu_rml::Valor;
 use bevy::{
@@ -172,7 +173,7 @@ fn escribir(
             format!("{}{donde}", t.lugar.nombre)
         }
         (None, Some(e)) => e.clone(),
-        (None, None) => format!("Cargando {}...", lugares.todos.get(lugares.elegido).map_or("", |l| &l.nombre)),
+        (None, None) => frase!("Cargando {}...", "Loading {}...", lugares.todos.get(lugares.elegido).map_or("", |l| &l.nombre)),
     };
     if lugar.0 != nuevo {
         lugar.0 = nuevo;

@@ -53,8 +53,16 @@ pub fn carpetas() -> usize {
 /// Los textos de una mezcla. La receta la comprueba el servidor.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Mezcla {
-    pub nombre: String,
-    pub avisos: Vec<String>,
+    es: String,
+    en: String,
+    /// Si falla se pueden perder los objetos.
+    pub peligrosa: bool,
+}
+
+impl Mezcla {
+    pub fn nombre(&self, idioma: &str) -> &str {
+        if idioma == "en" { &self.en } else { &self.es }
+    }
 }
 
 /// Las mezclas de cada clase de ventana, por su numero.

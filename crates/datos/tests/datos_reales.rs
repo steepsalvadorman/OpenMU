@@ -139,7 +139,7 @@ fn las_reglas_van_dentro_del_programa() {
     assert_eq!(fuente.suma_textura, [3]);
     assert!(reglas::de(1, 130).oculto);
     assert_eq!(reglas::de(200, 0), reglas::Regla::default());
-    assert_eq!(reglas::mezclas()["goblinNormal"][&3].nombre, "Objeto +10");
+    assert_eq!(reglas::mezclas()["goblinNormal"][&3].nombre("es"), "Objeto +10");
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn el_camino_es_continuo_y_pisable() {
 
 #[test]
 fn las_misiones_tienen_sus_textos() {
-    let m = mu_datos::misiones::Misiones::cargar(&datos()).unwrap();
+    let m = mu_datos::misiones::Misiones::cargar(&datos(), "es").unwrap();
     assert_eq!(m.cuantos(), (2288, 58, 915));
     let saludo = m.texto(1);
     assert!(saludo.contains("un héroe como tú"), "{saludo}");

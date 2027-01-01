@@ -1,5 +1,6 @@
 //! El gremio: crearlo con su escudo, pedir la entrada, ver a los miembros y salir.
 
+use crate::idioma::{di, frase};
 use crate::{
     actores::{Actor, Heroe, Jugador},
     charla::{Charla, Panel},
@@ -143,32 +144,32 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut g: ResMut<Gremio>, mut ch
                 g.miembros.clear();
             }
         } else if let Some(p) = juego::GuildJoinRequest::leer(m) {
-            let quien = red.actor(p.requester_id() & 0x7FFF).and_then(|e| jugadores.get(e).ok()).map_or_else(|| "Un jugador".to_owned(), |j| j.nombre.clone());
+            let quien = red.actor(p.requester_id() & 0x7FFF).and_then(|e| jugadores.get(e).ok()).map_or_else(|| di("Un jugador", "A player").to_owned(), |j| j.nombre.clone());
             dialogos.preguntar(
-                vec![quien, "quiere entrar en tu gremio".into()],
+                vec![quien, di("quiere entrar en tu gremio", "wants to join your guild").into()],
                 Accion::Enviar(envio::guild_join_response(true, p.requester_id())),
                 Accion::Enviar(envio::guild_join_response(false, p.requester_id())),
             );
         } else if let Some(r) = juego::GuildJoinResponse::leer(m) {
             charla.decir(match r.result() {
-                0 => "El maestro del gremio rechazó tu petición",
-                1 => "Ya eres del gremio",
-                2 => "El gremio está lleno",
-                3 => "Ese jugador ya no está en el juego",
-                4 => "Ese jugador no es maestro de un gremio",
-                5 => "Ya eres de un gremio",
-                6 => "El maestro del gremio está ocupado",
-                7 => "Hace falta nivel 6 para entrar en un gremio",
-                _ => "El maestro del gremio es de otra facción",
+                0 => di("El maestro del gremio rechazó tu petición", "The guild master refused your request"),
+                1 => di("Ya eres del gremio", "You joined the guild"),
+                2 => di("El gremio está lleno", "The guild is full"),
+                3 => di("Ese jugador ya no está en el juego", "That player is no longer in the game"),
+                4 => di("Ese jugador no es maestro de un gremio", "That player is not a guild master"),
+                5 => di("Ya eres de un gremio", "You already belong to a guild"),
+                6 => di("El maestro del gremio está ocupado", "The guild master is busy"),
+                7 => di("Hace falta nivel 6 para entrar en un gremio", "You need level 6 to join a guild"),
+                _ => di("El maestro del gremio es de otra facción", "The guild master belongs to another faction"),
             }, if r.result() == 1 { "guild" } else { "error" });
         } else if let Some(r) = juego::GuildKickResponse::leer(m) {
             charla.decir(match r.result() {
-                0 => "La clave no es correcta",
-                1 => "Saliste del gremio",
-                2 => "Solo el maestro puede disolver el gremio",
-                4 => "El gremio se disolvió",
-                5 => "El miembro salió del gremio",
-                _ => "No se pudo salir del gremio",
+                0 => di("La clave no es correcta", "The password is not correct"),
+                1 => di("Saliste del gremio", "You left the guild"),
+                2 => di("Solo el maestro puede disolver el gremio", "Only the master can disband the guild"),
+                4 => di("El gremio se disolvió", "The guild was disbanded"),
+                5 => di("El miembro salió del gremio", "The member left the guild"),
+                _ => di("No se pudo salir del gremio", "You could not leave the guild"),
             }, "error");
             if matches!(r.result(), 1 | 4) {
                 g.mio = None;
@@ -181,7 +182,7 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut g: ResMut<Gremio>, mut ch
         } else if juego::ShowGuildCreationDialog::leer(m).is_some() {
             // Ya se paso a dibujar el escudo al contestar.
         } else if let Some(r) = juego::GuildCreationResult::leer(m) {
-            charla.decir(if r.success() { "Gremio creado" } else { "No se pudo crear: el nombre ya existe o no es válido" }, if r.success() { "guild" } else { "error" });
+            charla.decir(if r.success() { di("Gremio creado", "Guild created") } else { di("No se pudo crear: el nombre ya existe o no es válido", "It could not be created: the name is taken or not valid") }, if r.success() { "guild" } else { "error" });
         }
     }
 }
@@ -197,23 +198,23 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut g: ResMut<Gremio>, mut panel:
             ("guild_info_select_member", _) => g.elegido = Some(n),
             ("guild_info_button", 0) => {
                 let yo = red.elegido().map_or(String::new(), |e| e.nombre.clone());
-                let pregunta = if manda { "Tu clave, para disolver el gremio:" } else { "Tu clave, para salir del gremio:" };
+                let pregunta = if manda { di("Tu clave, para disolver el gremio:", "Your password, to disband the guild:") } else { di("Tu clave, para salir del gremio:", "Your password, to leave the guild:") };
                 dialogos.pedir(pregunta, move |clave| (!clave.is_empty()).then(|| envio::guild_kick_player_request(&yo, clave)));
             }
             ("guild_info_button", 1) if manda => {
                 if let Some(quien) = elegido {
                     // 1 da un rango: 64 es el ayudante.
-                    dialogos.preguntar(vec![quien.clone(), "¿Nombrarlo ayudante del maestro?".into()], Accion::Enviar(envio::guild_role_assign_request(1, 64, &quien)), Accion::Nada);
+                    dialogos.preguntar(vec![quien.clone(), di("¿Nombrarlo ayudante del maestro?", "Make them assistant master?").into()], Accion::Enviar(envio::guild_role_assign_request(1, 64, &quien)), Accion::Nada);
                 }
             }
             ("guild_info_button", 2) if manda => {
                 if let Some(quien) = elegido {
-                    dialogos.preguntar(vec![quien.clone(), "¿Quitarle el rango?".into()], Accion::Enviar(envio::guild_role_assign_request(3, 0, &quien)), Accion::Nada);
+                    dialogos.preguntar(vec![quien.clone(), di("¿Quitarle el rango?", "Remove their rank?").into()], Accion::Enviar(envio::guild_role_assign_request(3, 0, &quien)), Accion::Nada);
                 }
             }
             ("guild_info_button", 3) if manda => {
                 if let Some(quien) = elegido {
-                    dialogos.pedir("Tu clave, para expulsarlo:", move |clave| (!clave.is_empty()).then(|| envio::guild_kick_player_request(&quien, clave)));
+                    dialogos.pedir(di("Tu clave, para expulsarlo:", "Your password, to expel them:"), move |clave| (!clave.is_empty()).then(|| envio::guild_kick_player_request(&quien, clave)));
                 }
             }
             ("guild_info_button", 6) => *panel = Panel::Ninguno,
@@ -230,9 +231,9 @@ pub fn ventana(g: &Gremio) -> Valor {
     let manda = rango == MAESTRO;
     let filas = g.miembros.iter().enumerate().map(|(i, m)| {
         let rango = match m.rango {
-            128 => "Maestro",
-            64 => "Ayudante",
-            32 => "Batalla",
+            128 => di("Maestro", "Master"),
+            64 => di("Ayudante", "Assistant"),
+            32 => di("Batalla", "Battle"),
             _ => "",
         };
         Valor::mapa([
@@ -245,39 +246,39 @@ pub fn ventana(g: &Gremio) -> Valor {
         ])
     });
     let alianza = gremio.map_or("", |d| d.alianza.as_str());
-    let sin_alianza = ["Para aliarte, ponte frente al", "maestro del otro gremio y usa", "la ventana de órdenes."];
+    let sin_alianza = [di("Para aliarte, ponte frente al", "To ally, stand in front of"), di("maestro del otro gremio y usa", "the other guild master and use"), di("la ventana de órdenes.", "the command window.")];
     Valor::mapa([
         ("text_px", Valor::Numero(8.0)),
         ("label_line_px", Valor::Numero(10.0)),
         ("no_guild", g.mio.is_none().into()),
         ("tab", Valor::Numero(g.pestana as f64)),
-        ("hint_title", linea("Gremio")),
-        ("hint_line1", linea("Escribe /guild con el ratón")),
-        ("hint_line2", linea("sobre el maestro del gremio")),
-        ("hint_line3", linea("en el que quieras entrar.")),
-        ("title", linea("Gremio")),
+        ("hint_title", linea(di("Gremio", "Guild"))),
+        ("hint_line1", linea(di("Escribe /guild con el ratón", "Type /guild with the mouse"))),
+        ("hint_line2", linea(di("sobre el maestro del gremio", "over the master of the guild"))),
+        ("hint_line3", linea(di("en el que quieras entrar.", "you want to join."))),
+        ("title", linea(di("Gremio", "Guild"))),
         ("guild_name", linea(gremio.map_or("", |d| &d.nombre))),
-        ("tab_info", linea("Gremio")),
-        ("tab_members", linea("Miembros")),
-        ("tab_union", linea("Alianza")),
+        ("tab_info", linea(di("Gremio", "Guild"))),
+        ("tab_members", linea(di("Miembros", "Members"))),
+        ("tab_union", linea(di("Alianza", "Alliance"))),
         ("mark_cells", gremio.map_or(Valor::Nulo, |d| celdas(&d.escudo))),
-        ("notice_label", linea("Avisos")),
+        ("notice_label", linea(di("Avisos", "Notices"))),
         ("created", linea("")),
-        ("score", linea(&format!("Puntos: {}", g.puntos))),
-        ("member_count", linea(&format!("Miembros: {}", g.miembros.len()))),
-        ("rival", linea(&format!("Gremio enemigo: {}", if g.rival.is_empty() { "ninguno" } else { &g.rival }))),
+        ("score", linea(&frase!("Puntos: {}", "Points: {}", g.puntos))),
+        ("member_count", linea(&frase!("Miembros: {}", "Members: {}", g.miembros.len()))),
+        ("rival", linea(&frase!("Gremio enemigo: {}", "Enemy guild: {}", if g.rival.is_empty() { di("ninguno", "none") } else { &g.rival }))),
         ("notice_rows", vec![].into()),
-        ("guild_out_button", boton(if manda { "Disolver" } else { "Salir" }, true)),
-        ("header_name", linea("Nombre")),
-        ("header_position", linea("Rango")),
-        ("header_server", linea("Servidor")),
+        ("guild_out_button", boton(if manda { di("Disolver", "Disband") } else { di("Salir", "Leave") }, true)),
+        ("header_name", linea(di("Nombre", "Name"))),
+        ("header_position", linea(di("Rango", "Rank"))),
+        ("header_server", linea(di("Servidor", "Server"))),
         ("member_rows", filas.collect::<Vec<_>>().into()),
-        ("get_position_button", boton("Rango", manda)),
-        ("free_position_button", boton("Quitar", manda)),
-        ("get_out_button", boton("Expulsar", manda)),
+        ("get_position_button", boton(di("Rango", "Rank"), manda)),
+        ("free_position_button", boton(di("Quitar", "Remove"), manda)),
+        ("get_out_button", boton(di("Expulsar", "Expel"), manda)),
         ("union_shown", (!alianza.is_empty()).into()),
-        ("header_union_name", linea("Nombre")),
-        ("header_union_members", linea("Miembros")),
+        ("header_union_name", linea(di("Nombre", "Name"))),
+        ("header_union_members", linea(di("Miembros", "Members"))),
         ("union_rows", vec![Valor::mapa([("name", alianza)])].into()),
         ("union_create_button", boton("", false)),
         ("union_out_button", boton("", false)),
@@ -329,11 +330,11 @@ fn crear(
         (Some(1), p) => c.pagina = p.saturating_sub(1),
         (Some(2), 1) => {
             let fallo = if c.nombre.chars().count() < 4 {
-                Some("El nombre necesita al menos 4 letras")
+                Some(di("El nombre necesita al menos 4 letras", "The name needs at least 4 letters"))
             } else if !c.nombre.chars().all(char::is_alphanumeric) {
-                Some("El nombre no admite símbolos ni espacios")
+                Some(di("El nombre no admite símbolos ni espacios", "The name cannot have symbols or spaces"))
             } else if c.escudo.iter().all(|x| *x == 0) {
-                Some("Dibuja el escudo del gremio")
+                Some(di("Dibuja el escudo del gremio", "Draw the guild mark"))
             } else {
                 None
             };
@@ -363,16 +364,16 @@ fn pintar(mut commands: Commands, c: Res<Creando>, mut ventana: Query<&mut Abier
         ("result_px", Valor::Numero(8.0)),
         ("label_line_px", Valor::Numero(10.0)),
         ("page", Valor::Numero(c.pagina as f64)),
-        ("title_text", "Gremio".into()),
-        ("info_text", "¿Quieres ser maestro de un gremio?".into()),
-        ("make_text", "Crear gremio".into()),
-        ("back_text", "Atrás".into()),
-        ("next_text", "Seguir".into()),
-        ("name_text", "Nombre".into()),
-        ("palette_hint_1", "Elige un color y dibuja".into()),
-        ("palette_hint_2", "el escudo con el ratón.".into()),
+        ("title_text", di("Gremio", "Guild").into()),
+        ("info_text", di("¿Quieres ser maestro de un gremio?", "Do you want to be a guild master?").into()),
+        ("make_text", di("Crear gremio", "Create guild").into()),
+        ("back_text", di("Atrás", "Back").into()),
+        ("next_text", di("Seguir", "Next").into()),
+        ("name_text", di("Nombre", "Name").into()),
+        ("palette_hint_1", di("Elige un color y dibuja", "Choose a color and draw").into()),
+        ("palette_hint_2", di("el escudo con el ratón.", "the mark with the mouse.").into()),
         ("guild_name", c.nombre.as_str().into()),
-        ("result_text", format!("Nombre: {}", c.nombre).into()),
+        ("result_text", frase!("Nombre: {}", "Name: {}", c.nombre).into()),
         ("selected", celda(c.color)),
         ("cells", c.escudo.iter().map(|n| celda(*n)).collect::<Vec<_>>().into()),
         ("palette", (0..16).map(celda).collect::<Vec<_>>().into()),

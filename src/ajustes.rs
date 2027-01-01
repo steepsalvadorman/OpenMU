@@ -1,5 +1,6 @@
 //! Lo que elige el jugador: volumen, calidad y pantalla completa. Se guarda en su carpeta de datos de programa.
 
+use crate::idioma::{Idioma, di, frase};
 use bevy::{light::DirectionalLight, prelude::*, render::view::Msaa, window::{MonitorSelection, PrimaryWindow, WindowMode}};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -21,11 +22,12 @@ pub struct Ajustes {
     pub musica: u8,
     pub calidad: Calidad,
     pub completa: bool,
+    pub idioma: Idioma,
 }
 
 impl Default for Ajustes {
     fn default() -> Self {
-        Self { sonido: 6, musica: 4, calidad: Calidad::Alta, completa: false }
+        Self { sonido: 6, musica: 4, calidad: Calidad::Alta, completa: false, idioma: Idioma::default() }
     }
 }
 
@@ -72,21 +74,23 @@ impl Ajustes {
                 }
             }
             3 => self.completa = !self.completa,
+            4 => self.idioma = if self.idioma == Idioma::Ingles { Idioma::Espanol } else { Idioma::Ingles },
             _ => {}
         }
     }
 
-    pub fn filas(&self) -> [String; 4] {
+    pub fn filas(&self) -> [String; 5] {
         let volumen = |v: u8| if v == 0 { "no".to_owned() } else { v.to_string() };
         [
-            format!("Sonido: {}", volumen(self.sonido)),
-            format!("Música: {}", volumen(self.musica)),
-            format!("Calidad: {}", match self.calidad {
-                Calidad::Baja => "baja",
-                Calidad::Media => "media",
-                Calidad::Alta => "alta",
+            frase!("Sonido: {}", "Sound: {}", volumen(self.sonido)),
+            frase!("Música: {}", "Music: {}", volumen(self.musica)),
+            frase!("Calidad: {}", "Quality: {}", match self.calidad {
+                Calidad::Baja => di("baja", "low"),
+                Calidad::Media => di("media", "medium"),
+                Calidad::Alta => di("alta", "high"),
             }),
-            format!("Pantalla completa: {}", if self.completa { "sí" } else { "no" }),
+            frase!("Pantalla completa: {}", "Full screen: {}", if self.completa { di("sí", "yes") } else { "no" }),
+            frase!("Idioma: {}", "Language: {}", di("español", "English")),
         ]
     }
 }
@@ -159,8 +163,8 @@ mod pruebas {
 
     #[test]
     fn cada_ajuste_da_la_vuelta() {
-        let inicio = Ajustes { sonido: 6, musica: 0, calidad: Calidad::Alta, completa: false };
-        for (n, vueltas) in [(0, 6), (1, 6), (2, 3), (3, 2)] {
+        let inicio = Ajustes { sonido: 6, musica: 0, calidad: Calidad::Alta, completa: false, idioma: Idioma::Espanol };
+        for (n, vueltas) in [(0, 6), (1, 6), (2, 3), (3, 2), (4, 2)] {
             let mut a = inicio.clone();
             (0..vueltas).for_each(|_| a.girar(n));
             assert_eq!(a, inicio, "{n}");

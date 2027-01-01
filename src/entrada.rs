@@ -1,5 +1,6 @@
 //! Las pantallas antes del mundo: la cuenta y la eleccion de personaje, con sus pantallas originales.
 
+use crate::idioma::{di, frase};
 use crate::{
     actores::{Actor, Catalogos, Jugador, centro},
     combate::bajo_el_raton,
@@ -69,13 +70,13 @@ fn entera() -> Node {
 
 fn crear_entrada(mut commands: Commands, servidor: Res<Servidor>) {
     let datos = Valor::mapa([
-        ("server_name", Valor::from(format!("Servidor: {}", servidor.direccion))),
-        ("account_label", "Cuenta".into()),
-        ("password_label", "Clave".into()),
-        ("remember_me_label", "Recordar cuenta".into()),
-        ("save_password_label", "Guardar clave".into()),
-        ("ok_label", "Entrar".into()),
-        ("cancel_label", "Salir".into()),
+        ("server_name", Valor::from(frase!("Servidor: {}", "Server: {}", servidor.direccion))),
+        ("account_label", di("Cuenta", "Account").into()),
+        ("password_label", di("Clave", "Password").into()),
+        ("remember_me_label", di("Recordar cuenta", "Remember account").into()),
+        ("save_password_label", di("Guardar clave", "Save password").into()),
+        ("ok_label", di("Entrar", "Enter").into()),
+        ("cancel_label", di("Salir", "Leave").into()),
     ]);
     // El panel original mide 329 por 245 de sus pixeles; el juego lo coloca en el centro.
     let (ancho, alto) = (329.0 * crate::pantallas::PIXEL, 245.0 * crate::pantallas::PIXEL);
@@ -145,10 +146,10 @@ fn enviar_entrada(
 /// Lo que dice la barra de abajo: sin nadie elegido no se puede entrar.
 fn datos_barra(alguno: bool, caben: bool) -> Valor {
     Valor::mapa([
-        ("create_label", Valor::from("Crear")),
-        ("menu_label", "Salir".into()),
-        ("connect_label", "Entrar".into()),
-        ("delete_label", "Borrar".into()),
+        ("create_label", Valor::from(di("Crear", "Create"))),
+        ("menu_label", di("Salir", "Leave").into()),
+        ("connect_label", di("Entrar", "Enter").into()),
+        ("delete_label", di("Borrar", "Delete").into()),
         ("create_disabled", (!caben).into()),
         ("connect_disabled", (!alguno).into()),
         ("delete_disabled", true.into()),
@@ -254,7 +255,7 @@ fn globos(
             let nombre = if elegido.0 == Some(n.0) { format!("> {} <", p.nombre) } else { p.nombre.clone() };
             Some((n.0, Valor::mapa([
                 ("name", Valor::from(nombre)),
-                ("guild", format!("Nivel {}", p.nivel).into()),
+                ("guild", frase!("Nivel {}", "Level {}", p.nivel).into()),
                 ("klass", vestuario::nombre_clase(p.aspecto.clase).into()),
                 ("screen_x", f64::from((en.x - 59.0).round()).into()),
                 ("screen_y", f64::from((en.y - 27.0).round()).into()),
@@ -308,8 +309,8 @@ fn crear_ventana(commands: &mut Commands) {
     let fondo = Node { justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..entera() };
     commands.spawn((Creacion, DespawnOnExit(Fase::Personajes), fondo, Pickable::IGNORE)).with_children(|f| {
         f.spawn(panel(Node { width: px(300), align_items: AlignItems::Center, ..default() })).with_children(|p| {
-            p.spawn(letra("Crear un personaje", 13.0, ORO));
-            p.spawn(letra("Escribe su nombre y elige la clase. Esc cancela.", 8.0, CLARO));
+            p.spawn(letra(di("Crear un personaje", "Create a character"), 13.0, ORO));
+            p.spawn(letra(di("Escribe su nombre y elige la clase. Esc cancela.", "Type its name and choose the class. Esc cancels."), 8.0, CLARO));
             cuadro(p, 0, 10, false, "");
             p.spawn((Tapa, Node { flex_wrap: FlexWrap::Wrap, justify_content: JustifyContent::Center, row_gap: px(3), column_gap: px(3), ..default() })).with_children(|c| {
                 for clase in [0, 4, 8, 12, 16, 20, 24] {

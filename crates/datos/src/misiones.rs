@@ -75,10 +75,10 @@ fn reparar(t: &str, rotas: &HashMap<String, String>) -> String {
 }
 
 impl Misiones {
-    pub fn cargar(datos: &Path) -> Result<Self, Error> {
+    pub fn cargar(datos: &Path, idioma: &str) -> Result<Self, Error> {
         let rotas: HashMap<String, String> = serde_json::from_str(include_str!("../reglas/palabras_rotas.json")).unwrap_or_default();
         let dir = datos.join("Local");
-        let ruta = dir.join("Spn/QuestWords_spn.bmd");
+        let ruta = dir.join(if idioma == "en" { "Eng/QuestWords_eng.bmd" } else { "Spn/QuestWords_spn.bmd" });
         let bytes = leer(&ruta, 8 << 20)?;
         let mut textos = HashMap::new();
         let mut resto = bytes.as_slice();
@@ -90,7 +90,8 @@ impl Misiones {
             };
             // Las letras sueltas con acento estan en la codificacion de Windows, igual que en Unicode.
             let t: String = claro(t).into_iter().take_while(|b| *b != 0).map(char::from).collect();
-            textos.insert(entero(&c, 0), reparar(&t, &rotas));
+            // Solo el texto en espanol llego danado.
+            textos.insert(entero(&c, 0), if idioma == "en" { t } else { reparar(&t, &rotas) });
             resto = tras;
         }
         let dialogos = leer(&dir.join("NPCDialogue.bmd"), 1 << 20)?;
