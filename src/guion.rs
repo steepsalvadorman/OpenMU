@@ -163,6 +163,8 @@ fn seguir(
                 "enter" => manos.tecla(Key::Enter, KeyCode::Enter),
                 "c" => manos.tecla(Key::Character("c".into()), KeyCode::KeyC),
                 "i" => manos.tecla(Key::Character("i".into()), KeyCode::KeyI),
+                "p" => manos.tecla(Key::Character("p".into()), KeyCode::KeyP),
+                "u" => manos.tecla(Key::Character("u".into()), KeyCode::KeyU),
                 "m" => manos.tecla(Key::Character("m".into()), KeyCode::KeyM),
                 "esc" => manos.tecla(Key::Escape, KeyCode::Escape),
                 _ => warn!("Tecla desconocida: {resto}"),

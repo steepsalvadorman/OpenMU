@@ -19,7 +19,8 @@ impl Plugin for HudPlugin {
         }
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Startup, crear)
-            .add_systems(Update, (escalar, escribir, medir, iconos_de_la_barra, esconder))
+            .add_systems(Update, (escalar, escribir, medir, esconder))
+            .add_systems(PostUpdate, iconos_de_la_barra.in_set(crate::pantallas::Adornar))
             // Antes de que los demas miren las teclas de este fotograma.
             .add_systems(PreUpdate, botones.after(bevy::input::InputSystems));
     }
@@ -118,6 +119,7 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut teclas: ResMut<ButtonInput<Ke
         let t = match s.nombre.as_str() {
             "mainframe_myinven_click" => KeyCode::KeyI,
             "mainframe_chainfo_click" => KeyCode::KeyC,
+            "mainframe_window_click" => KeyCode::KeyU,
             _ => continue,
         };
         teclas.press(t);

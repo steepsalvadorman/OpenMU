@@ -123,13 +123,17 @@ dibuja: las mismas medidas, imágenes y textos, con los tres temas (`legacy`, `c
 | Lista de viajes | Pulsar una fila lleva al mapa |
 | Entrada y personajes | Ventana de cuenta original; los personajes, en 3D con su equipo |
 | Chat | Escribir y leer con las dos pantallas originales |
+| Party | Dos clientes: invitar, aceptar, ver la vida del otro, expulsar y salir |
+| Menú del juego | Cambiar de personaje vuelve a la lista sin cerrar |
+| Mapa grande | El héroe cae en el centro, comprobado con una prueba |
 | Inventario, tienda y baúl | Comprar, vender, guardar, sacar y mover con el ratón contra el servidor |
 
 **Falta:** dar datos y atender los botones de las demás (cada una tiene su propio modelo en el código C++), desplazar listas, los degradados
 y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. La ventana de crear personaje sigue con una versión propia.
 
-Van 11 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
-`my_inventory`, `npc_shop` y `storage`.
+Van 18 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
+`my_inventory`, `npc_shop`, `storage`, `generic_menu_dialog`, `generic_confirm_dialog`, `window_shell`, `window_menu`, `party_list`,
+`party_info` y `mini_map`.
 
 ## Fase 5: brillos de los objetos
 

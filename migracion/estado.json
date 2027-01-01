@@ -11749,11 +11749,11 @@
  },
  "pantalla:generic_confirm_dialog": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original, con la invitacion de party. Faltan el teclado de clave, el cuadro de texto y el progreso."
  },
  "pantalla:generic_menu_dialog": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original, con el menu del juego: salir, servidor y personaje. Faltan los menus de los NPC."
  },
  "pantalla:gens_ranking": {
   "estado": "parcial",
@@ -11881,7 +11881,7 @@
  },
  "pantalla:mini_map": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original con la imagen girada y las marcas. Falta el nombre de la marca bajo el raton."
  },
  "pantalla:mix_inventory": {
   "estado": "parcial",
@@ -11941,11 +11941,11 @@
  },
  "pantalla:party_info": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original con datos del servidor, probada con dos clientes: invitar, aceptar, expulsar y salir."
  },
  "pantalla:party_list": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original con datos del servidor, probada con dos clientes. Falta elegir a quien va una habilidad."
  },
  "pantalla:pet_info": {
   "estado": "parcial",
@@ -12029,11 +12029,11 @@
  },
  "pantalla:window_menu": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original. Sistema, party, viajar y mapa; faltan ayuda, gremio y Gens."
  },
  "pantalla:window_shell": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Es el marco de los menus."
  },
  "pantalla:workspace": {
   "estado": "parcial",

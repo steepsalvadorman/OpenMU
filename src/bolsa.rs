@@ -103,6 +103,7 @@ pub struct BolsaPlugin;
 
 impl Plugin for BolsaPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(PostUpdate, decorar.in_set(crate::pantallas::Adornar).run_if(in_state(Fase::Mundo)));
         app.init_resource::<Bolsa>()
             .init_resource::<Recoger>()
             .add_observer(pulsar)
@@ -114,7 +115,7 @@ impl Plugin for BolsaPlugin {
                 Update,
                 (
                     (teclas, pintar.run_if(hay_que_pintar), vestir_heroe.run_if(resource_changed::<Bolsa>), ordenes).chain(),
-                    (decorar, en_la_mano, botones),
+                    (en_la_mano, botones),
                     senalar.before(crate::actores::elegir_destino),
                     (ir_a_recoger, carteles, limpiar_suelo),
                 )

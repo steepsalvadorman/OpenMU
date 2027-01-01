@@ -64,6 +64,13 @@ pub struct Pantallas {
     leidas: HashMap<&'static str, Option<Pantalla>>,
 }
 
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+struct Montar;
+
+/// Lo que cada modulo pone encima de una pantalla recien montada, antes de que se vea.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Adornar;
+
 pub struct PantallasPlugin;
 
 impl Plugin for PantallasPlugin {
@@ -72,7 +79,10 @@ impl Plugin for PantallasPlugin {
         app.insert_resource(Pantallas { carpeta, tema: "legacy".into(), leidas: HashMap::new() })
             .add_message::<Suceso>()
             .add_observer(pulsar)
-            .add_systems(Update, (montar, resaltar, ordenes));
+            .configure_sets(PostUpdate, (Montar, Adornar).chain().before(bevy::ui::UiSystems::Prepare))
+            // Cuando las ventanas ya estan abiertas o cerradas del todo: montar una que se cierra en el mismo instante falla.
+            .add_systems(PostUpdate, montar.in_set(Montar))
+            .add_systems(Update, (resaltar, ordenes));
     }
 }
 
@@ -125,6 +135,16 @@ fn sustituir(v: &str, unidad: &str, factor: f32) -> String {
 /// Un numero con su unidad. `dp` y `px` son lo mismo a esta escala.
 fn medida(v: &str) -> Option<Val> {
     let v = v.trim();
+    if let Some(l) = v.strip_prefix("max(").and_then(|c| c.strip_suffix(')')) {
+        let mut hondo = 0_i32;
+        let partes = l.split(|c: char| {
+            hondo += i32::from(c == '(') - i32::from(c == ')');
+            hondo == 0 && c == ','
+        });
+        // Solo entre medidas fijas: un porcentaje no se puede comparar sin saber de que.
+        let mayor = partes.filter_map(medida).filter_map(|v| if let Val::Px(n) = v { Some(n) } else { None }).reduce(f32::max);
+        return mayor.map(Val::Px);
+    }
     if let Some(c) = v.strip_prefix("calc(").and_then(|c| c.strip_suffix(')')) {
         // El motor no suma porcentajes y pixeles: si hay de los dos, los pixeles no cuentan.
         let porcentaje = c.contains('%');
@@ -306,8 +326,24 @@ fn archivo(p: &Path) -> Option<PathBuf> {
     [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].into_iter().find(|p| p.is_file())
 }
 
+/// `matrix(a, b, c, d, e, f)` desde la esquina de arriba a la izquierda. El motor gira y escala desde el centro.
+fn colocar(t: &str, ancho: Val, alto: Val) -> Option<UiTransform> {
+    let (Val::Px(w), Val::Px(h)) = (ancho, alto) else { return None };
+    let n: Vec<f32> = t.trim().strip_prefix("matrix(")?.strip_suffix(')')?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+    let [a, b, c, d, x, y] = *n.as_slice() else { return None };
+    let (ejes, centro) = (Mat2::from_cols(Vec2::new(a, b), Vec2::new(c, d)), Vec2::new(w, h) / 2.0);
+    let mueve = ejes * centro + Vec2::new(x, y) - centro;
+    Some(UiTransform {
+        translation: Val2::px(mueve.x, mueve.y),
+        scale: Vec2::new(ejes.x_axis.length(), ejes.y_axis.length()),
+        rotation: Rot2::radians(b.atan2(a)),
+    })
+}
+
 struct Pintor<'a> {
     pantalla: &'a Pantalla,
+    /// Donde esta el archivo de la pantalla: sus imagenes se nombran desde ahi.
+    carpeta: PathBuf,
     nombre: &'static str,
     figuras: &'a mut Figuras,
     imagenes: &'a mut Assets<Image>,
@@ -336,6 +372,10 @@ impl Pintor<'_> {
             // `cover` ensena solo el trozo que cabe: los medidores dejan ver la parte de abajo de su imagen.
             if d.contains("cover") && let Some(Val::Percent(p)) = e.get("height").and_then(|h| medida(h)) {
                 rect.min.y = rect.max.y - rect.height() * (p / 100.0).clamp(0.0, 1.0);
+            }
+            // Sin escalar, una caja estrecha corta la imagen en vez de encogerla.
+            if d.contains("scale-none") && let Some(Val::Px(w)) = e.get("width").and_then(|w| medida(w)) {
+                rect.max.x = rect.max.x.min(rect.min.x + w);
             }
             Some((h, rect, tinte))
         });
@@ -369,9 +409,20 @@ impl Pintor<'_> {
         }
         let radio = e.get("border-radius").and_then(|r| medida(r.split_whitespace().next()?)).unwrap_or(Val::Px(0.0));
         n.border_radius = BorderRadius::all(radio);
+        let (ancho, alto) = (n.width, n.height);
         let mut nuevo = p.spawn((n, BackgroundColor(normal.fondo), BorderColor::all(borde.unwrap_or(Color::NONE))));
         if let Some((image, rect, color)) = &normal.imagen {
-            nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode: NodeImageMode::Stretch, ..default() });
+            let d = e.get("decorator").map_or("", String::as_str);
+            let (flip_x, flip_y) = (d.contains("flip-horizontal") || d.contains("rotate-180"), d.contains("flip-vertical") || d.contains("rotate-180"));
+            nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode: NodeImageMode::Stretch, flip_x, flip_y, ..default() });
+        }
+        if c.etiqueta == "img"
+            && let Some(h) = c.atributo("src").filter(|s| !s.is_empty()).and_then(|s| archivo(&self.carpeta.join(s))).and_then(|r| self.figuras.textura(&r, self.imagenes))
+        {
+            nuevo.insert(ImageNode { image_mode: NodeImageMode::Stretch, ..ImageNode::new(h) });
+        }
+        if let Some(t) = e.get("transform").and_then(|t| colocar(t, ancho, alto)) {
+            nuevo.insert(t);
         }
         if c.clases.iter().any(|x| x == "item-cell") {
             nuevo.insert((Pieza { pantalla: self.nombre, id: "celda".into(), numero: self.celdas }, Tapa));
@@ -475,8 +526,8 @@ fn montar(
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
-        let mut pintor = Pintor { pantalla: p, nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0 };
-        commands.entity(e).with_children(|h| caja.cajas().for_each(|c| pintor.caja(h, c)));
+        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, celdas: 0, campos: 0 };
+        commands.entity(e).with_children(|h| if caja.id.is_empty() { caja.cajas().for_each(|c| pintor.caja(h, c)) } else { pintor.caja(h, &caja) });
     }
 }
 

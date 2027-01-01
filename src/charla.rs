@@ -60,11 +60,16 @@ pub struct Viaje {
 pub struct Viajes(pub Vec<Viaje>);
 
 #[derive(Resource, Default, PartialEq, Clone, Copy)]
-enum Panel {
+pub enum Panel {
     #[default]
     Ninguno,
     Personaje,
     Viajar,
+    Party,
+    /// El menu corto que abre el ultimo boton de la barra.
+    Menu,
+    /// El mapa grande, que se abre y se olvida.
+    Mapa,
 }
 
 #[derive(Component)]
@@ -72,7 +77,7 @@ struct Registro;
 #[derive(Component)]
 struct Centro;
 #[derive(Component)]
-struct Entrada;
+pub struct Entrada;
 #[derive(Component)]
 struct VentanaPanel;
 #[derive(Component)]
@@ -107,7 +112,7 @@ impl Plugin for CharlaPlugin {
                     escribir,
                     teclas,
                     mostrar,
-                    pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>)),
+                    pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>).or_else(resource_changed::<crate::comunidad::Grupo>)),
                     pintar_barra.run_if(resource_changed::<MisHabilidades>),
                     lanzar,
                     atender_pantallas,
@@ -225,6 +230,7 @@ fn escribir(
     nuevos: Query<(Entity, &Cuadro), Added<Cuadro>>,
     red: Res<Red>,
     mut foco: ResMut<InputFocus>,
+    mut invitar: MessageWriter<crate::comunidad::Invitar>,
 ) {
     let Ok(abierta) = entradas.single() else {
         if teclas.just_pressed(KeyCode::Enter) {
@@ -246,7 +252,11 @@ fn escribir(
     if envia {
         let de = |n: u8| campos.iter().find(|(_, c, _)| c.orden == n).map(|(_, _, t)| t.value().into_iter().collect::<String>()).unwrap_or_default();
         let (quien, que) = (de(0), de(1));
-        hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
+        if que.trim().eq_ignore_ascii_case("/party") {
+            invitar.write(crate::comunidad::Invitar);
+        } else {
+            hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
+        }
     }
     if envia || teclas.just_pressed(KeyCode::Escape) {
         commands.entity(abierta).despawn();
@@ -265,12 +275,16 @@ fn hablar(red: &Red, t: &str) {
     }
 }
 
-fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<Entrada>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>) {
+fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<Entrada>>, mut p: ResMut<Panel>, mut mias: ResMut<MisHabilidades>, red: Res<Red>) {
     // Mientras se escribe, las letras son letras.
     if !escribe.is_empty() {
         return;
     }
-    let pedido = [(KeyCode::KeyC, Panel::Personaje), (KeyCode::KeyM, Panel::Viajar)].into_iter().find(|(t, _)| teclas.just_pressed(*t)).map(|t| t.1);
+    // La vida y el lugar de cada miembro llegan al pedir la lista.
+    if teclas.just_pressed(KeyCode::KeyP) {
+        red.enviar(envio::party_list_request());
+    }
+    let pedido = [(KeyCode::KeyC, Panel::Personaje), (KeyCode::KeyM, Panel::Viajar), (KeyCode::KeyP, Panel::Party), (KeyCode::KeyU, Panel::Menu)].into_iter().find(|(t, _)| teclas.just_pressed(*t)).map(|t| t.1);
     if teclas.just_pressed(KeyCode::Escape) && *p != Panel::Ninguno {
         *p = Panel::Ninguno;
     } else if let Some(n) = pedido {
@@ -351,9 +365,12 @@ fn ficha_rml(f: &Ficha, yo: Option<&crate::mundo::Ficha>) -> Valor {
     Valor::mapa(m)
 }
 
+/// Las filas del menu corto: las que aun no existen en este cliente no salen.
+const MENU: [(&str, Option<Panel>); 4] = [("Sistema (Esc)", None), ("Party (P)", Some(Panel::Party)), ("Viajar (M)", Some(Panel::Viajar)), ("Mapa (Tab)", Some(Panel::Mapa))];
+
 /// Lo que pulsa el jugador en la pantalla del personaje.
-fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>) {
-    for s in sucesos.read().filter(|s| matches!(s.pantalla, "character_info" | "move_command")) {
+fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, red: Res<Red>, mut dialogos: ResMut<crate::dialogos::Dialogos>) {
+    for s in sucesos.read().filter(|s| matches!(s.pantalla, "character_info" | "move_command" | "window_menu")) {
         match s.nombre.as_str() {
             "movecommand_warp" => {
                 red.enviar(envio::warp_command_request(0, s.argumentos.first().map_or(0, |a| a.numero() as u16)));
@@ -361,6 +378,13 @@ fn atender_pantallas(mut sucesos: MessageReader<Suceso>, mut p: ResMut<Panel>, r
             }
             "movecommand_close" => *p = Panel::Ninguno,
             "chainfo_increase_stat" => red.enviar(envio::increase_character_stat_point(s.argumentos.first().map_or(0, |a| a.numero() as u8))),
+            "windowmenu_select" => match s.argumentos.first().map(|a| a.numero() as usize).and_then(|i| MENU.get(i)) {
+                Some((_, Some(n))) => *p = *n,
+                _ => {
+                    *p = Panel::Ninguno;
+                    dialogos.menu_del_juego();
+                }
+            },
             "window_close" => *p = Panel::Ninguno,
             _ => {}
         }
@@ -372,6 +396,8 @@ fn pintar_panel(
     p: Res<Panel>,
     f: Res<Ficha>,
     viajes: Res<Viajes>,
+    grupo: Res<crate::comunidad::Grupo>,
+    lugares: Res<crate::mapas::Lugares>,
     red: Res<Red>,
     viejos: Query<Entity, With<VentanaPanel>>,
 ) {
@@ -379,10 +405,19 @@ fn pintar_panel(
         commands.entity(v).try_despawn();
     }
     match *p {
-        Panel::Ninguno => {}
+        Panel::Ninguno | Panel::Mapa => {}
         Panel::Personaje => {
             let datos = ficha_rml(&f, red.elegido());
             commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "character_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }));
+        }
+        Panel::Party => {
+            let datos = crate::comunidad::ventana(&grupo, &lugares, red.elegido().map_or("", |e| &e.nombre));
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "party_info", datos }, Node { position_type: PositionType::Absolute, right: px(0), top: px(0), width: px(190), height: px(429), ..default() }));
+        }
+        Panel::Menu => {
+            let filas = MENU.iter().enumerate().map(|(i, (t, _))| Valor::mapa([("index", Valor::from(i as u32)), ("label", (*t).into())]));
+            let datos = Valor::mapa([("text_px", Valor::Numero(8.0)), ("rows", filas.collect::<Vec<_>>().into())]);
+            commands.spawn((VentanaPanel, DespawnOnExit(Fase::Mundo), Abierta { nombre: "window_menu", datos }, Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() }, Pickable::IGNORE));
         }
         Panel::Viajar => {
             let filas = viajes.0.iter().map(|w| {

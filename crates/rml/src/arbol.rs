@@ -121,6 +121,14 @@ impl Pantalla {
                 let hueco = t.atributo("content").unwrap_or("content").to_owned();
                 if marco.llenar(&hueco, &mut std::mem::take(&mut cuerpo.hijos)) {
                     cuerpo.hijos = marco.hijos;
+                    // Las dos etiquetas `body` son la misma: el marco pone lo que la pantalla no dice, y las clases se juntan.
+                    for (k, v) in marco.atributos {
+                        match cuerpo.atributos.iter_mut().find(|(n, _)| *n == k) {
+                            Some((_, suyo)) if k == "class" => *suyo = format!("{v} {suyo}"),
+                            Some(_) => {}
+                            None => cuerpo.atributos.push((k, v)),
+                        }
+                    }
                 } else {
                     avisos.push(format!("la plantilla {enlace} no tiene el hueco {hueco}"));
                 }
@@ -134,7 +142,12 @@ impl Pantalla {
     pub fn montar(&self, datos: &Valor) -> (Caja, Vec<String>) {
         let mut m = Montador { hoja: &self.hoja, datos, locales: vec![], avisos: vec![] };
         // El original agranda el panel y encoge las letras para dibujarlas nitidas. Aqui todo va a tamano de referencia.
-        let base = Estilo::from([("--root-scale".to_owned(), "1".to_owned())]);
+        let base = Estilo::from(["--root-scale", "--ui-scale", "--hud-scale"].map(|v| (v.to_owned(), "1".to_owned())));
+        // Los datos que empiezan por `--` son las medidas que el programa pone a la pantalla.
+        let mut base = base;
+        if let Valor::Mapa(d) = datos {
+            base.extend(d.iter().filter(|(k, _)| k.starts_with("--")).map(|(k, v)| (k.clone(), v.to_string())));
+        }
         let caja = m.caja(&self.cuerpo, &[], (1, 1), None, &base);
         (caja.unwrap_or_default(), m.avisos)
     }
@@ -241,7 +254,10 @@ impl Montador<'_> {
                 }
             } else if let Some(n) = d.strip_prefix("style-") {
                 let v = self.evaluar(v).to_string();
-                propios.push((n.to_owned(), v));
+                // Un valor vacio quita el estilo en linea: queda el de la hoja.
+                if !v.trim().is_empty() {
+                    propios.push((n.to_owned(), v));
+                }
             } else if let Some(n) = d.strip_prefix("attrif-") {
                 if self.evaluar(v).es_cierto() {
                     c.atributos.push((n.to_owned(), String::new()));

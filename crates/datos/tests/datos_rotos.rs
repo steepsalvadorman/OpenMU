@@ -159,3 +159,24 @@ fn una_imagen_que_promete_un_tamano_enorme_se_rechaza() {
     fs::write(&ruta, png).unwrap();
     assert!(Textura::leer(&ruta).is_err());
 }
+
+#[test]
+fn marcas_del_mapa() {
+    let dir = std::env::var_os("MU_DATA").map_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../MuMain/src/bin/Data").into(), std::path::PathBuf::from);
+    let bueno = dir.join("Local/Spn/Minimap/Minimap_World1_spn.bmd");
+    let l = mu_datos::minimapa::marcas(&bueno).unwrap();
+    assert!(l.len() > 5 && l.iter().all(|m| (0..256).contains(&m.casilla.0) && (0..256).contains(&m.casilla.1) && !m.nombre.is_empty()));
+    // Cortado o con cualquier cosa dentro, da un error o marcas raras, pero no falla.
+    let bytes = std::fs::read(&bueno).unwrap();
+    let roto = std::env::temp_dir().join(format!("mu_marcas_{}.bmd", std::process::id()));
+    for i in 0..200_usize {
+        let mut b = bytes.clone();
+        b.truncate(bytes.len() - (i * 61) % bytes.len());
+        for (k, x) in b.iter_mut().enumerate().skip(i).step_by(7) {
+            *x = x.wrapping_add((i * 31 + k) as u8);
+        }
+        std::fs::write(&roto, &b).unwrap();
+        let _ = mu_datos::minimapa::marcas(&roto);
+    }
+    std::fs::remove_file(&roto).unwrap();
+}

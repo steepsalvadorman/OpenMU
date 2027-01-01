@@ -1,0 +1,151 @@
+//! Las preguntas y los menus del centro de la pantalla, con las ventanas originales. Se atienden de uno en uno.
+
+use crate::{
+    charla::{Entrada, Panel},
+    bolsa::Bolsa,
+    guion::Orden,
+    mundo::{Fase, Red},
+    pantallas::{Abierta, Suceso},
+};
+use bevy::prelude::*;
+use mu_red::paquetes::envio;
+use mu_rml::Valor;
+use std::collections::VecDeque;
+
+/// Lo que pasa al elegir una respuesta.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Accion {
+    Nada,
+    Enviar(Vec<u8>),
+    /// Avisa al servidor y cierra el juego.
+    Salir,
+}
+
+#[derive(Clone, Debug)]
+enum Dialogo {
+    Pregunta { lineas: Vec<String>, si: Accion, no: Accion },
+    Menu(Vec<(&'static str, Accion)>),
+}
+
+#[derive(Resource, Default)]
+pub struct Dialogos(VecDeque<Dialogo>);
+
+impl Dialogos {
+    pub fn preguntar(&mut self, lineas: Vec<String>, si: Accion, no: Accion) {
+        // Nadie lee una cola larga: lo que sobra se descarta.
+        if self.0.len() < 8 {
+            self.0.push_back(Dialogo::Pregunta { lineas, si, no });
+        }
+    }
+
+    pub fn menu_del_juego(&mut self) {
+        self.0.push_back(Dialogo::Menu(vec![
+            ("Salir del juego", Accion::Salir),
+            ("Elegir servidor", Accion::Enviar(envio::log_out(2))),
+            ("Cambiar de personaje", Accion::Enviar(envio::log_out(1))),
+            ("Cancelar", Accion::Nada),
+        ]));
+    }
+
+    pub fn hay(&self) -> bool {
+        !self.0.is_empty()
+    }
+}
+
+#[derive(Component)]
+struct Ventana;
+
+pub struct DialogosPlugin;
+
+impl Plugin for DialogosPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Dialogos>()
+            // Antes que las demas ventanas, que tambien se cierran con Escape en este fotograma.
+            .add_systems(PreUpdate, escape.after(bevy::input::InputSystems).run_if(in_state(Fase::Mundo)))
+            .add_systems(OnExit(Fase::Mundo), |mut d: ResMut<Dialogos>| d.0.clear())
+            .add_systems(Update, (atender.run_if(resource_exists::<Red>), pintar.run_if(resource_changed::<Dialogos>)).chain());
+    }
+}
+
+fn escape(mut teclas: ResMut<ButtonInput<KeyCode>>, mut dialogos: ResMut<Dialogos>, panel: Res<Panel>, bolsa: Res<Bolsa>, escribe: Query<(), With<Entrada>>, mut respuestas: MessageWriter<Suceso>) {
+    if !teclas.just_pressed(KeyCode::Escape) {
+        return;
+    }
+    if dialogos.hay() {
+        // Esta pulsacion es del dialogo y de nadie mas.
+        teclas.clear_just_pressed(KeyCode::Escape);
+        respuestas.write(Suceso { pantalla: "generic_confirm_dialog", nombre: "gcd_cancel_click".into(), argumentos: vec![] });
+    } else if *panel == Panel::Ninguno && !bolsa.visible && escribe.is_empty() {
+        dialogos.menu_del_juego();
+    }
+}
+
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>) {
+    let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
+        "gcd_primary_click" => Some(Some(0)),
+        "gcd_cancel_click" => Some(None),
+        "gmd_button_click" => Some(s.argumentos.first().map(|a| a.numero() as usize)),
+        _ => None,
+    });
+    // `responder n`: 0 es la primera respuesta; sin numero, cancelar.
+    let escritos = ordenes.read().filter(|o| o.nombre == "responder").map(|o| o.resto.trim().parse().ok());
+    for cual in pulsados.chain(escritos) {
+        let Some(d) = dialogos.0.pop_front() else { return };
+        let accion = match (d, cual) {
+            (Dialogo::Pregunta { si, .. }, Some(0)) => si,
+            (Dialogo::Pregunta { no, .. }, _) => no,
+            (Dialogo::Menu(b), Some(n)) => b.into_iter().nth(n).map_or(Accion::Nada, |(_, a)| a),
+            (Dialogo::Menu(_), None) => Accion::Nada,
+        };
+        match accion {
+            Accion::Nada => {}
+            Accion::Enviar(m) => red.enviar(m),
+            Accion::Salir => {
+                red.enviar(envio::log_out(0));
+                salir.write(AppExit::Success);
+            }
+        }
+    }
+}
+
+fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity, With<Ventana>>) {
+    for v in &viejas {
+        commands.entity(v).try_despawn();
+    }
+    let Some(d) = dialogos.0.front() else { return };
+    let linea = |t: &str| Valor::mapa([("text", Valor::from(t)), ("bold", false.into()), ("color", "".into())]);
+    let (nombre, datos) = match d {
+        Dialogo::Pregunta { lineas, .. } => (
+            "generic_confirm_dialog",
+            Valor::mapa([
+                ("lines", lineas.iter().map(|l| linea(l)).collect::<Vec<_>>().into()),
+                ("show_cancel", true.into()),
+                ("primary_is_stock_ok", true.into()),
+                ("cancel_is_stock_cancel", true.into()),
+                ("canvas_top", Valor::Numero(0.0)),
+            ]),
+        ),
+        Dialogo::Menu(botones) => {
+            let botones = botones.iter().map(|(t, _)| Valor::mapa([("label", Valor::from(*t)), ("enabled", true.into()), ("lines", vec![].into()), ("tooltip", "".into())]));
+            (
+                "generic_menu_dialog",
+                Valor::mapa([
+                    ("kind", "system-menu".into()),
+                    ("menu_id", "system-menu".into()),
+                    ("is_system_menu", true.into()),
+                    ("canvas_top", Valor::Numero(0.0)),
+                    ("lines", vec![].into()),
+                    ("buttons", botones.collect::<Vec<_>>().into()),
+                ]),
+            )
+        }
+    };
+    commands.spawn((
+        Ventana,
+        DespawnOnExit(Fase::Mundo),
+        Abierta { nombre, datos },
+        Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
+        GlobalZIndex(30),
+        Pickable::IGNORE,
+    ));
+}

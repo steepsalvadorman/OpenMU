@@ -7,6 +7,8 @@ mod actores;
 mod bolsa;
 mod camara;
 mod charla;
+mod comunidad;
+mod dialogos;
 mod combate;
 mod efectos;
 mod ejes;
@@ -15,6 +17,7 @@ mod figuras;
 mod guion;
 mod hud;
 mod iconos;
+mod mapa;
 mod mapas;
 mod medir;
 mod mundo;
@@ -151,7 +154,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)
