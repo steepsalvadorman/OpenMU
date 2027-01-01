@@ -26,6 +26,7 @@ workspace = true
 mu-datos = { path = "crates/datos" }
 mu-red = { path = "crates/red" }
 mu-rml = { path = "crates/rml" }
+half = "2.7"
 bevy = { version = "0.20.1", features = ["jpeg", "tga", "bmp", "wav", "mp3"] }
 bytemuck = "1"
 image = "0.25.10"

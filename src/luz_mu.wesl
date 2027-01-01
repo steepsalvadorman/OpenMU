@@ -12,7 +12,7 @@ fn luz_del_suelo(p: vec3<f32>) -> vec3<f32> {
     if datos.y > 1.5 {
         return vec3<f32>(1.0);
     }
-    return del_suelo(p).rgb;
+    return min(del_suelo(p).rgb, vec3<f32>(1.0));
 }
 
 fn altura(p: vec3<f32>) -> f32 {
@@ -22,7 +22,7 @@ fn altura(p: vec3<f32>) -> f32 {
 // La luz no pasa de uno.
 fn iluminar(luz: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     if datos.y == 1.0 || datos.y == 3.0 {
-        return luz;
+        return min(luz, vec3<f32>(1.0));
     }
     let n = normalize(normal);
     let brillo = max((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4, 0.2);

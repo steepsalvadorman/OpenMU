@@ -102,7 +102,7 @@ pub struct Preparado {
     pub piezas: Vec<Pieza>,
     /// Pieza y lugar de cada ejemplar.
     pub ejemplares: Vec<(usize, Transform)>,
-    pub luz_suelo: Image,
+    pub luces: Vec<[f32; 4]>,
     /// Lo que vale el alfa entero de esa imagen.
     pub alto: f32,
     /// Los esqueletos de los objetos cuyos efectos salen de un hueso.
@@ -511,20 +511,29 @@ fn luz_de(mapa: &Mapa, x: usize, y: usize) -> [f32; 3] {
     mapa.luz(x, y).map(|c| f32::from(c) / 255.0 * cuanto)
 }
 
-/// La luz del suelo y, en el alfa, su altura. Devuelve tambien lo que vale el alfa entero, en unidades del motor.
-fn imagen_luz(mapa: &Mapa) -> (Image, f32) {
+/// La luz de cada esquina y, en el cuarto numero, su altura en partes de la mayor; y lo que vale esa, en unidades del motor.
+fn luces(mapa: &Mapa) -> (Vec<[f32; 4]>, f32) {
     let puntos = || (0..LADO).flat_map(|y| (0..LADO).map(move |x| (x, y)));
     let alto = puntos().map(|(x, y)| mapa.esquina(x, y)).fold(1.0, f32::max);
-    let datos = puntos()
-        .flat_map(|(x, y)| {
-            let [r, g, b] = luz_de(mapa, x, y).map(|c| (c * 255.0).round() as u8);
-            [r, g, b, (mapa.esquina(x, y) / alto * 255.0).round().clamp(0.0, 255.0) as u8]
-        })
-        .collect();
+    let datos = puntos().map(|(x, y)| {
+        let [r, g, b] = luz_de(mapa, x, y);
+        [r, g, b, (mapa.esquina(x, y) / alto).clamp(0.0, 1.0)]
+    });
+    (datos.collect(), alto * U)
+}
+
+/// Las luces como las guarda la imagen. No se recortan: varias juntas pasan de uno, y el tope se pone al sombrear.
+pub fn en_medios(luces: &[[f32; 4]]) -> Vec<u8> {
+    luces.iter().flatten().flat_map(|v| half::f16::from_f32(*v).to_le_bytes()).collect()
+}
+
+/// La imagen que leen los sombreadores.
+pub fn imagen_luz(luces: &[[f32; 4]]) -> Image {
     let lado = LADO as u32;
-    let mut i = lamina(Textura { ancho: lado, alto: lado, niveles: 1, datos });
+    let tamano = Extent3d { width: lado, height: lado, depth_or_array_layers: 1 };
+    let mut i = Image::new(tamano, TextureDimension::D2, en_medios(luces), TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
     i.sampler = ImageSampler::linear();
-    (i, alto * U)
+    i
 }
 
 /// Lee y prepara el mapa de un lugar.
@@ -583,6 +592,6 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         .into_iter()
         .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
         .collect();
-    let (luz_suelo, alto) = imagen_luz(&mapa);
-    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luz_suelo, alto, esqueletos, vivos, avisos })
+    let (luces, alto) = luces(&mapa);
+    Ok(Preparado { mapa, texturas, suelo, olas, piezas: listas, ejemplares, luces, alto, esqueletos, vivos, avisos })
 }

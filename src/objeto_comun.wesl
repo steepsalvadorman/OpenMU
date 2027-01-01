@@ -56,12 +56,18 @@ fn pose_de(vertice: u32, ejemplar: u32, tiempo: f32) -> Pose {
     return Pose(mix(a.posicion, b.posicion, fract(t)), normalize(mix(a.normal, b.normal, fract(t))));
 }
 
+// El original deja que la escala del objeto alargue sus normales: los grandes reciben mas luz.
+fn normal_larga(ejemplar: u32, normal: vec3<f32>) -> vec3<f32> {
+    return normalize(normal) * length(mesh_functions::get_world_from_local(ejemplar)[0].xyz) * 100.0;
+}
+
 // La luz del suelo bajo el objeto, segun hacia donde mira el punto: las mismas cuentas que en `luz_mu.wesl`.
 fn luz_de(ejemplar: u32, normal: vec3<f32>) -> vec3<f32> {
     let p = mesh_functions::get_world_from_local(ejemplar)[3].xyz;
     var l = objeto.color.rgb;
     if objeto.color.w < 1.5 {
-        l *= textureSampleLevel(luz_suelo, luz_muestra, (vec2<f32>(p.x, -p.z) + 0.5) / 256.0, 0.0).rgb;
+        // El color del cuerpo se guarda en un byte: no pasa de uno.
+        l = min(l * textureSampleLevel(luz_suelo, luz_muestra, (vec2<f32>(p.x, -p.z) + 0.5) / 256.0, 0.0).rgb, vec3<f32>(1.0));
     }
     // El temblor al azar, distinto en cada ejemplar.
     let azar = fract(sin(dot(p.xz, vec2<f32>(12.9898, 4.1414)) + floor(globals.time * 25.0) * 78.233) * 43758.547);
@@ -69,14 +75,14 @@ fn luz_de(ejemplar: u32, normal: vec3<f32>) -> vec3<f32> {
     if objeto.color.w == 1.0 || objeto.color.w == 3.0 {
         return clamp(l, vec3<f32>(0.0), vec3<f32>(1.0));
     }
-    let n = normalize(normal);
+    let n = normal_larga(ejemplar, normal);
     let brillo = max((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4, 0.2);
     return min(l * brillo, vec3<f32>(1.0));
 }
 
 // Donde cae la imagen de un reflejo (`BMD::DrawMesh`), con la normal en los ejes del MU y el tiempo en segundos.
-fn lugar_del_reflejo(normal: vec3<f32>, t: f32) -> vec2<f32> {
-    let m = normalize(normal);
+fn lugar_del_reflejo(ejemplar: u32, normal: vec3<f32>, t: f32) -> vec2<f32> {
+    let m = normal_larga(ejemplar, normal);
     let n = vec3<f32>(m.x, -m.z, m.y);
     let onda = fract(t * 0.1);
     let onda2 = fract(t * 0.2) * 1.2 - 0.4;

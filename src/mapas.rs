@@ -55,7 +55,7 @@ pub struct LuzSuelo {
     pub imagen: Handle<Image>,
     pub alto: f32,
     /// Sin las luces que se encienden y se apagan.
-    pub base: std::sync::Arc<[u8]>,
+    pub base: std::sync::Arc<[[f32; 4]]>,
 }
 
 /// Ya hay un mapa nuevo en pantalla.
@@ -252,9 +252,8 @@ fn llegar(
         warn!("{}: {a}", viaje.lugar.nombre);
     }
 
-    let base = p.luz_suelo.data.as_deref().unwrap_or_default().into();
-    let luz = imagenes.add(p.luz_suelo);
-    commands.insert_resource(LuzSuelo { imagen: luz.clone(), alto: p.alto, base });
+    let luz = imagenes.add(preparar::imagen_luz(&p.luces));
+    commands.insert_resource(LuzSuelo { imagen: luz.clone(), alto: p.alto, base: p.luces.into() });
     let iluminado = Iluminado::plano(&luz, p.alto);
     let texturas: Vec<Handle<Image>> = p.texturas.into_iter().map(|t| imagenes.add(t)).collect();
     let textura = |i: usize| texturas.get(i).cloned();

@@ -3,7 +3,7 @@
 //! Se simula en los ejes del MU, al ritmo de sus 25 fotogramas por segundo repartidos entre los nuestros, y cada
 //! fotograma se dibuja todo de una vez: una malla por textura y forma de mezclarse.
 
-use crate::{actores::{Actor, Catalogos, Criatura, Heroe}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, mapas::{Llegada, Terreno}, preparar::lamina};
+use crate::{actores::{Actor, Catalogos, Criatura, Heroe}, camara::CamaraMapa, ejes::*, figuras::{Gesto, Huesos}, mapas::{Llegada, Terreno}, preparar::{en_medios, lamina}};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
@@ -37,16 +37,15 @@ fn iluminar_suelo(luz: Option<Res<crate::mapas::LuzSuelo>>, mut vivas: ResMut<Lu
             for x in x0 - radio..=x0 + radio {
                 let cuanto = 1.0 - p.distance(Vec2::new(x as f32, y as f32)) / radio as f32;
                 let (Ok(ux), Ok(uy)) = (u8::try_from(x), u8::try_from(y)) else { continue };
-                let i = (usize::from(uy) * 256 + usize::from(ux)) * 4;
-                if cuanto > 0.0 && let Some(c) = datos.get_mut(i..i + 3) {
+                if cuanto > 0.0 && let Some(c) = datos.get_mut(usize::from(uy) * 256 + usize::from(ux)) {
                     for (c, v) in c.iter_mut().zip(color.to_array()) {
-                        *c = (f32::from(*c) + v * cuanto * 255.0).clamp(0.0, 255.0) as u8;
+                        *c = (*c + v * cuanto).max(0.0);
                     }
                 }
             }
         }
     }
-    imagen.data = Some(datos);
+    imagen.data = Some(en_medios(&datos));
 }
 
 /// Las formas de mezclarse del original, con sus numeros (`Blend`).

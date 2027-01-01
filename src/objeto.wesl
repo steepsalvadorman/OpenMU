@@ -24,7 +24,7 @@ fn vertex(entrada: Vertex) -> VertexOutput {
     out.world_normal = mesh_functions::mesh_normal_local_to_world(normal, ejemplar);
     out.uv = v.uv + objeto.mueve;
     if objeto.reflejo != 0u {
-        out.uv = lugar_del_reflejo(out.world_normal, globals.time);
+        out.uv = lugar_del_reflejo(ejemplar, out.world_normal, globals.time);
     }
 @if(VERTEX_UVS_B)
     out.uv_b = v.uv_b;
