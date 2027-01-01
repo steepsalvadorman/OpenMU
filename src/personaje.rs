@@ -172,7 +172,7 @@ fn pintar(mut commands: Commands, p: Res<Panel>, red: Res<Red>, rotulos: Res<Rot
         }
         return;
     };
-    let d = datos(contador.ficha(), yo, rotulos.titulo(red.servidor), &contador.calculo(mias.elegida));
+    let d = datos(contador.ficha(), yo, rotulos.titulo(red.servidor), &contador.calculo(mias.elegida.or_else(|| mias.lista.iter().min().map(|h| h.1))));
     if let Ok((_, mut a)) = vieja.single_mut() {
         if a.datos != d {
             a.datos = d;

@@ -64,7 +64,7 @@ impl MaterialExtension for Reflejo {
 
 /// Un cuerpo con la luz del suelo encima.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
-struct Iluminado {
+pub struct Iluminado {
     /// Lo que vale entera la altura que lleva la imagen, y 1 si no cuenta hacia donde mira cada punto.
     #[uniform(100)]
     datos: Vec2,
@@ -73,7 +73,14 @@ struct Iluminado {
     suelo: Handle<Image>,
 }
 
-type MaterialCuerpo = ExtendedMaterial<StandardMaterial, Iluminado>;
+impl Iluminado {
+    /// Para lo que recibe la luz del suelo tal cual, mire hacia donde mire.
+    pub fn plano(suelo: &Handle<Image>, alto: f32) -> Self {
+        Self { datos: Vec2::new(alto, 1.0), suelo: suelo.clone() }
+    }
+}
+
+pub type MaterialCuerpo = ExtendedMaterial<StandardMaterial, Iluminado>;
 
 impl MaterialExtension for Iluminado {
     fn fragment_shader() -> ShaderRef {

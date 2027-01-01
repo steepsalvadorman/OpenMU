@@ -231,7 +231,7 @@ fn anunciar(
         return;
     }
     let nombre = &terreno.lugar.nombre;
-    charla.decir(con("WelcomeTo", &[&nombre]), "system");
+    charla.bienvenida(con("WelcomeTo", &[&nombre]));
     for e in &viejos {
         commands.entity(e).try_despawn();
     }

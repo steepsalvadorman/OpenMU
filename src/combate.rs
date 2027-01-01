@@ -40,6 +40,10 @@ pub struct Ficha {
     pub frutas: [u16; 4],
 }
 
+/// Con quien se hablo por ultima vez: su numero de monstruo.
+#[derive(Resource, Default)]
+pub struct Hablado(pub u16);
+
 /// A quien se ataca.
 #[derive(Resource, Default)]
 pub struct Objetivo(pub Option<u16>);
@@ -59,7 +63,7 @@ pub struct CombatePlugin;
 
 impl Plugin for CombatePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Ficha>().init_resource::<Objetivo>().add_systems(
+        app.init_resource::<Ficha>().init_resource::<Objetivo>().init_resource::<Hablado>().add_systems(
             Update,
             (recibir, atacar, retirar, subir_danos, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
         );
@@ -98,6 +102,7 @@ fn apuntar(
     actores: Query<(&Actor, &GlobalTransform, &Criatura), Without<Muerto>>,
     mut objetivo: ResMut<Objetivo>,
     red: Res<Red>,
+    mut hablado: ResMut<Hablado>,
 ) {
     if !botones.just_pressed(MouseButton::Left) || encima.0 {
         return;
@@ -106,8 +111,9 @@ fn apuntar(
         objetivo.0 = None;
         return;
     };
-    let npc = actores.iter().find(|a| a.0.id == id).and_then(|a| catalogos.monstruos.de(a.2.numero)).is_some_and(|m| m.clase == ClaseMonstruo::Npc);
-    if npc {
+    let npc = actores.iter().find(|a| a.0.id == id).map(|a| a.2.numero).filter(|n| catalogos.monstruos.de(*n).is_some_and(|m| m.clase == ClaseMonstruo::Npc));
+    if let Some(n) = npc {
+        hablado.0 = n;
         objetivo.0 = None;
         red.enviar(envio::talk_to_npc_request(id));
     } else {

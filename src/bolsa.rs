@@ -89,7 +89,7 @@ pub struct Bolsa {
     /// Acaba de hacerse una mezcla: lo que hay es su resultado.
     recoge: bool,
     /// El martillo esta en la mano: el siguiente clic repara. Dice si lo hace uno mismo o el herrero.
-    repara: Option<bool>,
+    pub repara: Option<bool>,
     puesto: BTreeMap<u8, Objeto>,
     pub escaparate: BTreeMap<u8, Objeto>,
     /// Lo que cuesta cada cosa en la tienda propia y en la que se mira.
@@ -101,6 +101,8 @@ pub struct Bolsa {
     pub atiende: bool,
     pub rotulo: String,
     pub rotulo_ajeno: String,
+    /// Lo que dijo el servidor de cada mascota del senor oscuro.
+    pub mascotas: std::collections::HashMap<(Almacen, u8), mu_datos::detalle::Mascota>,
     /// De quien es la tienda que se mira.
     pub vendedor: Option<(u16, String)>,
 }
@@ -114,13 +116,14 @@ pub struct Precio {
 }
 
 impl Precio {
+    /// El zen va sin su nombre, como en el original.
     pub fn texto(self, c: &Catalogos) -> String {
-        let moneda = |m: &str| format!("{} {m}", dinero(self.zen).0);
+        let moneda = |m: &str| format!("{} {m}", self.zen);
         match (self.cuantos, self.tipo) {
             (0, 0xFFF0) => moneda("WCoin C"),
             (0, 0xFFF1) => moneda("WCoin P"),
             (0, 0xFFF2) => moneda(di("puntos Goblin", "Goblin points")),
-            (0, _) => moneda("zen"),
+            (0, _) => dinero(self.zen).0,
             (n, t) => format!("{n} x {}", c.objetos.objeto((t >> 12) as u8, t & 0xFFF).map_or("?", |o| o.nombre(codigo()))),
         }
     }
@@ -682,7 +685,7 @@ fn esperar_trato(tiempo: Res<Time>, mut b: ResMut<Bolsa>) {
     }
 }
 
-fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>>, ficha: Res<Ficha>, catalogos: Res<Catalogos>, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
+fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>>, (ficha, hablado): (Res<Ficha>, Res<crate::combate::Hablado>), catalogos: Res<Catalogos>, contador: crate::detalle::Contador, viejas: Query<(Entity, &Abierta), With<Ventana>>, mas_viejas: Query<Entity, (With<Ventana>, Without<Abierta>)>) {
     let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
     if b.visible {
         let (zen, tono) = dinero(ficha.zen);
@@ -696,8 +699,9 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             ("exit_tooltip".into(), txt("CloseIV").into()),
             ("repair_tooltip".into(), txt("RepairL").into()),
             ("myshop_tooltip".into(), txt("OpenPersonalStoreS").into()),
-            ("repair_visible".into(), true.into()),
-            ("myshop_visible".into(), true.into()),
+            // El martillo y la tienda propia piden nivel, y no salen con otra ventana al lado.
+            ("repair_visible".into(), (b.abierto.is_none() && ficha.nivel >= 50).into()),
+            ("myshop_visible".into(), (b.abierto.is_none() && ficha.nivel >= 6).into()),
             ("myshop_mode_open".into(), true.into()),
             ("set_option_label".into(), format!("[{}]", txt("SetOption")).into()),
             ("socket_option_label".into(), format!("[{}]", txt("SocketOption")).into()),
@@ -717,15 +721,23 @@ fn pintar(mut commands: Commands, textos: Res<Mezclas>, b: Res<Bolsa>, yo: Query
             Some(Almacen::Escaparate) => quiero.push(("purchase_shop", 190.0, crate::puestos::ajena(&b, &catalogos))),
             Some(Almacen::Mezcla) => quiero.push(("mix_inventory", 190.0, mezcla_rml(&b, &catalogos, &textos))),
             Some(Almacen::Trato | Almacen::Ajeno) => quiero.push(("trade", 190.0, trato_rml(&b, &catalogos, yo.single().map_or("", |j| &j.nombre)))),
-            Some(_) => quiero.push(("npc_shop", 190.0, Valor::mapa([
+            Some(_) => {
+                let arreglo = contador.todo_el_arreglo(false);
+                let (arreglo, tono) = dinero(u32::try_from(arreglo).unwrap_or(u32::MAX));
+                quiero.push(("npc_shop", 190.0, Valor::mapa([
                 letra,
                 ("title".into(), txt("Merchant").into()),
+                ("tax_rate_text".into(), con("TaxRateDChangedInRealTime", &[&0]).into()),
                 ("repair_tooltip".into(), txt("RepairL").into()),
                 ("repair_all_tooltip".into(), txt("RepairAllA").into()),
-                ("repair_visible".into(), true.into()),
+                ("repair_visible".into(), catalogos.monstruos.de(hablado.0).is_some_and(|m| m.repara).into()),
+                ("repair_active".into(), (b.repara == Some(false)).into()),
+                ("repair_gold_text".into(), arreglo.into()),
+                ("repair_gold_tier".into(), tono.into()),
                 ("repair_all_label".into(), txt("RepairAll").into()),
                 ("grid_cells".into(), rejilla(&b, Almacen::Tienda, 15, &catalogos)),
-            ]))),
+                ])));
+            }
             None => {}
         }
     }
@@ -1112,7 +1124,7 @@ fn carteles(
     }
 }
 
-fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, suelo: Query<&EnSuelo>, mut recoger: ResMut<Recoger>, red: Res<Red>) {
+fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, suelo: Query<&EnSuelo>, mut recoger: ResMut<Recoger>, red: Res<Red>, criaturas: Query<&crate::actores::Criatura>, mut hablado: ResMut<crate::combate::Hablado>) {
     for o in recibidas.read() {
         let n = o.resto.trim().parse::<u8>().unwrap_or_default();
         match o.nombre.as_str() {
@@ -1130,7 +1142,11 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
                 b.moviendo = Some((Almacen::Mochila, n));
                 red.enviar(envio::sell_item_to_npc_request(n));
             }
-            "hablar" => red.enviar(envio::talk_to_npc_request(o.resto.trim().parse().unwrap_or_default())),
+            "hablar" => {
+                let id = o.resto.trim().parse().unwrap_or_default();
+                hablado.0 = red.actor(id).and_then(|e| criaturas.get(e).ok()).map_or(0, |c| c.numero);
+                red.enviar(envio::talk_to_npc_request(id));
+            }
             "mover" => {
                 if let Some((de, a)) = o.resto.split_once(',').and_then(|(d, a)| Some((d.trim().parse().ok()?, a.trim().parse().ok()?))) {
                     mover(&mut b, &red, (Almacen::Mochila, de), (Almacen::Mochila, a));

@@ -215,6 +215,10 @@
   "es": "Personaje (C)",
   "en": "Character (C)"
  },
+ "CharismaRequirementD": {
+  "es": "Requisito de carisma: %d",
+  "en": "Charisma Requirement: %d"
+ },
  "Chat": {
   "es": "Charlar",
   "en": "Chat"
@@ -315,6 +319,10 @@
   "es": "Falta %d para crear un mapa perdido.",
   "en": "%d is lacking to create lost map."
  },
+ "DarkHorse": {
+  "es": "caballo oscuro",
+  "en": "Dark horse"
+ },
  "DarkKnight": {
   "es": "caballero oscuro",
   "en": "Dark Knight"
@@ -326,6 +334,10 @@
  "DarkLordExclusiveSkill": {
   "es": "Habilidad exclusiva del Señor Oscuro",
   "en": "Dark Lord exclusive skill"
+ },
+ "DarkRaven": {
+  "es": "Cuervo oscuro",
+  "en": "Dark Raven"
  },
  "DarkWizard": {
   "es": "Mago Oscuro",
@@ -435,6 +447,10 @@
   "es": "Doble Maestro",
   "en": "Dual Master"
  },
+ "DurabilityDD": {
+  "es": "Durabilidad: [%d/%d]",
+  "en": "Durability: [%d/%d]"
+ },
  "ENG": {
   "es": "ENE",
   "en": "ENG"
@@ -506,6 +522,10 @@
  "ExitGame": {
   "es": "Salir del juego",
   "en": "Exit Game"
+ },
+ "ExpUU": {
+  "es": "Exp.: %u/%u",
+  "en": "Exp : %u/%u"
  },
  "ExplosionSkillManaD": {
   "es": "Habilidad de explosión (Maná: %d)",
@@ -699,6 +719,10 @@
   "es": "Aumentar la tasa de daño crítico %d%%",
   "en": "Increase critical damage rate %d%%"
  },
+ "IncreaseDPossibleAttackDistance": {
+  "es": "Aumentar la posible distancia de ataque de %d.",
+  "en": "Increase %d possible attack distance"
+ },
  "IncreaseDamageD": {
   "es": "Aumentar daño +%d%%",
   "en": "Increase Damage +%d%%"
@@ -823,6 +847,10 @@
   "es": "Habilidad específica del caballero",
   "en": "Knight specific skill"
  },
+ "LackingD": {
+  "es": "(falta %d)",
+  "en": "(lacking %d)"
+ },
  "Leave": {
   "es": "Dejar",
   "en": "Leave"
@@ -846,6 +874,10 @@
  "LevelUResetsU": {
   "es": "Nivel: %u | Restablecimientos: %u",
   "en": "Level: %u | Resets: %u"
+ },
+ "LifeD": {
+  "es": "Vida: %d",
+  "en": "Life: %d"
  },
  "Lightning": {
   "es": "Iluminación",
@@ -942,6 +974,10 @@
  "MinLevel": {
   "es": "Mín. Nivel",
   "en": "Min. Level"
+ },
+ "MinimumLevelRequirementD": {
+  "es": "Requisito de nivel mínimo: %d",
+  "en": "Minimum Level Requirement: %d"
  },
  "Minute": {
   "es": "Minuto",
@@ -1159,6 +1195,10 @@
   "es": "Reparación (L)",
   "en": "Repair (L)"
  },
+ "RepairingCostS": {
+  "es": "Costo de reparación: %s",
+  "en": "Repairing cost: %s"
+ },
  "Reply": {
   "es": "Responder",
   "en": "Reply"
@@ -1334,6 +1374,10 @@
  "SystemEsc": {
   "es": "Sistema (Esc)",
   "en": "System (Esc)"
+ },
+ "TaxRateDChangedInRealTime": {
+  "es": "Tasa impositiva: %d%% (cambiada en tiempo real)",
+  "en": "Tax rate: %d%% (changed in real-time)"
  },
  "TheFriendSStatusWillBe": {
   "es": "El estado del amigo se mostrará como [Sin conexión] hasta que ambas partes estén registradas como amigos.",

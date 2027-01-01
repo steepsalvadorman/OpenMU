@@ -12,9 +12,10 @@ use bevy::{
     render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat, TextureUsages},
     shader::ShaderRef,
 };
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
-const CAPA: usize = 5;
+/// Cada dibujo en marcha tiene su capa, para que su camara no vea los otros.
+const CAPAS: std::ops::Range<usize> = 5..13;
 /// Lo que se sale un objeto de su hueco por cada lado: las espadas y las alas no caben, y el original no las corta.
 const MARGEN: f32 = 20.0;
 /// Pixeles de la imagen por cada punto de la interfaz.
@@ -55,11 +56,11 @@ struct Hecho {
 struct Hechos {
     hechos: HashMap<Cual, Hecho>,
     cola: VecDeque<Cual>,
-    /// El que se esta dibujando: sus entidades y los fotogramas que le quedan.
-    ahora: Option<(Vec<Entity>, u8)>,
-    /// Lo dibujado mientras se preparaban los sombreadores puede salir vacio: se repasa una vez.
+    /// Los que se estan dibujando: su capa, sus entidades y los fotogramas que les quedan.
+    ahora: Vec<(usize, [Entity; 2], u8)>,
+    /// Lo dibujado mientras se preparaban los sombreadores puede salir vacio: se repasa dos veces, y cuando.
     repaso: VecDeque<(Cual, f32)>,
-    repetidos: HashSet<Cual>,
+    veces: HashMap<Cual, u8>,
 }
 
 /// Para pedir dibujos de objetos.
@@ -106,40 +107,65 @@ fn encender(mut commands: Commands) {
     commands.spawn((
         DirectionalLight { illuminance: 6000.0, shadow_maps_enabled: false, ..default() },
         Transform::from_xyz(0.4, 0.6, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
-        RenderLayers::layer(CAPA),
+        RenderLayers::from_layers(&CAPAS.collect::<Vec<_>>()),
     ));
 }
 
 fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<Hechos>, mut figuras: ResMut<Figuras>, catalogos: Res<Catalogos>) {
     let iconos = iconos.bypass_change_detection();
     let ahora = tiempo.elapsed_secs();
-    if iconos.cola.is_empty() && iconos.repaso.front().is_some_and(|(_, t)| *t < ahora) {
-        let (repetido, _) = iconos.repaso.pop_front().unwrap_or_default();
-        iconos.cola.push_back(repetido);
-        iconos.repetidos.insert(repetido);
+    while let Some(i) = iconos.repaso.iter().position(|(_, t)| *t < ahora) {
+        iconos.cola.extend(iconos.repaso.remove(i).map(|r| r.0));
     }
-    if let Some((entidades, quedan)) = &mut iconos.ahora {
+    for (_, entidades, quedan) in &mut iconos.ahora {
         *quedan -= 1;
         if *quedan == 0 {
-            for e in entidades.drain(..) {
-                commands.entity(e).try_despawn();
+            for e in entidades {
+                commands.entity(*e).try_despawn();
             }
-            iconos.ahora = None;
         }
-        return;
     }
-    let Some(&cual) = iconos.cola.front() else { return };
+    iconos.ahora.retain(|a| a.2 > 0);
+    let mut libres = CAPAS.filter(|c| iconos.ahora.iter().all(|a| a.0 != *c)).collect::<Vec<_>>();
+    // Los que esperan a que se lea su modelo no frenan a los demas.
+    for _ in 0..iconos.cola.len() {
+        let (Some(capa), Some(cual)) = (libres.pop(), iconos.cola.pop_front()) else { return };
+        match empezar(&mut commands, iconos, &mut figuras, &catalogos, cual, capa) {
+            Inicio::Hecho(e) => {
+                iconos.ahora.push((capa, e, 6));
+                let veces = iconos.veces.entry(cual).or_default();
+                *veces += 1;
+                match veces {
+                    1 => iconos.repaso.push_back((cual, ahora + 0.4)),
+                    2 => iconos.repaso.push_back((cual, ahora + 1.5)),
+                    _ => {}
+                }
+                continue;
+            }
+            Inicio::Espera => iconos.cola.push_back(cual),
+            Inicio::Nada => {}
+        }
+        libres.push(capa);
+    }
+}
+
+enum Inicio {
+    Hecho([Entity; 2]),
+    /// Su modelo aun no se ha leido.
+    Espera,
+    /// No tiene dibujo.
+    Nada,
+}
+
+/// Pone un objeto delante de su camara.
+fn empezar(commands: &mut Commands, iconos: &Hechos, figuras: &mut ResMut<Figuras>, catalogos: &Catalogos, cual: Cual, capa: usize) -> Inicio {
     let (lustre, (ancho, alto)) = cual;
     let (g, n) = (lustre.grupo, lustre.numero);
     let modelo = catalogos.objetos.modelo(g, n);
-    let Some(archivo) = modelo.and_then(|m| m.archivo()) else {
-        iconos.cola.pop_front();
-        return;
-    };
+    let Some(archivo) = modelo.and_then(|m| m.archivo()) else { return Inicio::Nada };
     // Con el modelo ya leido, el dibujo sale completo.
-    let Some(lista) = figuras.bypass_change_detection().pedir(archivo) else { return };
-    iconos.cola.pop_front();
-    let (Some(_), Some(destino)) = (lista, iconos.hechos.get(&cual).map(|h| h.imagen.clone())) else { return };
+    let Some(lista) = figuras.bypass_change_detection().pedir(archivo) else { return Inicio::Espera };
+    let (Some(_), Some(destino)) = (lista, iconos.hechos.get(&cual).map(|h| h.imagen.clone())) else { return Inicio::Nada };
     let c = modelo.map(|m| m.inventory.clone()).unwrap_or_default();
     // En el inventario el original mira los ejes del MU de frente: x a la derecha, y hacia arriba.
     let giro = rot_mu(c.rotation.unwrap_or(GIRO)) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
@@ -152,9 +178,9 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
         .spawn((
             // La ropa se dibuja puesta en el cuerpo, en su primera postura.
             if (7..=11).contains(&g) {
-                Figurante { esqueleto: JUGADOR.to_owned(), piezas: vec![archivo.to_owned()], lustres: vec![Some(lustre)], capa: Some(CAPA), ..default() }
+                Figurante { esqueleto: JUGADOR.to_owned(), piezas: vec![archivo.to_owned()], lustres: vec![Some(lustre)], capa: Some(capa), ..default() }
             } else {
-                Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(CAPA), ..default() }
+                Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(capa), ..default() }
             },
             Gesto { velocidad: 0.0, ..default() },
             Transform { translation: lugar, rotation: giro, scale: Vec3::splat(escala) },
@@ -177,11 +203,8 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
             bevy::camera::Hdr,
             crate::camara::SinCorregir::default(),
             Transform::IDENTITY,
-            RenderLayers::layer(CAPA),
+            RenderLayers::layer(capa),
         ))
         .id();
-    iconos.ahora = Some((vec![figura, camara], 6));
-    if !iconos.repetidos.contains(&cual) {
-        iconos.repaso.push_back((cual, ahora + 1.5));
-    }
+    Inicio::Hecho([figura, camara])
 }

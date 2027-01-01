@@ -34,6 +34,11 @@ pub struct Charla {
 }
 
 impl Charla {
+    /// El original da la bienvenida antes de que nadie diga nada, y aqui el mapa tarda un poco en estar listo.
+    pub fn bienvenida(&mut self, t: String) {
+        if self.avisos.len() < 3 { self.avisos.push_front((t, "system")) } else { self.decir(t, "system") }
+    }
+
     pub fn decir(&mut self, t: impl Into<String>, clase: &'static str) {
         // Los avisos del sistema tienen su sitio, lejos de lo que dicen los jugadores.
         if matches!(clase, "system" | "error") {

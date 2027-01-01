@@ -208,7 +208,9 @@ impl Detalles {
         r.critico = puestas.values().map(|p| p.suma("luck", "criticalDamageChance")).sum::<i64>() + de_conjunto(CRITICO) + g.critico;
 
         r.bloqueo = self.bloqueo(&puestas, clase, agilidad, g.bloqueo);
-        let defensa = self.defensa(&puestas, clase, agilidad, de_conjunto(DEFENSA), de_conjunto(DE_ESCUDO), &g);
+        // El caballo del senor oscuro tambien defiende.
+        let caballo = puestas.get(&MASCOTA).filter(|p| p.sirve && (p.e.grupo, p.e.numero) == (13, 4)).and(c.de.caballo).map_or(0, |n| super::mascota::defensa(agilidad, n));
+        let defensa = self.defensa(&puestas, clase, agilidad, [de_conjunto(DEFENSA), de_conjunto(DE_ESCUDO), caballo], &g);
         let de_armonia = en_todo(2, 1);
         let lleva = |n: u16| puestas.values().any(|p| (p.e.grupo, p.e.numero) == (13, n));
         let en_anillos = |n: u16| ANILLOS.iter().filter_map(|h| equipo.get(h)).any(|e| (e.grupo, e.numero) == (13, n) && !(e.caduca && e.caducado));
@@ -252,7 +254,7 @@ impl Detalles {
     }
 
     /// El bonus antiguo de cada objeto sube un atributo. Las opciones de conjunto que suben atributos no cuentan en el original.
-    fn extra(&self, equipo: &Equipo, c: Consulta) -> [i64; 5] {
+    pub(super) fn extra(&self, equipo: &Equipo, c: Consulta) -> [i64; 5] {
         let mut l = [0; 5];
         for (h, e) in equipo.iter().filter(|(h, e)| **h < HUECOS && e.durabilidad > 0 && !(e.caduca && e.caducado)) {
             let Some(t) = c.objetos.objeto(e.grupo, e.numero) else { continue };
@@ -476,7 +478,7 @@ impl Detalles {
         (v as f32 * engarces) as i64
     }
 
-    fn defensa(&self, puestas: &BTreeMap<u8, Pieza>, clase: usize, agilidad: i64, conjunto: i64, de_escudo: i64, g: &Engarces) -> i64 {
+    fn defensa(&self, puestas: &BTreeMap<u8, Pieza>, clase: usize, agilidad: i64, [conjunto, de_escudo, caballo]: [i64; 3], g: &Engarces) -> i64 {
         let mut v = agilidad / match clase {
             ELFA => 10,
             CABALLERO | INVOCADORA => 3,
@@ -506,7 +508,7 @@ impl Detalles {
         if escudo.is_some_and(|p| p.t.arma == Arma::Shield) {
             v += v * de_escudo / 100;
         }
-        v += g.defensa;
+        v += caballo + g.defensa;
         if let Some(p) = escudo.filter(|p| p.e.durabilidad > 0) {
             v = (v as f32 + (propia(p) * g.escudo) as f32 * 0.01) as i64;
         }

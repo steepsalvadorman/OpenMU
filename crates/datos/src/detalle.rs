@@ -7,7 +7,11 @@ use crate::{
     objetos::{Objeto, Objetos, Renglon, Texto, Tinte},
 };
 mod calculo;
+mod mascota;
+mod precio;
 pub use calculo::{Calculo, Equipo};
+pub use mascota::Mascota;
+pub use precio::{Trato, con_comas};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -123,6 +127,8 @@ pub struct Portador {
     pub mana: u32,
     /// Lo que lleva puesto de conjuntos antiguos: grupo, numero y cual de los dos.
     pub puesto: Vec<(u8, u16, u8)>,
+    /// El nivel del caballo que monta, si ya lo dijo el servidor.
+    pub caballo: Option<u8>,
 }
 
 /// Lo que se necesita para describir, ademas de las tablas de detalle.

@@ -3,6 +3,7 @@
 use crate::idioma::frase;
 use crate::{
     efectos::{Fuego, Humo},
+    figuras::{Iluminado, MaterialCuerpo},
     preparar::{self, Capa, DatosObjeto, Preparado},
 };
 use bevy::{
@@ -53,6 +54,8 @@ pub struct Viajar(pub usize);
 pub struct LuzSuelo {
     pub imagen: Handle<Image>,
     pub alto: f32,
+    /// Sin las luces que se encienden y se apagan.
+    pub base: std::sync::Arc<[u8]>,
 }
 
 /// Ya hay un mapa nuevo en pantalla.
@@ -73,8 +76,8 @@ struct Viaje {
 /// Las texturas de suelo que corren, y los cuadros de agua de Atlans.
 #[derive(Resource, Default)]
 struct SueloVivo {
-    corrientes: Vec<(Handle<StandardMaterial>, Vec2)>,
-    olas: Option<(Handle<StandardMaterial>, Vec<Handle<Image>>)>,
+    corrientes: Vec<(Handle<MaterialCuerpo>, Vec2)>,
+    olas: Option<(Handle<MaterialCuerpo>, Vec<Handle<Image>>)>,
 }
 
 /// Mueve la parte alta de la hierba con el viento, en la tarjeta grafica.
@@ -82,6 +85,9 @@ struct SueloVivo {
 pub struct Viento {
     #[uniform(100)]
     fuerza: f32,
+    #[texture(101, visibility(vertex))]
+    #[sampler(102, visibility(vertex))]
+    suelo: Handle<Image>,
 }
 
 type MaterialHierba = ExtendedMaterial<StandardMaterial, Viento>;
@@ -223,7 +229,7 @@ fn llegar(
     mut llegada: MessageWriter<Llegada>,
     mut mallas: ResMut<Assets<Mesh>>,
     mut imagenes: ResMut<Assets<Image>>,
-    mut materiales: ResMut<Assets<StandardMaterial>>,
+    mut materiales: ResMut<Assets<MaterialCuerpo>>,
     mut hierbas: ResMut<Assets<MaterialHierba>>,
     mut objetos: ResMut<Assets<MaterialObjeto>>,
 ) {
@@ -245,10 +251,14 @@ fn llegar(
         warn!("{}: {a}", viaje.lugar.nombre);
     }
 
+    let base = p.luz_suelo.data.as_deref().unwrap_or_default().into();
+    let luz = imagenes.add(p.luz_suelo);
+    commands.insert_resource(LuzSuelo { imagen: luz.clone(), alto: p.alto, base });
+    let iluminado = Iluminado::plano(&luz, p.alto);
     let texturas: Vec<Handle<Image>> = p.texturas.into_iter().map(|t| imagenes.add(t)).collect();
     let textura = |i: usize| texturas.get(i).cloned();
 
-    let mut por_suelo: HashMap<(usize, Capa, [u32; 2]), Handle<StandardMaterial>> = HashMap::new();
+    let mut por_suelo: HashMap<(usize, Capa, [u32; 2]), Handle<MaterialCuerpo>> = HashMap::new();
     let mut por_hierba: HashMap<usize, Handle<MaterialHierba>> = HashMap::new();
     for s in p.suelo {
         let malla = Mesh3d(mallas.add(s.malla));
@@ -260,7 +270,7 @@ fn llegar(
                         alpha_mode: AlphaMode::Mask(0.25),
                         ..mate()
                     },
-                    extension: Viento { fuerza: 0.16 },
+                    extension: Viento { fuerza: 0.16, suelo: luz.clone() },
                 })
             });
             commands.spawn((DelMapa, crate::ajustes::Hierba, malla, MeshMaterial3d(material.clone()), NotShadowCaster));
@@ -292,7 +302,7 @@ fn llegar(
                 }
                 Capa::Base | Capa::Hierba => {}
             }
-            let h = materiales.add(m);
+            let h = materiales.add(MaterialCuerpo { base: m, extension: iluminado.clone() });
             if corre {
                 vivo.corrientes.push((h.clone(), s.corre));
             }
@@ -304,8 +314,6 @@ fn llegar(
         commands.spawn((DelMapa, malla, MeshMaterial3d(material.clone()), NotShadowCaster));
     }
 
-    let luz = imagenes.add(p.luz_suelo);
-    commands.insert_resource(LuzSuelo { imagen: luz.clone(), alto: p.alto });
     let sin_poses = imagenes.add(Image::new_fill(
         Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         TextureDimension::D2,
@@ -367,18 +375,18 @@ fn llegar(
     llegada.write(Llegada);
 }
 
-fn mover_suelo(tiempo: Res<Time>, vivo: Res<SueloVivo>, mut materiales: ResMut<Assets<StandardMaterial>>) {
+fn mover_suelo(tiempo: Res<Time>, vivo: Res<SueloVivo>, mut materiales: ResMut<Assets<MaterialCuerpo>>) {
     let t = tiempo.elapsed_secs();
     for (h, v) in &vivo.corrientes {
         if let Some(mut m) = materiales.get_mut(h) {
-            m.uv_transform.translation = Vec2::new((t * v.x).rem_euclid(1.0), (t * 0.6).sin() * 0.015);
+            m.base.uv_transform.translation = Vec2::new((t * v.x).rem_euclid(1.0), (t * 0.6).sin() * 0.015);
         }
     }
     if let Some((h, cuadros)) = &vivo.olas
         && let Some(c) = cuadros.get((t * 25.0) as usize % cuadros.len().max(1))
-        && materiales.get(h).is_some_and(|m| m.base_color_texture.as_ref() != Some(c))
+        && materiales.get(h).is_some_and(|m| m.base.base_color_texture.as_ref() != Some(c))
         && let Some(mut m) = materiales.get_mut(h)
     {
-        m.base_color_texture = Some(c.clone());
+        m.base.base_color_texture = Some(c.clone());
     }
 }

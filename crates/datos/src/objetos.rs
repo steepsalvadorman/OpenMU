@@ -68,6 +68,26 @@ pub struct Cambios {
     pub hide: Vec<String>,
 }
 
+/// Un numero de una mascota, segun su nivel y los atributos de quien la lleva.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FormulaMascota {
+    pub add: i64,
+    pub per_pet_level: i64,
+    pub pet_level_divisor: Option<i64>,
+    pub strength_divisor: i64,
+    pub command_divisor: i64,
+    pub minimum_percent: i64,
+}
+
+impl FormulaMascota {
+    pub fn calcular(&self, nivel: i64, fuerza: i64, mando: i64, minimo: i64) -> i64 {
+        let parte = |v: i64, d: i64| if d > 0 { v / d } else { 0 };
+        let v = self.add + parte(nivel * self.per_pet_level, self.pet_level_divisor.unwrap_or(1)) + parte(fuerza, self.strength_divisor) + parte(mando, self.command_divisor) + minimo * self.minimum_percent / 100;
+        v.clamp(0, 65535)
+    }
+}
+
 #[derive(Deserialize, Debug, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Objeto {
@@ -109,6 +129,14 @@ pub struct Objeto {
     pub excellent_bonus: u16,
     pub excellent_raises_level: Option<bool>,
     pub wing_tier: String,
+    /// El precio fijo, y el numero del que sale el de las pociones.
+    pub buy_price: u32,
+    pub sell_value: u32,
+    pub sellable: Option<bool>,
+    pub repairable: Option<bool>,
+    pub sellable_when_rental_expired: bool,
+    /// Las cuentas de las dos mascotas del senor oscuro.
+    pub pet_stats: BTreeMap<String, FormulaMascota>,
     pub description: Vec<Renglon>,
     pub name_lines: Vec<Renglon>,
     pub level_values: BTreeMap<String, Vec<Texto>>,

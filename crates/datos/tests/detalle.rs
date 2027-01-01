@@ -23,7 +23,7 @@ impl Todo {
 }
 
 fn caballero() -> Portador {
-    Portador { clase: 1, grado: 3, nivel: 400, maestro: 0, atributos: [1000, 1000, 1000, 100, 0], vida: 5000, mana: 1000, puesto: vec![] }
+    Portador { clase: 1, grado: 3, nivel: 400, maestro: 0, atributos: [1000, 1000, 1000, 100, 0], vida: 5000, mana: 1000, puesto: vec![], caballo: None }
 }
 
 fn tiene(l: &[Linea], t: &str) -> bool {

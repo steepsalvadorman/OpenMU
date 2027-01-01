@@ -76,7 +76,7 @@ pub struct Pieza {
 
 pub struct Luz {
     pub pos: Vec3,
-    pub color: Color,
+    pub color: Vec3,
     /// En metros.
     pub radio: f32,
 }
@@ -239,8 +239,9 @@ fn suelo(mapa: &Mapa, l: &Lugar, datos: &Path, imagenes: &mut Imagenes) -> (Vec<
         Vec3::new(-dx, 2.0 * CASILLA, dy).normalize()
     };
     let luz = |(x, y): (usize, usize), alfa: f32| {
-        let [r, g, b] = luz_de(&mapa, x, y);
-        [r, g, b, alfa]
+        // La luz la pone el sombreador: aqui solo cuenta lo que tapa.
+        let _ = (x, y);
+        [1.0, 1.0, 1.0, alfa]
     };
 
     let mut hechos = vec![];
@@ -515,7 +516,7 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         }
         if let Some((red, green, blue, radio)) = r.luz {
             let alto = if l.carpeta == 1 && o.tipo == 90 { 3.0 } else { 0.6 };
-            luces.push(Luz { pos: lugar.translation + Vec3::Y * alto, color: Color::srgb(red, green, blue), radio: radio * 1.8 });
+            luces.push(Luz { pos: lugar.translation + Vec3::Y * alto, color: Vec3::new(red, green, blue), radio });
         }
     }
 

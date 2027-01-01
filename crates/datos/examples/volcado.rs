@@ -1,8 +1,8 @@
 //! Escribe el detalle de todos los objetos como la orden `tooltip-snapshot` del cliente original, para comparar los dos archivos:
-//! `volcado datos idioma clase,grado,nivel,maestro,fuerza,agilidad,vitalidad,energia,mando,vida,mana salida`.
+//! `volcado datos idioma clase,grado,nivel,maestro,fuerza,agilidad,vitalidad,energia,mando,vida,mana salida [tienda]`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use mu_datos::{Detalles, Monstruos, Objetos, detalle::{Consulta, Ejemplar, Portador, Tono}, habilidades::Habilidades};
+use mu_datos::{Detalles, Monstruos, Objetos, detalle::{Consulta, Ejemplar, Portador, Tono, Trato}, habilidades::Habilidades};
 use std::{fmt::Write, path::Path};
 
 type Cambio = fn(&mut Ejemplar);
@@ -57,6 +57,7 @@ fn main() {
         vida: n[9],
         mana: n[10],
         puesto: vec![],
+        caballo: None,
     };
     let idioma = a[1].as_str();
     let monstruo = |n| monstruos.de(n).map(|m| m.nombre(idioma).to_owned());
@@ -71,7 +72,12 @@ fn main() {
                 cambio(&mut e);
                 writeln!(s, "{grupo}/{} {nombre} +{nivel}", o.number).unwrap();
                 // Las mascotas del senor oscuro tienen su propio cuadro.
-                let lineas = if o.es("darkLordPet") { vec![] } else { detalles.lineas(&e, c) };
+                let mut lineas = if o.es("darkLordPet") { vec![] } else { detalles.lineas(&e, c) };
+                // Con una tienda abierta, delante va el precio de venta.
+                if a.get(4).is_some_and(|x| x == "tienda") && !o.es("darkLordPet") && Detalles::se_vende(&e, o) {
+                    let sitio = lineas.iter().position(|l| !l.texto.is_empty()).unwrap_or_default();
+                    lineas.splice(sitio..sitio, detalles.lineas_de_precio(&e, o, Trato::Vender, c));
+                }
                 for l in lineas {
                     if l.texto.is_empty() && l.tono == Tono::Blanco {
                         s.push_str("  <blank>\n");

@@ -38,7 +38,8 @@ YouNeedDMoreToCreateAMirrorOfDimensions ChaosCastle Level MinLevel Cost MasterLe
 MagicStoneWillAppearWhenYouThrowItInTheScreen OnlyAboveLevelDCanUse CanCreateLostMap DIsLackingToCreateLostMap
 Day Hour Minute Second LessThan1Minutes SellingPriceS PurchasingPriceSS YouAreShortOfZen RightClickForPriceSetting
 ReinforcementOptionError SendScreenshotsWithTheReport
-SystemEsc HelpF1 GuildG MoveM MapTab GensInfoB""".split()
+DarkHorse DarkRaven ExpUU LifeD MinimumLevelRequirementD LackingD CharismaRequirementD IncreaseDPossibleAttackDistance
+DmgRateDDD AttackSpeedD RepairingCostS DurabilityDD SystemEsc HelpF1 GuildG MoveM MapTab GensInfoB""".split()
 
 
 def apodo(n):

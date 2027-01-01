@@ -3,26 +3,98 @@
 use bevy::{image::ImageLoaderSettings, prelude::*};
 use bevy_hanabi::prelude::*;
 
+/// Como cambia una luz de un instante a otro: sus dos extremos, al azar o en una onda lenta.
+#[derive(Clone, Copy)]
+enum Temblor {
+    Azar(f32, f32),
+    Onda,
+}
+
 /// Una llama con su luz, que tiembla.
 #[derive(Component)]
 pub struct Fuego {
     llama: bool,
-    color: Color,
-    /// En metros.
-    radio: f32,
+    luz: Vec3,
+    /// En casillas.
+    radio: i32,
+    temblor: Temblor,
 }
 
 impl Default for Fuego {
+    /// La de `CreateFire`.
     fn default() -> Self {
-        Self { llama: true, color: Color::srgb(1.0, 0.68, 0.38), radio: 7.0 }
+        Self { llama: true, luz: Vec3::new(1.0, 0.6, 0.4), radio: 4, temblor: Temblor::Azar(0.6, 1.1) }
     }
 }
 
 impl Fuego {
     /// Farolas y velas: el modelo ya lleva la llama pintada.
-    pub fn solo_luz(color: Color, radio: f32) -> Self {
-        Self { llama: false, color, radio }
+    pub fn solo_luz(luz: Vec3, radio: f32) -> Self {
+        let temblor = match luz.x {
+            1.0 => Temblor::Onda,
+            0.5 => Temblor::Azar(0.6, 1.2),
+            _ => Temblor::Azar(0.85, 1.0),
+        };
+        Self { llama: false, luz, radio: radio as i32, temblor }
     }
+}
+
+/// La luz que se suma al suelo durante este fotograma: lugar en casillas, color y radio. Se vacia al usarla.
+#[derive(Resource, Default)]
+pub struct LucesVivas(pub Vec<(Vec2, Vec3, i32)>);
+
+/// Hasta donde cuenta una luz desde el heroe, en casillas.
+const LEJOS: f32 = 30.0;
+
+/// Las luces vivas se suman a la luz pintada en el suelo (`AddTerrainLight`): iluminan el mapa, los objetos y a quien pasa.
+fn iluminar_suelo(
+    tiempo: Res<Time>,
+    luz: Option<Res<crate::mapas::LuzSuelo>>,
+    mut vivas: ResMut<LucesVivas>,
+    fuegos: Query<(Entity, &Fuego, &GlobalTransform)>,
+    heroe: Query<&Transform, With<crate::actores::Heroe>>,
+    mut imagenes: ResMut<Assets<Image>>,
+    mut encendido: Local<bool>,
+) {
+    let Some(luz) = luz else { return };
+    let casilla = |p: Vec3| Vec2::new(p.x, -p.z);
+    let aqui = heroe.iter().next().map(|t| casilla(t.translation));
+    let t = tiempo.elapsed_secs();
+    let mut todas = std::mem::take(&mut vivas.0);
+    for (e, f, g) in &fuegos {
+        let p = casilla(g.translation());
+        if aqui.is_some_and(|a| a.distance_squared(p) > LEJOS * LEJOS) {
+            continue;
+        }
+        let fuerza = match f.temblor {
+            Temblor::Onda => (t * 2.0).sin() * 0.35 + 0.65,
+            // Un numero al azar cada 25 milesimas, distinto en cada llama.
+            Temblor::Azar(a, b) => a + (b - a) * ((e.index_u32() as f32 * 12.9898 + (t * 40.0).floor() * 78.233).sin() * 43_758.547).fract().abs(),
+        };
+        todas.push((p, f.luz * fuerza, f.radio));
+    }
+    if todas.is_empty() && !*encendido {
+        return;
+    }
+    *encendido = !todas.is_empty();
+    let Some(mut imagen) = imagenes.get_mut(&luz.imagen) else { return };
+    let mut datos = luz.base.to_vec();
+    for (p, color, radio) in todas {
+        let (x0, y0) = (p.x as i32, p.y as i32);
+        for y in y0 - radio..=y0 + radio {
+            for x in x0 - radio..=x0 + radio {
+                let cuanto = 1.0 - p.distance(Vec2::new(x as f32, y as f32)) / radio as f32;
+                let (Ok(ux), Ok(uy)) = (u8::try_from(x), u8::try_from(y)) else { continue };
+                let i = (usize::from(uy) * 256 + usize::from(ux)) * 4;
+                if cuanto > 0.0 && let Some(c) = datos.get_mut(i..i + 3) {
+                    for (c, v) in c.iter_mut().zip(color.to_array()) {
+                        *c = (f32::from(*c) + v * cuanto * 255.0).clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+    }
+    imagen.data = Some(datos);
 }
 
 #[derive(Component)]
@@ -41,7 +113,9 @@ impl Plugin for EfectosPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(HanabiPlugin)
             .add_systems(PreStartup, preparar)
-            .add_systems(Update, (encender, humear, temblar));
+            .init_resource::<LucesVivas>()
+            .add_systems(Update, (encender, humear))
+            .add_systems(PostUpdate, iluminar_suelo);
     }
 }
 
@@ -109,12 +183,6 @@ fn preparar(mut commands: Commands, mut efectos: ResMut<Assets<EffectAsset>>, as
 
 fn encender(mut commands: Commands, nuevos: Query<(Entity, &Fuego), Added<Fuego>>, efectos: Res<Efectos>) {
     for (e, f) in &nuevos {
-        commands.entity(e).insert(PointLight {
-            color: f.color,
-            intensity: 30_000.0,
-            range: f.radio,
-            ..default()
-        });
         if f.llama {
             // En una entidad propia: la luz y las particulas usan cada una su forma de decidir si se ven.
             commands.entity(e).insert(Visibility::default()).with_child((
@@ -131,13 +199,5 @@ fn humear(mut commands: Commands, nuevos: Query<Entity, Added<Humo>>, efectos: R
             ParticleEffect::new(efectos.humo.clone()),
             EffectMaterial { images: efectos.texturas.clone() },
         ));
-    }
-}
-
-fn temblar(tiempo: Res<Time>, mut luces: Query<(Entity, &mut PointLight), With<Fuego>>) {
-    let t = tiempo.elapsed_secs();
-    for (e, mut luz) in &mut luces {
-        let fase = e.index_u32() as f32 * 1.7;
-        luz.intensity = 30_000.0 * (1.0 + 0.16 * (t * 9.0 + fase).sin() + 0.1 * (t * 23.0 + fase * 2.0).sin());
     }
 }

@@ -76,6 +76,8 @@ pub struct Monstruo {
     /// Hacia donde mira siempre, en grados.
     pub mira: Option<f32>,
     pub altura: f32,
+    /// Un vendedor que ademas repara.
+    pub repara: bool,
     velocidades: [f32; 12],
 }
 
@@ -104,6 +106,8 @@ struct Entrada {
     sound_set: Option<String>,
     facing: Option<serde_json::Value>,
     height_offset: Option<f32>,
+    #[serde(default)]
+    repair_shop: bool,
     numbers: Vec<Numero>,
 }
 
@@ -177,6 +181,7 @@ impl Monstruos {
                     sonidos: e.sound_set.clone(),
                     mira: numero(e.facing.as_ref()),
                     altura: e.height_offset.unwrap_or_default(),
+                    repara: e.repair_shop,
                     velocidades,
                 });
             }
