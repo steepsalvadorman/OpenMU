@@ -11937,7 +11937,7 @@
  },
  "pantalla:option_window": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "De momento, un menu con volumen, calidad y pantalla completa dentro del menu del juego. Falta su pantalla original."
  },
  "pantalla:party_info": {
   "estado": "parcial",

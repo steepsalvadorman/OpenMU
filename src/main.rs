@@ -2,8 +2,11 @@
 //!
 //! Clic para caminar, rueda para acercar la camara, AvPag y RePag para cambiar de mapa.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod acciones;
 mod actores;
+mod ajustes;
 mod bolsa;
 mod camara;
 mod charla;
@@ -25,6 +28,7 @@ mod misiones;
 mod mundo;
 mod pantallas;
 mod preparar;
+mod sonido;
 mod ventanas;
 mod vestuario;
 
@@ -58,6 +62,31 @@ fn carpeta_datos() -> PathBuf {
         .map(PathBuf::from)
         .or(junto.filter(|p| p.is_dir()))
         .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../MuMain/src/bin/Data")))
+}
+
+/// La direccion del servidor: `servidor.txt`, junto al programa, tiene `direccion` o `direccion:puerto`. Las lineas que
+/// empiezan por `#` no cuentan.
+fn servidor_del_archivo() -> Option<mundo::Servidor> {
+    let texto = std::fs::read_to_string(std::env::current_exe().ok()?.parent()?.join("servidor.txt")).ok()?;
+    leer_servidor(&texto)
+}
+
+fn leer_servidor(texto: &str) -> Option<mundo::Servidor> {
+    let l = texto.trim_start_matches('\u{feff}').lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    let (direccion, puerto) = match l.rsplit_once(':') {
+        Some((d, p)) => (d, p.trim().parse().ok()?),
+        None => (l, mu_red::sesion::PUERTO),
+    };
+    Some(mundo::Servidor { direccion: direccion.trim().to_owned(), puerto })
+}
+
+/// Lo que pasa en el juego tambien queda en un archivo: sin consola, es lo unico que puede mandar un jugador.
+fn registro(_: &mut App) -> Option<bevy::log::BoxedLayer> {
+    use bevy::log::tracing_subscriber::{Layer, fmt};
+    let carpeta = ajustes::carpeta()?;
+    std::fs::create_dir_all(&carpeta).ok()?;
+    let archivo = std::fs::File::create(carpeta.join("registro.txt")).ok()?;
+    Some(fmt::layer().with_ansi(false).with_writer(std::sync::Mutex::new(archivo)).boxed())
 }
 
 /// Los interiores segun la tabla de aspecto del cliente original. Sin ella, todos los mapas tienen sol.
@@ -96,9 +125,10 @@ fn main() -> AppExit {
     };
     // `--mapa`, `--recorrer` o `--sin-red` miran los mapas sin servidor.
     let sin_red = argumentos.iter().any(|a| matches!(a.as_str(), "--sin-red" | "--mapa" | "--recorrer" | "--casilla"));
+    let escrito = servidor_del_archivo();
     let servidor = mundo::Servidor {
-        direccion: valor("--servidor").cloned().unwrap_or_else(|| "localhost".into()),
-        puerto: valor("--puerto").and_then(|p| p.parse().ok()).unwrap_or(mu_red::sesion::PUERTO),
+        direccion: valor("--servidor").cloned().or_else(|| Some(escrito.as_ref()?.direccion.clone())).unwrap_or_else(|| "localhost".into()),
+        puerto: valor("--puerto").and_then(|p| p.parse().ok()).or_else(|| Some(escrito?.puerto)).unwrap_or(mu_red::sesion::PUERTO),
     };
     let automatico = mundo::Automatico {
         // La clave no va en la linea de ordenes, donde la veria cualquier programa.
@@ -128,6 +158,7 @@ fn main() -> AppExit {
     }
     app.add_plugins(
             DefaultPlugins
+                .set(bevy::log::LogPlugin { custom_layer: registro, ..default() })
                 .set(AssetPlugin { file_path: datos.to_string_lossy().into_owned(), ..default() })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
@@ -156,7 +187,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)
@@ -174,4 +205,18 @@ fn main() -> AppExit {
             }
         })
         .run()
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn lee_la_direccion_del_servidor() {
+        let l = |t: &str| leer_servidor(t).map(|s| (s.direccion, s.puerto));
+        assert_eq!(l("# mi servidor\n\n juego.ejemplo.com \n"), Some(("juego.ejemplo.com".into(), mu_red::sesion::PUERTO)));
+        assert_eq!(l("10.0.0.5:44405"), Some(("10.0.0.5".into(), 44405)));
+        assert_eq!(l("algo:raro"), None);
+        assert_eq!(l("# nada"), None);
+    }
 }

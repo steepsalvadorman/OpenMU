@@ -70,6 +70,8 @@ pub struct Monstruo {
     pub equipo: Equipo,
     /// El aspecto de esqueleto que sustituye al cuerpo de un jugador.
     pub disfraz: Option<String>,
+    /// El conjunto de sonidos que le toca.
+    pub sonidos: Option<String>,
     pub estilo: Option<String>,
     /// Hacia donde mira siempre, en grados.
     pub mira: Option<f32>,
@@ -99,6 +101,7 @@ struct Entrada {
     equipment: Equipo,
     sub_type: Option<serde_json::Value>,
     render_style: Option<serde_json::Value>,
+    sound_set: Option<String>,
     facing: Option<serde_json::Value>,
     height_offset: Option<f32>,
     numbers: Vec<Numero>,
@@ -171,6 +174,7 @@ impl Monstruos {
                     equipo: n.equipment.unwrap_or_else(|| e.equipment.clone()),
                     disfraz: texto(e.sub_type.as_ref()),
                     estilo: texto(e.render_style.as_ref()),
+                    sonidos: e.sound_set.clone(),
                     mira: numero(e.facing.as_ref()),
                     altura: e.height_offset.unwrap_or_default(),
                     velocidades,

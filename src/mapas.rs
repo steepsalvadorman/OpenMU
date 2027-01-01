@@ -230,7 +230,7 @@ fn llegar(
                     extension: Viento { fuerza: 0.16 },
                 })
             });
-            commands.spawn((DelMapa, malla, MeshMaterial3d(material.clone()), NotShadowCaster));
+            commands.spawn((DelMapa, crate::ajustes::Hierba, malla, MeshMaterial3d(material.clone()), NotShadowCaster));
             continue;
         }
         let clave = (s.textura, s.capa, s.corre.to_array().map(f32::to_bits));

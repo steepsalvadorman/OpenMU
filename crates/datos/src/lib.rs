@@ -16,6 +16,7 @@ pub mod modelo;
 pub mod monstruos;
 pub mod objetos;
 pub mod reglas;
+pub mod sonidos;
 pub mod textura;
 
 pub use archivo::Error;

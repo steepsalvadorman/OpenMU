@@ -1,0 +1,2 @@
+# La direccion del servidor. Acepta un nombre o una IP, y el puerto si no es el normal: juego.ejemplo.com:44406
+localhost

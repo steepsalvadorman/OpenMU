@@ -41,3 +41,8 @@ La carpeta de datos es `MU_DATA`, o `Data` junto al programa, o la del cliente o
 - Los modelos estan en los ejes del MU (Z arriba) y traen un giro en `mu_root`; lo que cuelga de un hueso debe
   deshacerlo (`personaje.rs`).
 - El MU multiplica la luz sobre el color sRGB; aqui se eleva a 2,2 para dar lo mismo en lineal (`preparar.rs`).
+
+## Entregar el juego
+
+`.\empaquetar.ps1 -Servidor direccion` deja en `paquete\MU.zip` lo que recibe cada jugador. Sin `-Servidor` se conecta a este PC.
+Para que tenga sonido, copia antes `Sound` y `Music` de un cliente de MU en la carpeta `Data` del cliente original.

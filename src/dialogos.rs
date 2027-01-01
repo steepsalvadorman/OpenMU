@@ -2,6 +2,7 @@
 
 use crate::{
     charla::{Entrada, Panel},
+    ajustes::Ajustes,
     bolsa::Bolsa,
     guion::Orden,
     mundo::{Fase, Red},
@@ -20,6 +21,7 @@ pub enum Accion {
     Enviar(Vec<u8>),
     /// Avisa al servidor y cierra el juego.
     Salir,
+    Ajustes,
 }
 
 /// Hace un mensaje con lo escrito; `None` si no vale.
@@ -28,6 +30,8 @@ type AlEscribir = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
 enum Dialogo {
     Pregunta { lineas: Vec<String>, si: Accion, no: Accion },
     Menu(Vec<(&'static str, Accion)>),
+    /// Cada boton cambia un ajuste y el menu sigue abierto.
+    Ajustes,
     /// Pide que se escriba algo y envia el mensaje que sale de ello.
     Escribir { linea: &'static str, mensaje: AlEscribir },
 }
@@ -61,6 +65,7 @@ impl Dialogos {
             ("Salir del juego", Accion::Salir),
             ("Elegir servidor", Accion::Enviar(envio::log_out(2))),
             ("Cambiar de personaje", Accion::Enviar(envio::log_out(1))),
+            ("Opciones", Accion::Ajustes),
             ("Cancelar", Accion::Nada),
         ]));
     }
@@ -111,7 +116,7 @@ fn enfocar(nuevos: Query<Entity, Added<Cuadro>>, padres: Query<&ChildOf>, ventan
     }
 }
 
-fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>) {
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>, mut ajustes: ResMut<Ajustes>) {
     let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
         "gcd_primary_click" => Some(Some(0)),
         "gcd_cancel_click" => Some(None),
@@ -121,6 +126,11 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
     // `responder n`: 0 es la primera respuesta; sin numero, cancelar.
     let escritos = ordenes.read().filter(|o| o.nombre == "responder").map(|o| o.resto.trim().parse().ok());
     for cual in pulsados.chain(escritos) {
+        if let (Some(Dialogo::Ajustes), Some(n @ 0..=3)) = (dialogos.0.front(), cual) {
+            ajustes.girar(n);
+            dialogos.set_changed();
+            continue;
+        }
         let Some(d) = dialogos.0.pop_front() else { return };
         let accion = match (d, cual) {
             (Dialogo::Escribir { mensaje, .. }, Some(0)) => {
@@ -136,10 +146,11 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
             (Dialogo::Pregunta { si, .. }, Some(0)) => si,
             (Dialogo::Pregunta { no, .. }, _) => no,
             (Dialogo::Menu(b), Some(n)) => b.into_iter().nth(n).map_or(Accion::Nada, |(_, a)| a),
-            (Dialogo::Menu(_), None) => Accion::Nada,
+            (Dialogo::Menu(_), None) | (Dialogo::Ajustes, _) => Accion::Nada,
         };
         match accion {
             Accion::Nada => {}
+            Accion::Ajustes => dialogos.0.push_front(Dialogo::Ajustes),
             Accion::Enviar(m) => red.enviar(m),
             Accion::Salir => {
                 red.enviar(envio::log_out(0));
@@ -149,7 +160,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
     }
 }
 
-fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity, With<Ventana>>) {
+fn pintar(mut commands: Commands, ajustes: Res<Ajustes>, dialogos: Res<Dialogos>, viejas: Query<Entity, With<Ventana>>) {
     for v in &viejas {
         commands.entity(v).try_despawn();
     }
@@ -177,8 +188,12 @@ fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity,
                 ("canvas_top", Valor::Numero(0.0)),
             ]),
         ),
-        Dialogo::Menu(botones) => {
-            let botones = botones.iter().map(|(t, _)| Valor::mapa([("label", Valor::from(*t)), ("enabled", true.into()), ("lines", vec![].into()), ("tooltip", "".into())]));
+        Dialogo::Menu(_) | Dialogo::Ajustes => {
+            let textos: Vec<String> = match d {
+                Dialogo::Menu(b) => b.iter().map(|(t, _)| (*t).to_owned()).collect(),
+                _ => ajustes.filas().into_iter().chain(["Volver".to_owned()]).collect(),
+            };
+            let botones = textos.iter().map(|t| Valor::mapa([("label", Valor::from(t.as_str())), ("enabled", true.into()), ("lines", vec![].into()), ("tooltip", "".into())]));
             (
                 "generic_menu_dialog",
                 Valor::mapa([

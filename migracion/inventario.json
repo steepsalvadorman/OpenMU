@@ -4811,7 +4811,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/my_quest_info.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original: misiones en curso, detalle y dejarlas. Faltan las pestanas de clase y eventos."
   },
   "pantalla:my_shop": {
    "nombre": "my_shop",
@@ -4832,7 +4832,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/npc_dialogue.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original con los textos del juego reparados; probada con el Soldado Fantasma. Faltan las respuestas de Gens."
   },
   "pantalla:npc_quest": {
    "nombre": "npc_quest",
@@ -4853,7 +4853,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/option_window.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "De momento, un menu con volumen, calidad y pantalla completa dentro del menu del juego. Falta su pantalla original."
   },
   "pantalla:party_info": {
    "nombre": "party_info",
@@ -4895,7 +4895,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/quest_progress.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Su pantalla original, probada contra el servidor: aceptar, requisitos y recompensa. Falta probar la entrega."
   },
   "pantalla:quest_progress_etc": {
    "nombre": "quest_progress_etc",

@@ -83,7 +83,7 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
 <header class="band"><div class="in top">
   <div>
     <h1>Migración del MU a Rust</h1>
-    <p style="margin-top:18px">El cliente en Rust ya se juega contra tu servidor: peleas, subes de nivel, usas el inventario, compras, hablas, viajas y haces reset. Las pantallas originales ya se leen desde sus propios archivos; ya van 22 conectadas, entre ellas entrada, inventario, tienda, chat, party y mapa.</p>
+    <p style="margin-top:18px">El cliente en Rust ya se juega contra tu servidor: peleas, subes de nivel, usas el inventario, compras, hablas, viajas y haces reset. Las pantallas originales ya se leen desde sus propios archivos; ya van 25 conectadas, entre ellas entrada, inventario, tienda, chat, party y mapa.</p>
     <p>Decidiste seguir directamente con Rust, porque aún no tienes jugadores y buscas rendimiento, estabilidad y seguridad de memoria.</p>
     <p><small>Plan del 31 de diciembre de 2026. Las cifras salen del código y de medidas en tu PC.</small></p>
   </div>
@@ -170,7 +170,7 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
       <li>Repartir puntos, chat con comandos, viajar entre mapas y hacer reset</li></ul></div>
     <div><h3>Lo que falta de esta fase</h3><ul>
       <li>Sockets y opciones detalladas de los objetos</li>
-      <li>Ampliar la mochila y misiones</li>
+      <li>Ampliar la mochila y las misiones de cambio de clase</li>
       <li>El gesto exacto de cada habilidad, y probar las de área</li></ul></div>
   </div>
 </div></section>
@@ -179,7 +179,7 @@ summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:600}
   <h2>La fase 4 lee las pantallas originales</h2>
   <div class="nums">
     <div><b>102</b>pantallas leídas con sus tres temas, sin nada por entender</div>
-    <div><b class="f">22</b>conectadas: entrada, personajes, chat, inventario, tienda, baúl, viajes, party, comercio, gremio, mezclas, mapa y menú, entre otras</div>
+    <div><b class="f">25</b>conectadas: entrada, personajes, chat, inventario, tienda, baúl, viajes, party, comercio, gremio, mezclas, misiones, mapa y menú, entre otras</div>
   </div>
   <p>Las ventanas del cliente están en archivos que Rust ahora interpreta, así que conservan medidas, imágenes y textos. Falta dar datos a las demás y atender sus botones.</p>
 </div></section>
@@ -284,13 +284,13 @@ const fases=[
  ['0','Prototipo de Lorencia','Mapa, personaje, cámara, luces y partículas con los datos originales.','Hecho. Se abre, se camina y coincide con el original.',1],
  ['1','Mapas','Lectura segura de mapas, modelos y texturas, animación en la tarjeta gráfica y comparación con el original. Falta: nubes, agua de Kalima y partículas propias de cada mapa.','Hecho en lo principal. Se abren 43 de 44 lugares en unos 40 ms; del otro no hay archivos.',1],
  ['2','Conexión','Código de los mensajes generado desde los XML del servidor, cifrado, inicio de sesión, lista de personajes, creación y entrada al mundo.','Hecho. Se entra con una cuenta, se camina, y los dos clientes se ven. La entrada y los personajes tienen el aspecto original.',1],
- ['3','Jugar de verdad','Monstruos, combate, vida, experiencia, resets, objetos en el suelo, inventario, equipo, tiendas y baúl.','En marcha. Se juega y el reset funciona; faltan sockets, misiones y el detalle de las habilidades.'],
- ['4','Interfaz completa','Las 113 pantallas con el estilo original, teclas, chat, opciones, minimapa y textos en todos los idiomas.','En marcha. Cada pantalla se abre, funciona y se compara con la original: van 22.'],
+ ['3','Jugar de verdad','Monstruos, combate, vida, experiencia, resets, objetos en el suelo, inventario, equipo, tiendas y baúl.','En marcha. Se juega y el reset funciona; faltan sockets y el detalle de las habilidades.'],
+ ['4','Interfaz completa','Las 113 pantallas con el estilo original, teclas, chat, opciones, minimapa y textos en todos los idiomas.','En marcha. Cada pantalla se abre, funciona y se compara con la original: van 25.'],
  ['5','Contenido y efectos','Todos los objetos con sus opciones, sockets y brillos; habilidades de las siete clases; monstruos, mascotas, alas y mezclas.','En marcha. Los objetos ya brillan por nivel, excelentes y antiguos; y las monturas llevan a su jinete; las alas ya llevan sus luces; faltan partículas, mascotas y efectos de habilidades.'],
  ['6','Mapas y eventos','Reglas de cada mapa y Blood Castle, Devil Square, Chaos Castle, Kanturu, Crywolf, Illusion Temple, Doppelganger y demás.','Cada evento se juega de principio a fin.'],
  ['7','Comunidad','Party, gremio, alianzas, comercio, tienda personal, amigos, cartas, duelos, Gens, asedio, tienda del juego y MU Helper.','En marcha. Party, comercio y gremio funcionan entre dos clientes; falta lo demás.'],
- ['8','Acabado','Sonido, rendimiento, equipos modestos, reconexión, accesibilidad y estabilidad en sesiones largas.','Horas de juego sin cierres, en el PC mínimo que elijas.'],
- ['9','Sustitución','Prueba abierta con los dos clientes a la vez y cambio mediante el actualizador, con vuelta atrás.','La verificación da «migración completa» y el cliente en C++ se retira.']];
+ ['8','Acabado','Sonido, rendimiento, equipos modestos, reconexión, accesibilidad y estabilidad en sesiones largas.','En marcha. Hay opciones de calidad y el sonido está programado, pero faltan sus archivos. PC mínimo: gráfica integrada.'],
+ ['9','Sustitución','Prueba abierta con los dos clientes a la vez y cambio mediante el actualizador, con vuelta atrás.','Empezada. Ya hay un instalador para jugadores; faltan el actualizador y completar la migración.']];
 $('lista').innerHTML=fases.map(([k,t,d,s,y])=>`<div class="fase${y?' ya':''}"><b>${k}</b><div><h3>${t}</h3><p>${d}</p></div><p class="sal"><small>Termina cuando</small>${s}</p></div>`).join('');
 const fila=a=>a.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 $('libs').innerHTML=fila([

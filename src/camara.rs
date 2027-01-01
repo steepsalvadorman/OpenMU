@@ -31,6 +31,15 @@ impl Plugin for CamaraPlugin {
     }
 }
 
+/// El resplandor suave de lo muy claro.
+pub fn brillo() -> Bloom {
+    Bloom { intensity: 0.12, ..Bloom::NATURAL }
+}
+
+/// La luz del mapa; los iconos tienen la suya.
+#[derive(Component)]
+pub struct Sol;
+
 fn crear(mut commands: Commands) {
     commands.spawn((
         CamaraMapa,
@@ -44,7 +53,7 @@ fn crear(mut commands: Commands) {
         }),
         Tonemapping::None,
         DebandDither::Disabled,
-        Bloom { intensity: 0.12, ..Bloom::NATURAL },
+        brillo(),
         DistanceFog {
             color: Color::BLACK,
             falloff: FogFalloff::Linear { start: 28.0, end: 46.0 },
@@ -52,6 +61,7 @@ fn crear(mut commands: Commands) {
         },
     ));
     commands.spawn((
+        Sol,
         DirectionalLight {
             color: Color::srgb(1.0, 0.95, 0.86),
             illuminance: 3600.0,
@@ -78,7 +88,7 @@ fn ambientar(
     mut fondo: ResMut<ClearColor>,
     mut ambiente: ResMut<GlobalAmbientLight>,
     mut niebla: Single<&mut DistanceFog>,
-    mut sol: Single<&mut DirectionalLight>,
+    mut sol: Single<&mut DirectionalLight, With<Sol>>,
 ) {
     if llegadas.read().last().is_none() {
         return;
@@ -96,8 +106,8 @@ fn ambientar(
     fondo.0 = Color::srgb_u8(r, g, b);
     niebla.color = fondo.0;
     let dentro = terreno.lugar.mapas.iter().any(|m| interiores.0.contains(m));
-    (sol.illuminance, sol.shadow_maps_enabled, ambiente.brightness) =
-        if dentro { (1600.0, false, 720.0) } else { (3600.0, true, 420.0) };
+    // De las sombras se ocupan los ajustes.
+    (sol.illuminance, ambiente.brightness) = if dentro { (1600.0, 720.0) } else { (3600.0, 420.0) };
 }
 
 fn seguir(

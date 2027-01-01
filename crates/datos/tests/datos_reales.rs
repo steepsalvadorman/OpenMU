@@ -174,3 +174,24 @@ fn las_misiones_tienen_sus_textos() {
     let (dice, respuestas) = m.dialogo(257, 0).unwrap();
     assert!(!dice.is_empty() && !respuestas.is_empty());
 }
+
+#[test]
+fn cada_sonido_esta_en_su_tabla() {
+    use mu_datos::sonidos::{self, Momento};
+    let d = datos();
+    let s = sonidos::Sonidos::cargar(&d).unwrap();
+    assert_eq!(s.cuantos(), (391, 157));
+    for mapa in 0..100 {
+        for suelo in 0..30 {
+            assert!(s.archivo(sonidos::paso(mapa, suelo, false)).is_some());
+            assert!(sonidos::ambiente(mapa, suelo).is_none_or(|id| s.archivo(id).is_some()), "{mapa}");
+        }
+    }
+    for id in ["SOUND_CLICK01", "SOUND_GET_ITEM01", "SOUND_DROP_ITEM01", "SOUND_DROP_GOLD01", "SOUND_LEVEL_UP", "SOUND_MIX01", "SOUND_WHISPER", "SOUND_INTERFACE01", "SOUND_BOW01", "SOUND_CROSSBOW01"] {
+        assert!(s.archivo(id).is_some(), "{id}");
+    }
+    // El toro de Lorencia suena al atacar y al morir.
+    let m = mu_datos::Monstruos::cargar(&d).unwrap();
+    let toro = m.de(0).unwrap().sonidos.as_deref().unwrap();
+    assert!(!s.monstruo(toro, Momento::Ataque).is_empty() && !s.monstruo(toro, Momento::Muerte).is_empty());
+}

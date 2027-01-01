@@ -106,8 +106,8 @@ Errores que salieron al probar, ya corregidos: la raíz del esqueleto avanzaba a
 llegaba antes que el mapa y se perdía; y el juego se cerraba, en la versión de desarrollo, si alguien cambiaba de ropa mientras se montaba su
 arma.
 
-**Falta de la fase 3:** sockets y opciones detalladas de los objetos, ampliaciones de la mochila, las mezclas con engarces, diálogos de
-misiones, el gesto exacto de cada habilidad y probar las de área.
+**Falta de la fase 3:** sockets y opciones detalladas de los objetos, ampliaciones de la mochila, las mezclas con engarces, las misiones de
+cambio de clase, el gesto exacto de cada habilidad y probar las de área.
 
 ## Fase 4: las pantallas originales
 
@@ -124,6 +124,7 @@ dibuja: las mismas medidas, imágenes y textos, con los tres temas (`legacy`, `c
 | Entrada y personajes | Ventana de cuenta original; los personajes, en 3D con su equipo |
 | Chat | Escribir y leer con las dos pantallas originales |
 | Party | Dos clientes: invitar, aceptar, ver la vida del otro, expulsar y salir |
+| Misiones | Hablar, aceptar una, ver lo que pide y dejarla; la entrega está sin probar |
 | Gremio | Dos clientes: crearlo dibujando el escudo, pedir la entrada, aceptar, ver miembros y disolver |
 | Mezclas | Una joya de bendición se convierte en poción; el servidor calcula receta, éxito y precio |
 | Comercio | Dos clientes cambian un objeto y zen; al cancelar vuelve todo |
@@ -135,10 +136,10 @@ dibuja: las mismas medidas, imágenes y textos, con los tres temas (`legacy`, `c
 **Falta:** dar datos y atender los botones de las demás (cada una tiene su propio modelo en el código C++), desplazar listas, los degradados
 y marcos de nueve piezas, las animaciones, y los textos en los demás idiomas. La ventana de crear personaje sigue con una versión propia.
 
-Van 22 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
+Van 25 conectadas: `main_frame`, `character_info`, `move_command`, `login`, `char_sel_main`, `char_info_balloon`, `chat_log`, `chat_input`,
 `my_inventory`, `npc_shop`, `storage`, `generic_menu_dialog`, `generic_confirm_dialog`, `window_shell`, `window_menu`, `party_list`,
 `party_info`, `mini_map`, `trade`,
-`guild_make`, `guild_info` y `mix_inventory`.
+`guild_make`, `guild_info`, `mix_inventory`, `npc_dialogue`, `quest_progress` y `my_quest_info`.
 
 ## Fase 5: brillos de los objetos
 
@@ -147,3 +148,16 @@ reglas de `RenderPartObjectEffect` y los colores de `GlowColors.json`, `Shines.j
 `src/reflejo.wesl` mueve la imagen sobre la malla con las nueve fórmulas de `BMD::RenderMesh`, por píxel en vez de por vértice.
 
 Comparado a la vista con el original en la cuenta `test400`: los mismos colores en los conjuntos +15 de las cinco clases.
+
+## Fases 8 y 9: sonido, ajustes e instalador
+
+- **Textos de misiones:** `QuestWords_spn.bmd` perdió cada letra con acento y la siguiente. `migracion/misiones.py` las reconstruye y guarda
+  solo el diccionario de palabras, no los textos.
+- **Sonido** (`src/sonido.rs`): pasos, golpes, monstruos, objetos, ventanas, ruido de fondo y música, con las tablas del original. Los archivos
+  (`Data/Sound` y `Data/Music`) no vienen con el código y hay que copiarlos de un cliente de MU; sin ellos el juego va mudo. Probado con
+  pitidos generados. Faltan los sonidos de las habilidades y de los objetos del mapa.
+- **Ajustes** (`src/ajustes.rs`): volumen, tres calidades y pantalla completa, guardados en `%APPDATA%\mu-rust`. La calidad baja quita
+  sombras, hierba, suavizado y brillo. Falta medirla en una gráfica integrada.
+- **Instalador:** `empaquetar.ps1` prepara `paquete\MU.zip` con el programa, los datos y `Instalar.cmd`, que instala sin permisos de
+  administrador, actualiza conservando `servidor.txt` y desinstala con `-Quitar`. Falta el actualizador por Internet y firmar el programa.
+- **Idiomas:** español e inglés es lo decidido; por ahora solo hay español.
