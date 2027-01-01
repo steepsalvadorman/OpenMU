@@ -1,6 +1,6 @@
 //! La barra inferior original, el nombre del mapa y los fotogramas por segundo.
 
-use crate::{mapas::{Carga, Lugares, Terreno}, personaje::Heroe};
+use crate::{mapas::{Carga, Lugares, Terreno}, actores::{Actor, Heroe}};
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
     prelude::*,
@@ -78,7 +78,7 @@ fn escalar(ventana: Single<&Window, With<PrimaryWindow>>, mut escala: ResMut<UiS
 }
 
 fn escribir(
-    heroe: Single<&Heroe>,
+    heroe: Query<&Actor, With<Heroe>>,
     terreno: Option<Res<Terreno>>,
     lugares: Res<Lugares>,
     carga: Res<Carga>,
@@ -88,8 +88,8 @@ fn escribir(
 ) {
     let nuevo = match (terreno, &carga.error) {
         (Some(t), _) => {
-            let (x, y) = heroe.casilla();
-            format!("{} ({x}, {y})", t.lugar.nombre)
+            let donde = heroe.single().map_or(String::new(), |h| format!(" {:?}", h.casilla()));
+            format!("{}{donde}", t.lugar.nombre)
         }
         (None, Some(e)) => e.clone(),
         (None, None) => format!("Cargando {}...", lugares.todos.get(lugares.elegido).map_or("", |l| &l.nombre)),

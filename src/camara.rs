@@ -1,6 +1,6 @@
 //! La camara fija del MU, con el sol y la niebla.
 
-use crate::{ejes::*, mapas::{Llegada, Terreno}, personaje::Heroe};
+use crate::{ejes::*, mapas::{Llegada, Terreno}, actores::Heroe};
 use bevy::{
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     input::mouse::MouseWheel,
@@ -98,7 +98,8 @@ fn ambientar(
 fn seguir(
     mut rueda: MessageReader<MouseWheel>,
     mut zoom: ResMut<Zoom>,
-    heroe: Single<&Transform, (With<Heroe>, Without<Camera3d>)>,
+    heroe: Query<&Transform, (With<Heroe>, Without<Camera3d>)>,
+    terreno: Option<Res<Terreno>>,
     mut camara: Single<&mut Transform, With<Camera3d>>,
 ) {
     for r in rueda.read() {
@@ -106,6 +107,16 @@ fn seguir(
     }
     // Detras del heroe en diagonal y por encima; el original resta 150 a la altura.
     let lado = zoom.0 * std::f32::consts::FRAC_1_SQRT_2;
-    camara.translation = heroe.translation + pos(lado, -lado, zoom.0 - 150.0);
+    // Antes de entrar en el mundo, la camara mira la entrada del mapa de fondo.
+    let centro = match (heroe.single(), terreno) {
+        (Ok(h), _) => h.translation,
+        (Err(_), Some(t)) => {
+            let (x, y) = t.mapa.entrada().unwrap_or((128, 128));
+            let c = crate::actores::centro((x, y));
+            pos(c.x, c.y, t.mapa.altura(c.x, c.y))
+        }
+        (Err(_), None) => return,
+    };
+    camara.translation = centro + pos(lado, -lado, zoom.0 - 150.0);
     camara.rotation = Quat::from_rotation_y(45f32.to_radians()) * Quat::from_rotation_x((48.5f32 - 90.0).to_radians());
 }

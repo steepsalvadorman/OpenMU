@@ -48,7 +48,7 @@ struct Pistas {
     girar: Vec<(f32, Quat)>,
 }
 
-fn muestrear<T: Copy>(pista: &[(f32, T)], t: f32, mezclar: impl Fn(T, T, f32) -> T) -> Option<T> {
+pub(crate) fn muestrear<T: Copy>(pista: &[(f32, T)], t: f32, mezclar: impl Fn(T, T, f32) -> T) -> Option<T> {
     let i = pista.partition_point(|p| p.0 <= t);
     let antes = i.checked_sub(1).and_then(|i| pista.get(i));
     match (antes, pista.get(i)) {
@@ -270,7 +270,7 @@ impl Modelo {
 }
 
 /// Un nombre de imagen que no puede salir de la carpeta de datos.
-fn ruta_segura(uri: &str) -> Option<String> {
+pub(crate) fn ruta_segura(uri: &str) -> Option<String> {
     let u = uri.replace('\\', "/");
     let dentro = u.strip_prefix("../").unwrap_or(&u);
     let mala = dentro.starts_with('/') || dentro.contains(':') || dentro.split('/').any(|p| p == "..");

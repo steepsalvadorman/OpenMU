@@ -27,7 +27,7 @@ impl<'a> ConnectionInfo<'a> {
 
 /// This packet is sent by the client after it connected and received the 'Hello' message.
 pub fn server_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF4, Some(0x06), 4);
+    let p = cabecera(0xC1, 0xF4, Some(0x06), 4);
     cerrar(p)
 }
 
@@ -55,7 +55,7 @@ impl<'a> ServerListResponseServerLoadInfo<'a> {
 
 /// This packet is sent by the client (below season 1) after it connected and received the 'Hello' message.
 pub fn server_list_request_old() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF4, Some(0x02), 4);
+    let p = cabecera(0xC1, 0xF4, Some(0x02), 4);
     cerrar(p)
 }
 
@@ -273,7 +273,7 @@ pub fn log_out_by_cheat_detection(type_: u8, param: u8) -> Vec<u8> {
 
 /// Unknown?
 pub fn reset_character_point_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF2, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xF2, Some(0x00), 4);
     cerrar(p)
 }
 
@@ -294,7 +294,7 @@ pub fn player_shop_open(store_name: &str) -> Vec<u8> {
 
 /// The player wants to close his personal item shop.
 pub fn player_shop_close() -> Vec<u8> {
-    let mut p = cabecera(0xC3, 0x3F, Some(0x03), 4);
+    let p = cabecera(0xC3, 0x3F, Some(0x03), 4);
     cerrar(p)
 }
 
@@ -393,7 +393,7 @@ pub fn talk_to_npc_request(npc_id: u16) -> Vec<u8> {
 
 /// A player closes the dialog which was opened by an interaction with a NPC.
 pub fn close_npc_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x31, None, 3);
+    let p = cabecera(0xC1, 0x31, None, 3);
     cerrar(p)
 }
 
@@ -462,13 +462,13 @@ pub fn server_change_authentication(account_xor3: &[u8; 12], character_name_xor3
 
 /// The player opened a castle siege npc and requests the current castle siege status information.
 pub fn castle_siege_status_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB2, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xB2, Some(0x00), 4);
     cerrar(p)
 }
 
 /// The player opened a castle siege npc to register his guild alliance.
 pub fn castle_siege_registration_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB2, Some(0x01), 4);
+    let p = cabecera(0xC1, 0xB2, Some(0x01), 4);
     cerrar(p)
 }
 
@@ -481,7 +481,7 @@ pub fn castle_siege_unregister_request(is_giving_up: bool) -> Vec<u8> {
 
 /// The player opened a castle siege npc and requests the state about the own registration.
 pub fn castle_siege_registration_state_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB2, Some(0x03), 4);
+    let p = cabecera(0xC1, 0xB2, Some(0x03), 4);
     cerrar(p)
 }
 
@@ -520,7 +520,7 @@ pub fn castle_siege_defense_upgrade_request(npc_number: u32, npc_index: u32, npc
 
 /// The guild master opened a castle siege npc to manage the castle.
 pub fn castle_siege_tax_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB2, Some(0x08), 4);
+    let p = cabecera(0xC1, 0xB2, Some(0x08), 4);
     cerrar(p)
 }
 
@@ -566,25 +566,25 @@ pub fn castle_siege_hunting_zone_entrance_setting(is_public: bool) -> Vec<u8> {
 
 /// The guild master opened the castle npc and the client needs a list of all gates.
 pub fn castle_siege_gate_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB3, Some(0x01), 4);
+    let p = cabecera(0xC1, 0xB3, Some(0x01), 4);
     cerrar(p)
 }
 
 /// The guild master opened the castle npc and the client needs a list of all statues.
 pub fn castle_siege_statue_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB3, Some(0x02), 4);
+    let p = cabecera(0xC1, 0xB3, Some(0x02), 4);
     cerrar(p)
 }
 
 /// The guild master opened an npc and needs the list of registered guilds for the next siege.
 pub fn castle_siege_registered_guilds_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB4, None, 3);
+    let p = cabecera(0xC1, 0xB4, None, 3);
     cerrar(p)
 }
 
 /// The guild master opened an npc and needs the list of current guilds which are the castle owners.
 pub fn castle_owner_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB5, None, 3);
+    let p = cabecera(0xC1, 0xB5, None, 3);
     cerrar(p)
 }
 
@@ -605,7 +605,7 @@ pub fn weapon_explosion_request(catapult_id: u16) -> Vec<u8> {
 
 /// The client requests the guild logo of the current castle owner guild.
 pub fn guild_logo_of_castle_owner_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xB9, Some(0x02), 4);
+    let p = cabecera(0xC1, 0xB9, Some(0x02), 4);
     cerrar(p)
 }
 
@@ -618,7 +618,7 @@ pub fn castle_siege_hunting_zone_enter_request(money: u32) -> Vec<u8> {
 
 /// A player enters the crywolf map.
 pub fn crywolf_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBD, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xBD, Some(0x00), 4);
     cerrar(p)
 }
 
@@ -631,67 +631,67 @@ pub fn crywolf_contract_request(statue_id: u16) -> Vec<u8> {
 
 /// A player opens an item crafting dialog, e.g. the chaos machine.
 pub fn crywolf_chaos_rate_benefit_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBD, Some(0x09), 4);
+    let p = cabecera(0xC1, 0xBD, Some(0x09), 4);
     cerrar(p)
 }
 
 /// ?.
 pub fn white_angel_item_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x03), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x03), 4);
     cerrar(p)
 }
 
 /// A player is running the quest "Infiltrate The Barracks of Balgass" (nr. 5), talking to the Werewolf npc in Crywolf.
 pub fn enter_on_werewolf_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x07), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x07), 4);
     cerrar(p)
 }
 
 /// A player is running the quest "Into the 'Darkness' Zone" (nr. 6), talking to the gatekeeper npc in 'Barracks of Balgass'.
 pub fn enter_on_gatekeeper_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x08), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x08), 4);
     cerrar(p)
 }
 
 /// The player talks to the npc "Leo the Helper" and requests an item.
 pub fn leo_helper_item_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x09), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x09), 4);
     cerrar(p)
 }
 
 /// The player talks to the npc "Snowman" in Santa Village and requests to warp back to devias.
 pub fn move_to_devias_by_snowman_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x0A), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x0A), 4);
     cerrar(p)
 }
 
 /// The player talks to the npc "Santa Claus" and requests an item.
 pub fn santa_claus_item_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x10), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x10), 4);
     cerrar(p)
 }
 
 /// A player talks with the kanturu entrance npc, and shows the enter dialog.
 pub fn kanturu_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD1, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xD1, Some(0x00), 4);
     cerrar(p)
 }
 
 /// A player requests to enter the kanturu event map.
 pub fn kanturu_enter_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD1, Some(0x01), 4);
+    let p = cabecera(0xC1, 0xD1, Some(0x01), 4);
     cerrar(p)
 }
 
 /// ?
 pub fn raklion_state_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD1, Some(0x10), 4);
+    let p = cabecera(0xC1, 0xD1, Some(0x10), 4);
     cerrar(p)
 }
 
 /// The client needs information about how many cash shop points (WCoinC, WCoinP, GoblinPoints) are available to the player.
 pub fn cash_shop_point_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD2, Some(0x01), 4);
+    let p = cabecera(0xC1, 0xD2, Some(0x01), 4);
     cerrar(p)
 }
 
@@ -787,7 +787,7 @@ pub fn remove_vault_pin(password: &str) -> Vec<u8> {
 
 /// The player closed an opened vault dialog.
 pub fn vault_closed() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x82, None, 3);
+    let p = cabecera(0xC1, 0x82, None, 3);
     cerrar(p)
 }
 
@@ -840,7 +840,7 @@ pub mod item_type {
 
 /// When the player opens the party menu in the game client.
 pub fn party_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x42, None, 3);
+    let p = cabecera(0xC1, 0x42, None, 3);
     cerrar(p)
 }
 
@@ -939,13 +939,13 @@ pub fn increase_character_stat_point(stat_type: u8) -> Vec<u8> {
 
 /// The player bought or sold an item through his personal shop.
 pub fn inventory_request() -> Vec<u8> {
-    let mut p = cabecera(0xC3, 0xF3, Some(0x10), 4);
+    let p = cabecera(0xC3, 0xF3, Some(0x10), 4);
     cerrar(p)
 }
 
 /// After the server sent a map change message and the client has initialized the game map visualization.
 pub fn client_ready_after_map_change() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF3, Some(0x12), 4);
+    let p = cabecera(0xC1, 0xF3, Some(0x12), 4);
     cerrar(p)
 }
 
@@ -1030,7 +1030,7 @@ pub fn rage_attack_range_request(skill_id: u16, target_id: u16) -> Vec<u8> {
 
 /// The player wants to cancel the trade.
 pub fn trade_cancel() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x3D, None, 3);
+    let p = cabecera(0xC1, 0x3D, None, 3);
     cerrar(p)
 }
 
@@ -1071,7 +1071,7 @@ pub fn letter_delete_request(letter_index: u16) -> Vec<u8> {
 
 /// The game client requests the current list of letters.
 pub fn letter_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xC9, None, 3);
+    let p = cabecera(0xC1, 0xC9, None, 3);
     cerrar(p)
 }
 
@@ -1122,7 +1122,7 @@ pub fn guild_join_response(accepted: bool, requester_id: u16) -> Vec<u8> {
 
 /// A guild player opens its guild menu in the game client.
 pub fn guild_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x52, None, 3);
+    let p = cabecera(0xC1, 0x52, None, 3);
     cerrar(p)
 }
 
@@ -1143,7 +1143,7 @@ pub fn guild_master_answer(show_creation_dialog: bool) -> Vec<u8> {
 
 /// The player has the dialog of the guild creation dialog opened and decided against creating a guild.
 pub fn cancel_guild_creation() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x57, None, 3);
+    let p = cabecera(0xC1, 0x57, None, 3);
     cerrar(p)
 }
 
@@ -1198,7 +1198,7 @@ pub fn guild_relationship_change_response(relationship_type: u8, request_type: u
 
 /// The player opens the alliance list dialog.
 pub fn request_alliance_list() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xE9, None, 3);
+    let p = cabecera(0xC1, 0xE9, None, 3);
     cerrar(p)
 }
 
@@ -1211,7 +1211,7 @@ pub fn remove_alliance_guild_request(guild_name: &str) -> Vec<u8> {
 
 /// After the server sent a ping request.
 pub fn ping_response() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x71, None, 3);
+    let p = cabecera(0xC1, 0x71, None, 3);
     cerrar(p)
 }
 
@@ -1256,13 +1256,13 @@ pub fn chaos_machine_mix_request_extended(mix_number: u16, socket_slot: u8, run_
 
 /// A player closes the dialog which was opened by an interaction with the chaos machine goblin.
 pub fn crafting_dialog_close_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x87, None, 3);
+    let p = cabecera(0xC1, 0x87, None, 3);
     cerrar(p)
 }
 
 /// The client requests the current friend list.
 pub fn friend_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xC0, None, 3);
+    let p = cabecera(0xC1, 0xC0, None, 3);
     cerrar(p)
 }
 
@@ -1313,7 +1313,7 @@ pub fn chat_room_invitation_request(friend_name: &str, room_id: u16, request_id:
 
 /// After the player entered the game world with a character.
 pub fn legacy_quest_state_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xA0, None, 3);
+    let p = cabecera(0xC1, 0xA0, None, 3);
     cerrar(p)
 }
 
@@ -1362,19 +1362,19 @@ pub fn illusion_temple_skill_request(skill_number: u16, target_object_index: u16
 
 /// The player requests the reward of the event.
 pub fn illusion_temple_reward_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBF, Some(0x05), 4);
+    let p = cabecera(0xC1, 0xBF, Some(0x05), 4);
     cerrar(p)
 }
 
 /// The player has the lucky coin dialog open and requests the current count of the registered coins.
 pub fn lucky_coin_count_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBF, Some(0x0B), 4);
+    let p = cabecera(0xC1, 0xBF, Some(0x0B), 4);
     cerrar(p)
 }
 
 /// The player has the lucky coin dialog open and requests to register one lucky coin, which is in his inventory.
 pub fn lucky_coin_registration_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBF, Some(0x0C), 4);
+    let p = cabecera(0xC1, 0xBF, Some(0x0C), 4);
     cerrar(p)
 }
 
@@ -1394,7 +1394,7 @@ pub fn doppelganger_enter_request(ticket_item_slot: u8) -> Vec<u8> {
 
 /// The player wants to enter the market place map.
 pub fn enter_market_place_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xBF, Some(0x17), 4);
+    let p = cabecera(0xC1, 0xBF, Some(0x17), 4);
     cerrar(p)
 }
 
@@ -1462,7 +1462,7 @@ pub fn quest_client_action_request(quest_number: u16, quest_group: u16) -> Vec<u
 
 /// The clients requests the states of all quests, usually after entering the game.
 pub fn active_quest_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF6, Some(0x1A), 4);
+    let p = cabecera(0xC1, 0xF6, Some(0x1A), 4);
     cerrar(p)
 }
 
@@ -1476,19 +1476,19 @@ pub fn quest_state_request(quest_number: u16, quest_group: u16) -> Vec<u8> {
 
 /// The game client requests the list of event quests, usually after entering the game.
 pub fn event_quest_state_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF6, Some(0x21), 4);
+    let p = cabecera(0xC1, 0xF6, Some(0x21), 4);
     cerrar(p)
 }
 
 /// The client opened an quest NPC dialog and requests a list of available quests.
 pub fn available_quests_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF6, Some(0x30), 4);
+    let p = cabecera(0xC1, 0xF6, Some(0x30), 4);
     cerrar(p)
 }
 
 /// The game client requests to get a buff from the currently interacting quest npc. As far as we know, only the Elf Soldier NPC offers such a buff until a certain character level (150 or 220).
 pub fn npc_buff_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF6, Some(0x31), 4);
+    let p = cabecera(0xC1, 0xF6, Some(0x31), 4);
     cerrar(p)
 }
 
@@ -1508,7 +1508,7 @@ pub fn gens_join_request(gens_type: u8) -> Vec<u8> {
 
 /// The player wants to leave the current gens.
 pub fn gens_leave_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF8, Some(0x03), 4);
+    let p = cabecera(0xC1, 0xF8, Some(0x03), 4);
     cerrar(p)
 }
 
@@ -1521,7 +1521,7 @@ pub fn gens_reward_request(gens_type: u8) -> Vec<u8> {
 
 /// The game client requests information about the current gens ranking.
 pub fn gens_ranking_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF8, Some(0x0B), 4);
+    let p = cabecera(0xC1, 0xF8, Some(0x0B), 4);
     cerrar(p)
 }
 
@@ -1551,13 +1551,13 @@ pub fn event_chip_registration_request(type_: u8, item_index: u8) -> Vec<u8> {
 
 /// The player requests information about the Muto number. Unused.
 pub fn muto_number_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x96, None, 3);
+    let p = cabecera(0xC1, 0x96, None, 3);
     cerrar(p)
 }
 
 /// The player requests to close the event chip dialog.
 pub fn event_chip_exit_dialog() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x97, None, 3);
+    let p = cabecera(0xC1, 0x97, None, 3);
     cerrar(p)
 }
 
@@ -1635,7 +1635,7 @@ pub fn duel_start_response(response: bool, player_id: u16, player_name: &str) ->
 
 /// A player requested to stop the duel.
 pub fn duel_stop_request() -> Vec<u8> {
-    let mut p = cabecera(0xC3, 0xAA, Some(0x03), 4);
+    let p = cabecera(0xC3, 0xAA, Some(0x03), 4);
     cerrar(p)
 }
 
@@ -1663,7 +1663,7 @@ pub fn duel_start_request_season3(player_id: u16, player_name: &str) -> Vec<u8> 
 
 /// A player requested to stop the duel. The clients before Season 4 send this packet instead of the DuelStopRequest.
 pub fn duel_stop_request_season3() -> Vec<u8> {
-    let mut p = cabecera(0xC3, 0xAB, None, 3);
+    let p = cabecera(0xC3, 0xAB, None, 3);
     cerrar(p)
 }
 
@@ -1678,25 +1678,25 @@ pub fn duel_start_response_season3(response: bool, player_id: u16, player_name: 
 
 /// A client which supports a user interface for chat commands requests the list of commands which are available to the player. It's usually sent after the character entered the game world.
 pub fn chat_command_list_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF5, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xF5, Some(0x00), 4);
     cerrar(p)
 }
 
 /// A client which supports the Discord integration requests how the server is connected to Discord. It's usually sent after the character entered the game world, and again when the player opens a Discord dialog. By sending it, the client also announces that it understands the ExternalChatMessage.
 pub fn discord_integration_info_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF5, Some(0x02), 4);
+    let p = cabecera(0xC1, 0xF5, Some(0x02), 4);
     cerrar(p)
 }
 
 /// The player wants to link the account to a Discord user, e.g. with a button of a Discord dialog.
 pub fn discord_link_code_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF5, Some(0x04), 4);
+    let p = cabecera(0xC1, 0xF5, Some(0x04), 4);
     cerrar(p)
 }
 
 /// The player wants to remove the link of the account to a Discord user.
 pub fn discord_unlink_request() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xF5, Some(0x06), 4);
+    let p = cabecera(0xC1, 0xF5, Some(0x06), 4);
     cerrar(p)
 }
 
@@ -1725,7 +1725,7 @@ pub fn inventory_item_equip_request(inventory_slot: u8, value: u8) -> Vec<u8> {
 
 /// Sent by the 1.04d client; its purpose is not identified yet.
 pub fn request_d000() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0xD0, Some(0x00), 4);
+    let p = cabecera(0xC1, 0xD0, Some(0x00), 4);
     cerrar(p)
 }
 
@@ -4256,7 +4256,7 @@ impl<'a> MasterSkillListMasterSkillEntry<'a> {
 }
 
 
-/// 
+/// ServerMessage
 #[derive(Clone, Copy)]
 pub struct ServerMessage<'a>(&'a [u8]);
 
@@ -8262,7 +8262,7 @@ impl<'a> ChatRoomClientJoined<'a> {
 
 /// This packet is sent by the client when it leaves the chat room, before the connection closes.
 pub fn leave_chat_room() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x01, None, 3);
+    let p = cabecera(0xC1, 0x01, None, 3);
     cerrar(p)
 }
 
@@ -8326,7 +8326,7 @@ pub fn chat_message(sender_index: u8, message_length: u8, message: &[u8]) -> Vec
 
 /// This packet is sent by the client in a fixed interval.
 pub fn keep_alive() -> Vec<u8> {
-    let mut p = cabecera(0xC1, 0x05, None, 3);
+    let p = cabecera(0xC1, 0x05, None, 3);
     cerrar(p)
 }
 

@@ -103,7 +103,7 @@ def vista(nombre, e, globales, minimo, doc, codigo=None):
             fs.append(f"pub fn {n}(&self) -> impl Iterator<Item = {tipo}<'a>> + use<'a> {{ parte(self.0, {i}, usize::MAX).as_chunks::<{largo}>().0.iter().take({cuantos}).map(|e| {tipo}(e)) }}")
             if propia:
                 extra.append(vista(tipo, s, globales, None, f"Un elemento de [`{nombre}`]."))
-    o = [f"/// {doc}", "#[derive(Clone, Copy)]", f"pub struct {nombre}<'a>(&'a [u8]);", "", f"impl<'a> {nombre}<'a> {{"]
+    o = [f"/// {doc or nombre}", "#[derive(Clone, Copy)]", f"pub struct {nombre}<'a>(&'a [u8]);", "", f"impl<'a> {nombre}<'a> {{"]
     if codigo:
         tipo, c, s = codigo
         o += [f"    pub const CODIGO: (u8, Option<u8>) = (0x{c}, {f'Some(0x{s})' if s else 'None'});",
@@ -147,8 +147,10 @@ def constructor(nombre, e, tipo, codigo, sub):
     if variable and fs[-1]["Type"] == "String":
         cuerpo.append("p.push(0);")
     fijo = minimo if not variable else max([cab] + [fin(f) for f in fs])
-    o = [f"/// {limpio(hijo(e, 'SentWhen'))}", f"pub fn {serpiente(nombre)}({', '.join(args)}) -> Vec<u8> {{",
+    o = [f"/// {limpio(hijo(e, 'SentWhen')) or nombre}", f"pub fn {serpiente(nombre)}({', '.join(args)}) -> Vec<u8> {{",
          f"    let mut p = cabecera(0x{tipo[:2]}, 0x{codigo}, {f'Some(0x{sub})' if sub else 'None'}, {fijo});"]
+    if not cuerpo:
+        o[-1] = o[-1].replace("let mut p", "let p")
     o += ["    " + c for c in cuerpo] + ["    cerrar(p)", "}", ""]
     ENVIOS.append((MODULO, nombre, llamada))
     return "\n".join(o)

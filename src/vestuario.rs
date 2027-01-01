@@ -1,0 +1,337 @@
+//! Que modelos lleva cada personaje y como se mueve, con las reglas del cliente original.
+
+use crate::acciones::*;
+use crate::figuras::{Colgado, Figurante, Gesto, lugar};
+use bevy::prelude::*;
+use mu_datos::{Objetos, monstruos::{Cuerpo, Equipado, Monstruo}, objetos::Arma};
+use mu_red::{Aspecto, Puesto};
+
+pub const JUGADOR: &str = "Player/Player.glb";
+/// Los fotogramas por segundo del original: sus velocidades estan en fotogramas de animacion por cada uno.
+pub const CUADROS: f32 = 25.0;
+
+const HUESO_ALAS: usize = 47;
+const HUESO_CAPA: usize = 19;
+const MANOS: [usize; 2] = [33, 42];
+const ROPA: [&str; 5] = ["Helm", "Armor", "Pant", "Glove", "Boot"];
+
+/// Las siete clases de partida.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Clase {
+    Mago,
+    Caballero,
+    Elfa,
+    Gladiador,
+    Senor,
+    Invocadora,
+    Luchador,
+}
+
+/// La clase y su grado, de 0 a 2, a partir del numero del servidor.
+pub fn clase(numero: u8) -> (Clase, u8) {
+    match numero {
+        0..=3 => (Clase::Mago, numero.saturating_sub(1)),
+        4..=7 => (Clase::Caballero, (numero - 4).saturating_sub(1)),
+        8..=11 => (Clase::Elfa, (numero - 8).saturating_sub(1)),
+        12..=15 => (Clase::Gladiador, if numero > 12 { 2 } else { 0 }),
+        16..=19 => (Clase::Senor, if numero > 16 { 2 } else { 0 }),
+        20..=23 => (Clase::Invocadora, (numero - 20).saturating_sub(1)),
+        _ => (Clase::Luchador, if numero > 24 { 2 } else { 0 }),
+    }
+}
+
+pub fn nombre_clase(numero: u8) -> &'static str {
+    match numero {
+        0 => "Mago Oscuro",
+        2 => "Maestro de Almas",
+        3 => "Gran Maestro",
+        4 => "Caballero Oscuro",
+        6 => "Caballero de Espada",
+        7 => "Maestro de Espada",
+        8 => "Elfa",
+        10 => "Elfa Musa",
+        11 => "Alta Elfa",
+        12 => "Gladiador Mágico",
+        13 => "Maestro de Duelos",
+        16 => "Señor Oscuro",
+        17 => "Señor Emperador",
+        20 => "Invocadora",
+        22 => "Invocadora Sangrienta",
+        23 => "Maestra Dimensional",
+        24 => "Luchador",
+        25 => "Maestro del Puño",
+        _ => "Desconocido",
+    }
+}
+
+/// El tamano de cada clase en el mapa.
+pub fn escala(c: Clase) -> f32 {
+    match c {
+        Clase::Mago | Clase::Caballero | Clase::Invocadora => 0.9,
+        Clase::Elfa => 0.88,
+        Clase::Gladiador => 0.95,
+        Clase::Senor => 0.92,
+        Clase::Luchador => 1.03,
+    }
+}
+
+/// El cuerpo sin ropa de una clase.
+fn cuerpo(parte: &str, c: Clase, grado: u8) -> String {
+    let n = c as u8 + 1;
+    let grado = if grado > 0 { (grado + 1).to_string() } else { String::new() };
+    format!("Player/{parte}Class{grado}{n:02}.glb")
+}
+
+/// Donde va un arma guardada en la espalda.
+fn en_la_espalda(grupo: u8, n: u16, derecha: bool, luchador: bool) -> Transform {
+    let ballesta = grupo == 4 && matches!(n, 8..=14 | 16 | 18 | 19);
+    let mut t = match (grupo, n) {
+        _ if ballesta => lugar([0.0, 20.0, 180.0], [-10.0, 8.0, 40.0]),
+        (4, 20) => lugar([-60.0, 0.0, -80.0], [-5.0, 20.0, 0.0]),
+        (4, 23) => lugar([-60.0, 0.0, -80.0], [-5.0, 20.0, -5.0]),
+        (4, 24) => lugar([90.0, 0.0, -80.0], [10.0, 20.0, -5.0]),
+        (4, _) | (5, 8) => lugar([70.0, 0.0, 90.0], [-10.0, 5.0, 10.0]),
+        (5, 9) => lugar([70.0, 0.0, 90.0], [-10.0, 5.0, -10.0]),
+        (6, 16) => lugar([30.0, 0.0, 90.0], [-20.0, 0.0, -20.0]),
+        (6, 14 | 15) => lugar([50.0, 0.0, 90.0], [-28.0, 0.0, -25.0]),
+        (6, 6) => lugar([30.0, 0.0, 90.0], [-15.0, 0.0, -25.0]),
+        (6, _) => lugar([70.0, 0.0, 90.0], [-10.0, 0.0, 0.0]),
+        _ => lugar([70.0, 0.0, 90.0], [-20.0, 5.0, 40.0]),
+    };
+    if luchador {
+        t.translation += Vec3::new(0.0, 10.0, 25.0);
+    }
+    if !derecha && grupo != 6 && (grupo, n) != (4, 20) {
+        if luchador {
+            t.translation.y += 7.0;
+        }
+        t = t * lugar([145.0, 0.0, if luchador { 265.0 } else { 275.0 }], [0.0, 10.0, -30.0]);
+    }
+    t
+}
+
+/// La situacion de un personaje, que decide su postura.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Estado {
+    pub segura: bool,
+    pub anda: bool,
+    pub corre: bool,
+    /// Mapa bajo el agua: Atlans, Kalima y el segundo Doppelganger acuatico.
+    pub nada: bool,
+}
+
+fn monta(a: &Aspecto, n: u16) -> bool {
+    a.mascota.is_some_and(|m| (m.grupo, m.numero) == (13, n))
+}
+
+pub fn vuela(a: &Aspecto, e: Estado) -> bool {
+    !e.segura && a.alas.is_some()
+}
+
+/// Lo que se ve de un jugador.
+pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
+    let (c, grado) = clase(a.clase);
+    let luchador = c == Clase::Luchador;
+    let modelo = |p: &Puesto| objetos.modelo(p.grupo, p.numero).and_then(|m| m.archivo()).map(str::to_owned);
+    let mut piezas: Vec<String> = a
+        .ropa
+        .iter()
+        .zip(ROPA)
+        .map(|(p, parte)| p.as_ref().and_then(modelo).unwrap_or_else(|| cuerpo(parte, c, grado)))
+        .collect();
+    // Estos cascos dejan ver la cara.
+    if a.ropa.first().copied().flatten().is_some_and(|h| h.grupo == 7 && matches!(h.numero, 0 | 2 | 10..=13 | 63 | 65 | 68 | 70)) {
+        piezas.push(cuerpo("Helm", c, grado));
+    }
+    let mut colgados = vec![];
+    for (i, arma) in a.armas.iter().enumerate() {
+        let Some((arma, archivo)) = arma.as_ref().and_then(|p| Some((p, modelo(p)?))) else { continue };
+        let objeto = objetos.objeto(arma.grupo, arma.numero);
+        if objeto.is_some_and(|o| o.es("summonerBook")) {
+            continue;
+        }
+        let (hueso, lugar) = if e.segura || (e.nada && e.anda) || objeto.is_some_and(|o| o.es("ammunition")) {
+            (HUESO_ALAS, en_la_espalda(arma.grupo, arma.numero, i == 0, luchador && arma.grupo < 4))
+        } else {
+            (MANOS.get(i).copied().unwrap_or_default(), Transform::IDENTITY)
+        };
+        colgados.push(Colgado { archivo, hueso, lugar, accion: 0, velocidad: 0.25 * CUADROS });
+    }
+    if let Some((alas, archivo)) = a.alas.as_ref().and_then(|p| Some((p, modelo(p)?))) {
+        let volando = e.anda && vuela(a, e);
+        let (hueso, lugar) = match (alas.grupo, alas.numero) {
+            (12, 50) => (HUESO_CAPA, lugar([0.0, 90.0, 0.0], [10.0, -15.0, 0.0])),
+            (12, 40) => (HUESO_CAPA, lugar([0.0, 90.0, 0.0], [-47.0, -7.0, 0.0])),
+            _ => (HUESO_ALAS, Transform::from_xyz(0.0, 0.0, 15.0)),
+        };
+        let velocidad = match (alas.numero, volando) {
+            (39, _) => 0.15,
+            (36, true) => 0.5,
+            (_, true) => 1.0,
+            _ => 0.25,
+        };
+        // Las alas de la oscuridad se pliegan en la ciudad.
+        let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
+        colgados.push(Colgado { archivo, hueso, lugar, accion, velocidad: velocidad * CUADROS });
+    }
+    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, oculta: None }
+}
+
+/// La postura y su velocidad, segun lo que lleva y lo que hace.
+pub fn postura(a: &Aspecto, e: Estado, objetos: &Objetos) -> Gesto {
+    let (c, _) = clase(a.clase);
+    let [derecha, izquierda] = a.armas;
+    let sin_armas = derecha.is_none() && izquierda.is_none();
+    let tipo = |p: Option<Puesto>| p.map_or(Arma::Otra, |p| objetos.arma(p.grupo, p.numero));
+    let (arco, ballesta) = (tipo(izquierda) == Arma::Bow, tipo(derecha) == Arma::Crossbow);
+    let dos_manos = derecha.is_some_and(|p| objetos.objeto(p.grupo, p.numero).is_some_and(|o| o.dos_manos));
+    let d = derecha.map_or((99, 0), |p| (p.grupo, p.numero));
+    let baston = derecha.is_some_and(|p| objetos.objeto(p.grupo, p.numero).is_some_and(|o| o.es("summonerStick") || (p.grupo == 5 && (14..=20).contains(&p.numero))));
+    let fuera = !e.segura;
+    let femenina = matches!(c, Clase::Elfa | Clase::Invocadora);
+
+    let luchador = c == Clase::Luchador;
+    let lado = match (derecha.is_some(), izquierda.is_some()) {
+        (true, true) => 1,
+        (true, false) => 2,
+        (false, true) => 3,
+        (false, false) => 0,
+    };
+    let (accion, velocidad) = if fuera && monta(a, 37) {
+        if luchador {
+            // Aqui andar ordena las manos de otra forma.
+            let al_andar = [0, 3, 1, 2].get(lado).copied().unwrap_or_default();
+            match (e.anda, e.corre) {
+                (false, _) => (RAGE_FENRIR_STAND + lado, 0.21),
+                (true, false) => (RAGE_FENRIR_WALK + al_andar, 0.2),
+                (true, true) => (RAGE_FENRIR_RUN + lado, 0.355),
+            }
+        } else {
+            match (e.anda, e.corre) {
+                (false, _) => (FENRIR_STAND + lado, 0.4),
+                (true, false) => (FENRIR_WALK + lado, 0.4),
+                (true, true) => (FENRIR_RUN + lado, 0.71),
+            }
+        }
+    } else if fuera && monta(a, 4) {
+        if e.anda { (RUN_RIDE_HORSE, 0.33) } else { (STOP_RIDE_HORSE, 0.3) }
+    } else if fuera && (monta(a, 2) || monta(a, 3)) {
+        match (e.anda, sin_armas) {
+            (true, true) if luchador => (RAGE_UNI_RUN, 0.34),
+            (true, false) if luchador => (RAGE_UNI_RUN_ONE_RIGHT, 0.34),
+            (false, false) if luchador => (RAGE_UNI_STOP_ONE_RIGHT, 0.18),
+            (false, true) => (STOP_RIDE, 0.28),
+            (false, false) => (STOP_RIDE_WEAPON, 0.28),
+            (true, true) => (RUN_RIDE, 0.34),
+            (true, false) => (RUN_RIDE_WEAPON, 0.34),
+        }
+    } else if vuela(a, e) || (fuera && e.nada && !e.anda) {
+        match (e.anda, ballesta) {
+            (false, false) => (STOP_FLY, 0.28),
+            (false, true) => (STOP_FLY_CROSSBOW, 0.28),
+            (true, false) => (FLY, 0.34),
+            (true, true) => (FLY_CROSSBOW, 0.34),
+        }
+    } else if fuera && e.nada {
+        if e.corre { (RUN_SWIM, 0.35) } else { (WALK_SWIM, 0.35) }
+    } else {
+        let libre = match (e.anda, e.corre) {
+            (true, true) => (RUN, 0.34),
+            (true, false) => (if femenina { WALK_FEMALE } else { WALK_MALE }, if luchador { 0.32 } else { 0.33 }),
+            (false, _) => match c {
+                Clase::Elfa => (STOP_FEMALE, 0.28),
+                Clase::Invocadora => (STOP_SUMMONER, 0.24),
+                Clase::Luchador => (STOP_RAGEFIGHTER, 0.16),
+                _ => (STOP_MALE, 0.28),
+            },
+        };
+        let dos_espadas = izquierda.is_some() && tipo(izquierda) != Arma::Shield;
+        // Parado, andando y corriendo.
+        let posturas = match d {
+            _ if sin_armas || e.segura => [libre; 3],
+            (0, 21 | 23 | 25 | 31) if dos_manos => {
+                [(STOP_TWO_HAND_SWORD_TWO, 0.24), (WALK_TWO_HAND_SWORD_TWO, 0.3), (RUN_TWO_HAND_SWORD_TWO, 0.3)]
+            }
+            (0..=2, _) if dos_manos => [(STOP_TWO_HAND_SWORD, 0.24), (WALK_TWO_HAND_SWORD, 0.33), (RUN_TWO_HAND_SWORD, 0.34)],
+            (0..=2, _) => [(STOP_SWORD, 0.26), (WALK_SWORD, 0.33), (if dos_espadas { RUN_TWO_SWORD } else { RUN_SWORD }, 0.34)],
+            (3, 1 | 2) => [(STOP_SPEAR, 0.24), (WALK_SPEAR, 0.33), (RUN_SPEAR, 0.34)],
+            (3, _) => [if dos_manos { (STOP_SCYTHE, 0.28) } else { (STOP_SWORD, 0.26) }, (WALK_SCYTHE, 0.33), (RUN_TWO_HAND_SWORD, 0.34)],
+            (5, _) if baston => [(STOP_WAND, 0.3), (WALK_WAND, 0.44), (RUN_WAND, 0.76)],
+            (5, _) if dos_manos => [(STOP_SCYTHE, 0.28), (WALK_SCYTHE, 0.33), (RUN_TWO_HAND_SWORD, 0.34)],
+            (5, _) => [(STOP_SWORD, 0.26), (WALK_SWORD, 0.33), (RUN_SWORD, 0.34)],
+            _ if arco => [(STOP_BOW, 0.22), (WALK_BOW, 0.33), (RUN_BOW, 0.34)],
+            _ if ballesta => [(STOP_CROSSBOW, 0.22), (WALK_CROSSBOW, 0.33), (RUN_CROSSBOW, 0.34)],
+            _ => [libre; 3],
+        };
+        let [quieto, andando, corriendo] = posturas;
+        match (e.anda, e.corre) {
+            (false, _) => quieto,
+            (true, false) => andando,
+            (true, true) => corriendo,
+        }
+    };
+    Gesto { accion, velocidad: velocidad * CUADROS, repite: true }
+}
+
+/// Unidades del MU por segundo.
+pub fn rapidez(a: &Aspecto, e: Estado) -> f32 {
+    let paso = if e.segura {
+        12.0
+    } else if monta(a, 37) {
+        match (e.corre, a.variante > 0) {
+            (false, _) => 15.0,
+            (true, true) => 19.0,
+            (true, false) => 17.0,
+        }
+    } else if monta(a, 4) {
+        17.0
+    } else if let Some(alas) = a.alas {
+        // Las alas del dragon y las de la tormenta son mas rapidas.
+        if alas.grupo == 12 && matches!(alas.numero, 5 | 36) { 16.0 } else { 15.0 }
+    } else if monta(a, 2) || monta(a, 3) || e.corre {
+        15.0
+    } else {
+        12.0
+    };
+    paso * CUADROS
+}
+
+/// Tras andar un rato fuera de la ciudad, estas clases o unas botas de nivel 5 echan a correr.
+pub fn puede_correr(a: &Aspecto, nada: bool) -> bool {
+    let (c, _) = clase(a.clase);
+    // En el agua cuentan los guantes. El brillo 1 empieza en el nivel 3 y el 2 en el 5.
+    let prenda = a.ropa.get(if nada { 3 } else { 4 }).copied().flatten();
+    matches!(c, Clase::Gladiador | Clase::Senor | Clase::Luchador) || prenda.is_some_and(|p| p.brillo >= 2) || monta(a, 37)
+}
+
+/// Lo que se ve de un monstruo o un NPC. `None` si no tiene modelo.
+pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
+    let objeto = |e: &Option<Equipado>| match e {
+        Some(Equipado::Objeto { group, number, .. }) => objetos.modelo(*group, *number).and_then(|m| m.archivo()).map(str::to_owned),
+        _ => None,
+    };
+    let armas = m.equipo.weapons.iter().zip(MANOS).filter_map(|(a, hueso)| Some((objeto(a)?, hueso)));
+    let colgar = |archivo, hueso| Colgado { archivo, hueso, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS };
+    Some(match &m.cuerpo {
+        _ if m.invisible => return None,
+        Cuerpo::Ninguno => return None,
+        Cuerpo::Archivo(a) => Figurante {
+            esqueleto: a.clone(),
+            colgados: armas.map(|(a, h)| colgar(a, h)).collect(),
+            oculta: m.malla_oculta.clone(),
+            ..default()
+        },
+        Cuerpo::Jugador => {
+            let e = &m.equipo;
+            let piezas = match m.disfraz.as_deref().and_then(|d| d.strip_prefix("MODEL_SKELETON")) {
+                Some(n) if n.len() == 1 => vec![format!("Skill/Skeleton0{n}.glb")],
+                _ => [&e.helm, &e.armor, &e.pants, &e.gloves, &e.boots]
+                    .into_iter()
+                    .zip(ROPA)
+                    .map(|(p, parte)| objeto(p).unwrap_or_else(|| cuerpo(parte, Clase::Caballero, 0)))
+                    .collect(),
+            };
+            Figurante { esqueleto: JUGADOR.into(), piezas, colgados: armas.map(|(a, h)| colgar(a, h)).collect(), oculta: None }
+        }
+    })
+}

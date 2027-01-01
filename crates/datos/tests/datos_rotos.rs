@@ -3,7 +3,7 @@
 //! Con `MU_ROTOS=100000` se alarga la prueba.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use mu_datos::{Mapa, Modelo, Textura};
+use mu_datos::{Figura, Mapa, Modelo, Textura};
 use std::{fs, path::PathBuf};
 
 /// Numeros repetibles: un fallo se puede volver a provocar.
@@ -80,6 +80,33 @@ fn modelos_rotos() {
         }
     }
     println!("{aceptados} modelos alterados seguian siendo validos");
+}
+
+#[test]
+fn figuras_rotas() {
+    let buenos = ["Player/ArmorMale46.glb", "Player/HelmClass01.glb", "Item/Sword_27.glb", "Item/wing08.glb"]
+        .map(|r| fs::read(datos(r)).unwrap());
+    let mut azar = Azar(0x0DDB_A11C_0FFE_E123);
+    for i in 0..veces(6000) {
+        let bueno = &buenos[i % buenos.len()];
+        let mut b = azar.estropear(bueno);
+        if i % 2 == 0 {
+            b = bueno.clone();
+            for _ in 0..=azar.hasta(30) {
+                let n = azar.hasta(b.len() / 2);
+                b[bueno.len() - 1 - n] = azar.hasta(256) as u8;
+            }
+        }
+        if let Ok(f) = Figura::de_bytes(&b, "rota.glb".as_ref()) {
+            for m in &f.mallas {
+                assert!(m.indices.iter().all(|&i| (i as usize) < m.posiciones.len()));
+                assert!(m.huesos.iter().flatten().all(|&h| usize::from(h) < f.huesos.len()));
+            }
+            for a in 0..f.acciones.len() {
+                assert_eq!(f.matrices(Some((a, azar.hasta(40) as f32 * 0.37))).len(), f.huesos.len());
+            }
+        }
+    }
 }
 
 #[test]

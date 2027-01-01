@@ -1,0 +1,147 @@
+//! Los objetos del juego: `Items/Group*.json` y sus modelos de `Items/Models`.
+
+use crate::archivo::{Error, tabla};
+use serde::Deserialize;
+use std::{collections::{BTreeMap, HashMap}, path::Path};
+
+const GRUPOS: [&str; 16] = [
+    "Sword", "Axe", "Mace", "Spear", "Bow", "Staff", "Shield", "Helm", "Armor", "Pants", "Gloves", "Boots", "Wing", "Helper", "Potion", "Etc",
+];
+
+#[derive(Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Arma {
+    Sword,
+    Axe,
+    Mace,
+    Spear,
+    Bow,
+    Crossbow,
+    Staff,
+    Shield,
+    Glove,
+    Book,
+    #[default]
+    #[serde(other)]
+    Otra,
+}
+
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Objeto {
+    pub number: u16,
+    #[serde(rename = "name")]
+    nombres: BTreeMap<String, String>,
+    pub width: u8,
+    pub height: u8,
+    pub slot: String,
+    #[serde(rename = "weaponKind")]
+    pub arma: Arma,
+    #[serde(rename = "twoHanded")]
+    pub dos_manos: bool,
+    pub tags: Vec<String>,
+    pub level: u16,
+    pub durability: u16,
+    pub damage_min: u16,
+    pub damage_max: u16,
+    pub defense: u16,
+    /// Lo que hace falta para llevarlo: fuerza, destreza, vitalidad, energia y mando.
+    pub requirements: BTreeMap<String, u32>,
+    pub class_requirements: BTreeMap<String, u8>,
+}
+
+impl Objeto {
+    pub fn nombre(&self, idioma: &str) -> &str {
+        self.nombres.get(idioma).or_else(|| self.nombres.get("en")).map_or("", String::as_str)
+    }
+
+    pub fn es(&self, marca: &str) -> bool {
+        self.tags.iter().any(|t| t == marca)
+    }
+}
+
+/// Como se coloca en el inventario y en el suelo.
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Colocacion {
+    pub anchor: Option<[f32; 2]>,
+    /// Dos valores, o tres si tambien se acerca.
+    pub offset: Vec<f32>,
+    pub rotation: Option<[f32; 3]>,
+    pub scale: Option<f32>,
+}
+
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ModeloObjeto {
+    number: u16,
+    name: String,
+    model: Option<String>,
+    file: Option<String>,
+    pub render_style: Option<String>,
+    pub inventory: Colocacion,
+    pub ground: Colocacion,
+}
+
+impl ModeloObjeto {
+    /// El archivo, respecto a la carpeta de datos.
+    pub fn archivo(&self) -> Option<&str> {
+        self.file.as_deref().map(sin_data)
+    }
+}
+
+/// Las rutas de las tablas empiezan en la carpeta que contiene `Data`.
+pub(crate) fn sin_data(r: &str) -> &str {
+    r.strip_prefix("Data/").unwrap_or(r)
+}
+
+#[derive(Debug, Default)]
+pub struct Objetos {
+    objetos: HashMap<(u8, u16), Objeto>,
+    modelos: HashMap<(u8, u16), ModeloObjeto>,
+}
+
+impl Objetos {
+    pub fn cargar(datos: &Path) -> Result<Self, Error> {
+        #[derive(Deserialize)]
+        struct Items {
+            items: Vec<Objeto>,
+        }
+        #[derive(Deserialize)]
+        struct Models {
+            models: Vec<ModeloObjeto>,
+        }
+        let comunes: Models = tabla(&datos.join("Items/Models/SharedModels.json"))?;
+        let mut t = Self::default();
+        for (g, nombre) in (0_u8..).zip(GRUPOS) {
+            let archivo = format!("Group{g:02}_{nombre}.json");
+            let items: Items = tabla(&datos.join("Items").join(&archivo))?;
+            t.objetos.extend(items.items.into_iter().map(|o| ((g, o.number), o)));
+            let modelos: Models = tabla(&datos.join("Items/Models").join(&archivo))?;
+            for mut m in modelos.models {
+                if let Some(c) = m.model.as_ref().and_then(|n| comunes.models.iter().find(|c| c.name == *n)) {
+                    m.file = m.file.or_else(|| c.file.clone());
+                    m.render_style = m.render_style.or_else(|| c.render_style.clone());
+                }
+                t.modelos.insert((g, m.number), m);
+            }
+        }
+        Ok(t)
+    }
+
+    pub fn objeto(&self, grupo: u8, numero: u16) -> Option<&Objeto> {
+        self.objetos.get(&(grupo, numero))
+    }
+
+    pub fn modelo(&self, grupo: u8, numero: u16) -> Option<&ModeloObjeto> {
+        self.modelos.get(&(grupo, numero))
+    }
+
+    pub fn arma(&self, grupo: u8, numero: u16) -> Arma {
+        self.objeto(grupo, numero).map_or(Arma::Otra, |o| o.arma)
+    }
+
+    pub fn todos(&self) -> impl Iterator<Item = (u8, &Objeto)> {
+        self.objetos.iter().map(|((g, _), o)| (*g, o))
+    }
+}

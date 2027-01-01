@@ -2,15 +2,20 @@
 //!
 //! Clic para caminar, rueda para acercar la camara, AvPag y RePag para cambiar de mapa.
 
+mod acciones;
+mod actores;
 mod camara;
 mod efectos;
 mod ejes;
+mod entrada;
+mod figuras;
 mod hud;
 mod mapas;
 mod medir;
-mod personaje;
+mod mundo;
 mod preparar;
-mod texturas;
+mod ventanas;
+mod vestuario;
 
 use bevy::{asset::AssetPlugin, prelude::*, window::PresentMode};
 use std::{collections::HashSet, path::{Path, PathBuf}};
@@ -78,6 +83,17 @@ fn main() -> AppExit {
         vueltas: numero("--vueltas").unwrap_or(1),
         prisa: argumentos.iter().any(|a| a == "--prisa"),
     };
+    // `--mapa`, `--recorrer` o `--sin-red` miran los mapas sin servidor.
+    let sin_red = argumentos.iter().any(|a| matches!(a.as_str(), "--sin-red" | "--mapa" | "--recorrer" | "--casilla"));
+    let servidor = mundo::Servidor {
+        direccion: valor("--servidor").cloned().unwrap_or_else(|| "localhost".into()),
+        puerto: valor("--puerto").and_then(|p| p.parse().ok()).unwrap_or(mu_red::sesion::PUERTO),
+    };
+    let automatico = mundo::Automatico {
+        // La clave no va en la linea de ordenes, donde la veria cualquier programa.
+        cuenta: valor("--cuenta").map(|c| (c.clone(), std::env::var("MU_CLAVE").unwrap_or_else(|_| c.clone()))),
+        personaje: valor("--personaje").cloned(),
+    };
     let vsync = !argumentos.iter().any(|a| a == "--sin-vsync");
 
     let datos = carpeta_datos();
@@ -114,13 +130,31 @@ fn main() -> AppExit {
         .insert_resource(opciones)
         .insert_resource(mapas::Lugares { todos, elegido })
         .add_plugins((
-            texturas::TexturasPlugin,
+            figuras::FigurasPlugin,
+            mundo::MundoPlugin,
+            entrada::EntradaPlugin,
+            ventanas::VentanasPlugin,
             efectos::EfectosPlugin,
             mapas::MapasPlugin,
-            personaje::PersonajePlugin,
+            actores::ActoresPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,
             medir::MedirPlugin,
         ))
+        .insert_resource(servidor)
+        .insert_resource(automatico)
+        .add_systems(Startup, move |mut commands: Commands, mut fase: ResMut<NextState<mundo::Fase>>| {
+            if sin_red {
+                commands.spawn((
+                    actores::Heroe,
+                    actores::Actor::en(0, 128, 128, 1),
+                    actores::de_muestra(),
+                    Transform::from_scale(Vec3::splat(0.9 * ejes::U)),
+                    Visibility::default(),
+                ));
+            } else {
+                fase.set(mundo::Fase::Entrada);
+            }
+        })
         .run()
 }

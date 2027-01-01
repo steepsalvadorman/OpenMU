@@ -28,7 +28,6 @@ mu-red = { path = "crates/red" }
 bevy = { version = "0.20.1", features = ["jpeg", "tga", "bmp"] }
 bevy_hanabi = "0.20"
 bytemuck = "1"
-gltf = "1.4.1"
 image = "0.25.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

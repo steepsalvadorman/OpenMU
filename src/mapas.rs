@@ -172,7 +172,7 @@ fn partir(
 }
 
 /// Los materiales del MU no brillan: su sombreado esta pintado en la textura.
-fn mate() -> StandardMaterial {
+pub fn mate() -> StandardMaterial {
     StandardMaterial { perceptual_roughness: 1.0, reflectance: 0.1, cull_mode: None, double_sided: true, ..default() }
 }
 

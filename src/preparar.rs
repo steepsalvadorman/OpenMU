@@ -411,7 +411,7 @@ fn imagen_poses(poses: &[[u32; 4]], ancho: u32) -> Image {
     Image::new(tamano, TextureDimension::D2, datos, TextureFormat::Rgba32Uint, RenderAssetUsages::RENDER_WORLD)
 }
 
-fn imagen(t: Textura) -> Image {
+pub fn imagen(t: Textura) -> Image {
     let tamano = Extent3d { width: t.ancho, height: t.alto, depth_or_array_layers: 1 };
     let mut i = Image::new_uninit(tamano, TextureDimension::D2, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
     i.texture_descriptor.mip_level_count = t.niveles;

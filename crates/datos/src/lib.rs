@@ -5,12 +5,18 @@
 
 mod archivo;
 pub mod catalogo;
+pub mod figura;
 pub mod mapa;
 pub mod modelo;
+pub mod monstruos;
+pub mod objetos;
 pub mod reglas;
 pub mod textura;
 
 pub use archivo::Error;
+pub use figura::Figura;
 pub use mapa::Mapa;
 pub use modelo::Modelo;
+pub use monstruos::Monstruos;
+pub use objetos::Objetos;
 pub use textura::Textura;

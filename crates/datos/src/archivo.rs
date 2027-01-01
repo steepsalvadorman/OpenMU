@@ -65,3 +65,8 @@ pub(crate) fn u32_en(b: &[u8], en: usize) -> Option<u32> {
 pub(crate) fn f32_en(b: &[u8], en: usize) -> Option<f32> {
     trozo(b, en).map(f32::from_le_bytes).filter(|f| f.is_finite())
 }
+
+/// Lee una tabla JSON del cliente.
+pub(crate) fn tabla<T: serde::de::DeserializeOwned>(ruta: &Path) -> Result<T, Error> {
+    serde_json::from_slice(&leer(ruta, 8 << 20)?).map_err(|e| Error::corrupto(ruta, e.to_string()))
+}
