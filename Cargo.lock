@@ -4007,6 +4007,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mu-red"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "mu-rust"
 version = "0.1.0"
 dependencies = [
@@ -4016,6 +4023,7 @@ dependencies = [
  "gltf",
  "image",
  "mu-datos",
+ "mu-red",
  "serde",
  "serde_json",
 ]

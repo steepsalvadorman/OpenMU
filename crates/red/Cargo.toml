@@ -1,0 +1,11 @@
+[package]
+name = "mu-red"
+version = "0.1.0"
+edition = "2024"
+description = "Protocolo del MU: cifrado, mensajes y conexion. No depende del motor."
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true
