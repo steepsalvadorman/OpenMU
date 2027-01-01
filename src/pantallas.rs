@@ -39,6 +39,14 @@ pub struct Suceso {
 #[derive(Component)]
 struct Pulsable(Vec<(String, Vec<Valor>)>, &'static str);
 
+/// Lo que responde al apretar, sin esperar a soltar; tambien al pasar por encima con el boton apretado si es para dibujar.
+#[derive(Component)]
+struct Apretable {
+    sucesos: Vec<(String, Vec<Valor>)>,
+    pantalla: &'static str,
+    arrastra: bool,
+}
+
 /// Donde va el dibujo de un objeto: la pantalla y su numero.
 #[derive(Component)]
 pub struct HuecoIcono(pub &'static str, pub usize);
@@ -79,6 +87,8 @@ impl Plugin for PantallasPlugin {
         app.insert_resource(Pantallas { carpeta, tema: "legacy".into(), leidas: HashMap::new() })
             .add_message::<Suceso>()
             .add_observer(pulsar)
+            .add_observer(apretar)
+            .add_observer(arrastrar)
             .configure_sets(PostUpdate, (Montar, Adornar).chain().before(bevy::ui::UiSystems::Prepare))
             // Cuando las ventanas ya estan abiertas o cerradas del todo: montar una que se cierra en el mismo instante falla.
             .add_systems(PostUpdate, montar.in_set(Montar))
@@ -326,18 +336,39 @@ fn archivo(p: &Path) -> Option<PathBuf> {
     [p.to_path_buf(), p.with_extension("png"), p.with_extension("jpg")].into_iter().find(|p| p.is_file())
 }
 
-/// `matrix(a, b, c, d, e, f)` desde la esquina de arriba a la izquierda. El motor gira y escala desde el centro.
+/// Una transformacion de RCSS: una matriz desde la esquina, o giros, escalas y desplazamientos desde el centro.
 fn colocar(t: &str, ancho: Val, alto: Val) -> Option<UiTransform> {
-    let (Val::Px(w), Val::Px(h)) = (ancho, alto) else { return None };
-    let n: Vec<f32> = t.trim().strip_prefix("matrix(")?.strip_suffix(')')?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
-    let [a, b, c, d, x, y] = *n.as_slice() else { return None };
-    let (ejes, centro) = (Mat2::from_cols(Vec2::new(a, b), Vec2::new(c, d)), Vec2::new(w, h) / 2.0);
-    let mueve = ejes * centro + Vec2::new(x, y) - centro;
-    Some(UiTransform {
-        translation: Val2::px(mueve.x, mueve.y),
-        scale: Vec2::new(ejes.x_axis.length(), ejes.y_axis.length()),
-        rotation: Rot2::radians(b.atan2(a)),
-    })
+    let mut u = UiTransform::IDENTITY;
+    for p in palabras(t) {
+        let (f, dentro) = p.strip_suffix(')')?.split_once('(')?;
+        // Un `calc` con comas dentro no llega aqui: las escalas del programa valen uno.
+        let l: Vec<&str> = dentro.split(',').map(str::trim).collect();
+        let numero = |i: usize| l.get(i).and_then(|n| evaluar(&n.replace("calc", "").replace("deg", ""), &|_| Valor::Nulo)).map(|v| v.numero() as f32);
+        let largo = |i: usize| l.get(i).and_then(|v| medida(v)).unwrap_or(Val::ZERO);
+        match f {
+            "rotate" => u.rotation = Rot2::degrees(numero(0)?),
+            "scale" => u.scale = Vec2::new(numero(0)?, numero(1).or(numero(0))?),
+            "scaleX" => u.scale.x = numero(0)?,
+            "translate" => u.translation = Val2::new(largo(0), largo(1)),
+            "translateX" => u.translation.x = largo(0),
+            "translateY" => u.translation.y = largo(0),
+            "matrix" => {
+                // El motor gira y escala desde el centro.
+                let (Val::Px(w), Val::Px(h)) = (ancho, alto) else { return None };
+                let n: Vec<f32> = l.iter().filter_map(|n| n.parse().ok()).collect();
+                let [a, b, c, d, x, y] = *n.as_slice() else { return None };
+                let (ejes, centro) = (Mat2::from_cols(Vec2::new(a, b), Vec2::new(c, d)), Vec2::new(w, h) / 2.0);
+                let mueve = ejes * centro + Vec2::new(x, y) - centro;
+                u = UiTransform {
+                    translation: Val2::px(mueve.x, mueve.y),
+                    scale: Vec2::new(ejes.x_axis.length(), ejes.y_axis.length()),
+                    rotation: Rot2::radians(b.atan2(a)),
+                };
+            }
+            _ => return None,
+        }
+    }
+    (u != UiTransform::IDENTITY).then_some(u)
 }
 
 struct Pintor<'a> {
@@ -403,6 +434,11 @@ impl Pintor<'_> {
         if suelta && !c.hijos.is_empty() && c.hijos.iter().all(absoluto) {
             n = Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() };
         }
+        // Las celdas que flotan a la izquierda llenan filas.
+        let flota = |h: &Contenido| matches!(h, Contenido::Caja(c) if c.estilo.get("float").is_some_and(|f| f == "left"));
+        if !c.hijos.is_empty() && c.hijos.iter().all(flota) {
+            (n.display, n.flex_wrap, n.align_content) = (Display::Flex, FlexWrap::Wrap, AlignContent::FlexStart);
+        }
         let borde = e.iter().filter(|(k, _)| k.starts_with("border")).find_map(|(_, v)| v.split_whitespace().find_map(color).or_else(|| color(v)));
         if borde.is_none() {
             n.border = UiRect::ZERO;
@@ -444,11 +480,16 @@ impl Pintor<'_> {
         if let Some(z) = e.get("z-index").and_then(|z| z.trim().parse::<f32>().ok()) {
             nuevo.insert(ZIndex(z as i32));
         }
-        let clic: Vec<_> = c.sucesos.iter().filter(|(n, _)| n == "click" || n == "mousedown").flat_map(|(_, l)| l.iter().cloned()).collect();
+        let de = |k: &str| -> Vec<_> { c.sucesos.iter().filter(|(n, _)| n == k).flat_map(|(_, l)| l.iter().cloned()).collect() };
+        let (clic, sucesos) = (de("click"), de("mousedown"));
+        if !sucesos.is_empty() {
+            nuevo.insert((Apretable { sucesos, pantalla: self.nombre, arrastra: c.sucesos.iter().any(|(n, _)| n == "mouseover") }, Tapa));
+        }
+        let apretable = c.sucesos.iter().any(|(n, _)| n == "mousedown");
         let pulsable = !clic.is_empty();
         if pulsable {
             nuevo.insert((Pulsable(clic, self.nombre), Tapa));
-        } else if e.get("pointer-events").is_some_and(|p| p == "none") {
+        } else if !apretable && e.get("pointer-events").is_some_and(|p| p == "none") {
             nuevo.insert(Pickable::IGNORE);
         } else {
             nuevo.insert(Tapa);
@@ -541,6 +582,21 @@ fn resaltar(mut cambian: Query<(&Hovered, &Cambia, &mut BackgroundColor, Option<
     }
 }
 
+fn apretar(clic: On<PointerPress>, apretables: Query<&Apretable>, mut sucesos: MessageWriter<Suceso>) {
+    if let Ok(a) = apretables.get(clic.entity) {
+        sucesos.write_batch(a.sucesos.iter().map(|(nombre, argumentos)| Suceso { pantalla: a.pantalla, nombre: nombre.clone(), argumentos: argumentos.clone() }));
+    }
+}
+
+fn arrastrar(paso: On<PointerOver>, apretables: Query<&Apretable>, botones: Res<ButtonInput<MouseButton>>, mut sucesos: MessageWriter<Suceso>) {
+    if let Ok(a) = apretables.get(paso.entity)
+        && a.arrastra
+        && botones.pressed(MouseButton::Left)
+    {
+        sucesos.write_batch(a.sucesos.iter().map(|(nombre, argumentos)| Suceso { pantalla: a.pantalla, nombre: nombre.clone(), argumentos: argumentos.clone() }));
+    }
+}
+
 fn pulsar(clic: On<PointerClick>, pulsables: Query<&Pulsable>, mut sucesos: MessageWriter<Suceso>) {
     if let Ok(p) = pulsables.get(clic.entity) {
         for (nombre, argumentos) in &p.0 {
@@ -572,6 +628,17 @@ struct DePrueba;
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn entiende_las_transformaciones() {
+        let t = |t: &str| colocar(t, Val::Px(10.0), Val::Px(20.0));
+        assert_eq!(t("none"), None);
+        assert_eq!(t("scale(calc(1 / 1))"), None);
+        assert_eq!(t("translateY(-50%) scale(calc(1 / 1))").map(|u| u.translation), Some(Val2::new(Val::ZERO, Val::Percent(-50.0))));
+        assert_eq!(t("rotate(45deg)").map(|u| u.rotation), Some(Rot2::degrees(45.0)));
+        // Una matriz que solo mueve, mueve lo mismo desde el centro.
+        assert_eq!(t("matrix(1, 0, 0, 1, 3, 4)").map(|u| u.translation), Some(Val2::px(3.0, 4.0)));
+    }
 
     #[test]
     fn entiende_las_medidas_y_los_colores() {

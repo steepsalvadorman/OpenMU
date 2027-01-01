@@ -11773,11 +11773,11 @@
  },
  "pantalla:guild_info": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original, probada con dos clientes: crear, entrar, miembros y disolver. Faltan alianzas, avisos y probar rangos y expulsar."
  },
  "pantalla:guild_make": {
   "estado": "parcial",
-  "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+  "nota": "Su pantalla original: nombre, editor del escudo y creacion, probada contra el servidor."
  },
  "pantalla:help_window": {
   "estado": "parcial",
@@ -12029,7 +12029,7 @@
  },
  "pantalla:window_menu": {
   "estado": "parcial",
-  "nota": "Su pantalla original. Sistema, party, viajar y mapa; faltan ayuda, gremio y Gens."
+  "nota": "Su pantalla original. Sistema, gremio, party, viajar y mapa; faltan ayuda y Gens."
  },
  "pantalla:window_shell": {
   "estado": "parcial",

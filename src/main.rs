@@ -14,6 +14,7 @@ mod efectos;
 mod ejes;
 mod entrada;
 mod figuras;
+mod gremio;
 mod guion;
 mod hud;
 mod iconos;
@@ -154,7 +155,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, mapa::MapaPlugin, pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

@@ -37,6 +37,7 @@ pub struct Grupo(pub Vec<Miembro>);
 pub enum Invitar {
     Party,
     Comercio,
+    Gremio,
 }
 
 impl Invitar {
@@ -45,6 +46,7 @@ impl Invitar {
         match linea.trim().to_lowercase().as_str() {
             "/party" => Some(Self::Party),
             "/trade" => Some(Self::Comercio),
+            "/guild" => Some(Self::Gremio),
             _ => None,
         }
     }
@@ -53,6 +55,7 @@ impl Invitar {
         match self {
             Self::Party => envio::party_invite_request(id),
             Self::Comercio => envio::trade_request(id),
+            Self::Gremio => envio::guild_join_request(id),
         }
     }
 }
@@ -187,7 +190,7 @@ fn tarjetas(mut commands: Commands, grupo: Res<Grupo>, red: Res<Red>, jugadores:
         ])
     });
     // Quedan a la izquierda de las ventanas abiertas.
-    let abiertas = [bolsa.visible, bolsa.abierto.is_some(), matches!(*panel, Panel::Party | Panel::Personaje)].into_iter().filter(|a| *a).count();
+    let abiertas = [bolsa.visible, bolsa.abierto.is_some(), matches!(*panel, Panel::Party | Panel::Personaje | Panel::Gremio)].into_iter().filter(|a| *a).count();
     let derecha = ventana.width() / escala.0 - 190.0 * abiertas as f32;
     let datos = Valor::mapa([
         ("cards", Valor::from(cartas.collect::<Vec<_>>())),
@@ -241,8 +244,15 @@ pub fn ventana(g: &Grupo, lugares: &Lugares, yo: &str) -> Valor {
 fn ordenes(mut recibidas: MessageReader<Orden>, red: Res<Red>, grupo: Res<Grupo>, jugadores: Query<(&Actor, &Jugador)>) {
     for o in recibidas.read() {
         match o.nombre.as_str() {
-            "invitar" | "comerciar" => match jugadores.iter().find(|(_, j)| j.nombre == o.resto.trim()) {
-                Some((a, _)) => red.enviar(if o.nombre == "invitar" { Invitar::Party } else { Invitar::Comercio }.mensaje(a.id)),
+            "invitar" | "comerciar" | "ingresar" => match jugadores.iter().find(|(_, j)| j.nombre == o.resto.trim()) {
+                Some((a, _)) => {
+                    let que = match o.nombre.as_str() {
+                        "invitar" => Invitar::Party,
+                        "comerciar" => Invitar::Comercio,
+                        _ => Invitar::Gremio,
+                    };
+                    red.enviar(que.mensaje(a.id));
+                }
                 None => warn!("No se ve a {}", o.resto),
             },
             "expulsar" => red.enviar(envio::party_player_kick_request(o.resto.trim().parse().unwrap_or_default())),

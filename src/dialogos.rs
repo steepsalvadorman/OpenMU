@@ -22,16 +22,23 @@ pub enum Accion {
     Salir,
 }
 
-#[derive(Clone, Debug)]
+/// Hace un mensaje con lo escrito; `None` si no vale.
+type AlEscribir = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+
 enum Dialogo {
     Pregunta { lineas: Vec<String>, si: Accion, no: Accion },
     Menu(Vec<(&'static str, Accion)>),
-    /// Pide una cantidad y envia el mensaje que sale de ella.
-    Cantidad { linea: &'static str, mensaje: fn(u32) -> Vec<u8> },
+    /// Pide que se escriba algo y envia el mensaje que sale de ello.
+    Escribir { linea: &'static str, mensaje: AlEscribir },
 }
 
 #[derive(Resource, Default)]
 pub struct Dialogos(VecDeque<Dialogo>);
+
+/// La cantidad escrita, sin puntos ni letras.
+pub fn cifras(t: &str) -> Option<u32> {
+    t.chars().filter(char::is_ascii_digit).collect::<String>().parse().ok()
+}
 
 impl Dialogos {
     pub fn preguntar(&mut self, lineas: Vec<String>, si: Accion, no: Accion) {
@@ -41,8 +48,12 @@ impl Dialogos {
         }
     }
 
-    pub fn pedir(&mut self, linea: &'static str, mensaje: fn(u32) -> Vec<u8>) {
-        self.0.push_back(Dialogo::Cantidad { linea, mensaje });
+    pub fn pedir(&mut self, linea: &'static str, mensaje: impl Fn(&str) -> Option<Vec<u8>> + Send + Sync + 'static) {
+        self.0.push_back(Dialogo::Escribir { linea, mensaje: Box::new(mensaje) });
+    }
+
+    pub fn pedir_cantidad(&mut self, linea: &'static str, mensaje: fn(u32) -> Vec<u8>) {
+        self.pedir(linea, move |t| cifras(t).map(mensaje));
     }
 
     pub fn menu_del_juego(&mut self) {
@@ -100,7 +111,7 @@ fn enfocar(nuevos: Query<Entity, Added<Cuadro>>, padres: Query<&ChildOf>, ventan
     }
 }
 
-fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut bolsa: ResMut<Bolsa>, mut foco: ResMut<InputFocus>) {
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salir: MessageWriter<AppExit>, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>) {
     let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
         "gcd_primary_click" => Some(Some(0)),
         "gcd_cancel_click" => Some(None),
@@ -112,19 +123,13 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
     for cual in pulsados.chain(escritos) {
         let Some(d) = dialogos.0.pop_front() else { return };
         let accion = match (d, cual) {
-            (Dialogo::Cantidad { mensaje, .. }, Some(0)) => {
-                let escrito = campos.iter().find(|(e, _)| padres.iter_ancestors(*e).any(|p| ventanas.contains(p)));
-                let cifras: String = escrito.map(|(_, t)| t.value().into_iter().flat_map(str::chars).filter(char::is_ascii_digit).collect()).unwrap_or_default();
+            (Dialogo::Escribir { mensaje, .. }, Some(0)) => {
+                let campo = campos.iter().find(|(e, _)| padres.iter_ancestors(*e).any(|p| ventanas.contains(p)));
+                let escrito: String = campo.map(|(_, t)| t.value().into_iter().collect()).unwrap_or_default();
                 foco.clear();
-                match cifras.parse() {
-                    Ok(n) => {
-                        bolsa.poner_zen(n);
-                        Accion::Enviar(mensaje(n))
-                    }
-                    Err(_) => Accion::Nada,
-                }
+                mensaje(escrito.trim()).map_or(Accion::Nada, Accion::Enviar)
             }
-            (Dialogo::Cantidad { .. }, _) => {
+            (Dialogo::Escribir { .. }, _) => {
                 foco.clear();
                 Accion::Nada
             }
@@ -161,7 +166,7 @@ fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity,
                 ("canvas_top", Valor::Numero(0.0)),
             ]),
         ),
-        Dialogo::Cantidad { linea: t, .. } => (
+        Dialogo::Escribir { linea: t, .. } => (
             "generic_confirm_dialog",
             Valor::mapa([
                 ("lines", vec![linea(t)].into()),

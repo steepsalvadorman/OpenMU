@@ -17,6 +17,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use mu_datos::{brillo::Lustre, mapa::CASILLA};
 use mu_red::{Aspecto, Objeto, Puesto, paquetes::{envio, juego}};
 use mu_rml::Valor;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::collections::BTreeMap;
 
 /// Los huecos de lo que se lleva puesto van antes que los de la mochila.
@@ -75,7 +76,7 @@ pub struct Trato {
     nivel: u16,
     /// El zen que ofrece cada uno, y el que se acaba de pedir poner.
     zen: (u32, u32),
-    pedido: u32,
+    pedido: std::sync::Arc<AtomicU32>,
     /// Quien esta conforme: uno mismo y el otro.
     conformes: (bool, bool),
     /// Tras un cambio en la oferta hay que esperar para aceptar, y asi dar tiempo a verlo.
@@ -103,12 +104,6 @@ impl Bolsa {
             Almacen::Tienda => &self.tienda,
             Almacen::Trato => &self.ofrecido,
             Almacen::Ajeno => &self.ajeno,
-        }
-    }
-
-    pub fn poner_zen(&mut self, n: u32) {
-        if let Some(t) = &mut self.trato {
-            t.pedido = n;
         }
     }
 
@@ -302,7 +297,7 @@ fn recibir(
             bolsa.reofrecer(&red);
         } else if juego::TradeMoneySetResponse::leer(m).is_some() {
             if let Some(t) = &mut bolsa.trato {
-                t.zen.0 = t.pedido;
+                t.zen.0 = t.pedido.load(Ordering::Relaxed);
             }
             bolsa.reofrecer(&red);
         } else if let Some(z) = juego::TradeMoneyUpdate::leer(m) {
@@ -549,7 +544,7 @@ fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>
         commands.spawn((
             Ventana,
             Abierta { nombre, datos },
-            Node { position_type: PositionType::Absolute, right: px(derecha), top: px(0), width: px(190), height: px(429), ..default() },
+            Node { position_type: PositionType::Absolute, right: px(derecha), top: px(0), width: px(190), height: px(429), ..default() }, Tapa,
         ));
     }
     commands.spawn((
@@ -660,9 +655,17 @@ fn botones(mut sucesos: MessageReader<Suceso>, mut b: ResMut<Bolsa>, red: Res<Re
             "npc_shop_repair_click" => b.repara = if b.repara.is_none() { Some(false) } else { None },
             // 255 es todo lo que se lleva puesto.
             "npc_shop_repair_all_click" => red.enviar(envio::repair_item_request(0xFF, false)),
-            "storage_insert_click" => dialogos.pedir("¿Cuánto zen quieres guardar?", |n| envio::vault_move_money_request(0, n)),
-            "storage_take_click" => dialogos.pedir("¿Cuánto zen quieres sacar?", |n| envio::vault_move_money_request(1, n)),
-            "trade_zen_click" => dialogos.pedir("¿Cuánto zen quieres ofrecer?", envio::set_trade_money),
+            "storage_insert_click" => dialogos.pedir_cantidad("¿Cuánto zen quieres guardar?", |n| envio::vault_move_money_request(0, n)),
+            "storage_take_click" => dialogos.pedir_cantidad("¿Cuánto zen quieres sacar?", |n| envio::vault_move_money_request(1, n)),
+            "trade_zen_click" => {
+                // El servidor solo contesta que si: la cantidad se guarda al pedirla.
+                let pedido = b.trato.as_ref().map(|t| t.pedido.clone()).unwrap_or_default();
+                dialogos.pedir("¿Cuánto zen quieres ofrecer?", move |t| {
+                    let n = crate::dialogos::cifras(t)?;
+                    pedido.store(n, Ordering::Relaxed);
+                    Some(envio::set_trade_money(n))
+                });
+            }
             "trade_my_confirm_click" => {
                 if let Some(t) = b.trato.as_mut().filter(|t| t.espera <= 0.0) {
                     t.conformes.0 = !t.conformes.0;
