@@ -32,6 +32,10 @@ pub struct Red {
     /// Ultima casilla enviada de cada paseo.
     enviado: Option<(i32, i32)>,
     latido: Timer,
+    /// La cuenta con la que se entro, para volver si se corta.
+    acceso: (String, String),
+    /// El jugador pidio salir: el corte que sigue no es un fallo.
+    despedida: std::sync::atomic::AtomicBool,
     velocidad: (u16, u16),
 }
 
@@ -56,6 +60,9 @@ impl Red {
     }
 
     pub fn enviar(&self, p: Vec<u8>) {
+        if matches!(p.as_slice(), [0xC1 | 0xC3, _, 0xF1, 0x02, ..]) {
+            self.despedida.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         // Un fallo aqui llega despues como conexion cerrada.
         if let Ok(c) = self.conexion.lock()
             && let Err(e) = c.enviar(p)
@@ -117,8 +124,14 @@ pub struct Automatico {
     pub personaje: Option<String>,
 }
 
+/// Abandona la entrada que este a medias.
+pub fn dejar_de_conectar(commands: &mut Commands) {
+    commands.remove_resource::<Conectando>();
+    commands.remove_resource::<Red>();
+}
+
 #[derive(Resource)]
-struct Conectando {
+pub struct Conectando {
     tarea: Task<Result<Bienvenida, mu_red::Error>>,
     usuario: String,
     clave: String,
@@ -226,6 +239,8 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
         enviado: None,
         latido: Timer::from_seconds(20.0, TimerMode::Repeating),
         velocidad: (0, 0),
+        acceso: (c.usuario.clone(), c.clave.clone()),
+        despedida: std::sync::atomic::AtomicBool::new(false),
     };
     red.enviar(m);
     aviso.0 = di("Entrando...", "Entering...").into();
@@ -253,6 +268,7 @@ fn elegir(mut pedidos: MessageReader<ElegirPersonaje>, personajes: Res<Personaje
         return;
     };
     red.elegido = Some(f.clone());
+    *red.despedida.get_mut() = false;
     red.enviar(envio::select_character(nombre));
 }
 
@@ -355,6 +371,11 @@ fn atender(
                 aviso.0 = frase!("Conexión terminada: {e}", "Connection closed: {e}");
                 for e in red.actores.values() {
                     commands.entity(*e).try_despawn();
+                }
+                // Un corte en medio de la partida; si fue al entrar, decide el jugador.
+                let fuera = red.despedida.load(std::sync::atomic::Ordering::Relaxed);
+                if let Some(f) = red.elegido.as_ref().filter(|_| !fuera && red.actores.contains_key(&red.yo)) {
+                    commands.insert_resource(crate::volver::Volver::nuevo(red.acceso.clone(), f.nombre.clone()));
                 }
                 commands.remove_resource::<Red>();
                 fase.set(Fase::Entrada);

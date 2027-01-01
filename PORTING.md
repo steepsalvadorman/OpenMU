@@ -178,4 +178,6 @@ tiempo de espera y las órdenes de la mascota.
   de chat, que necesita conectarse al servidor de chat. Una carta a alguien desconectado se envía, pero en el servidor de prueba en memoria
   no aparece al entrar; falta verlo con la base de datos.
 - **Mejoras** (`src/estados.rs`) y **carteles de ayuda** (`src/ayuda.rs`): la tira de arriba y la explicación de botones y habilidades.
+- **Reconexión** (`src/volver.rs`): comprobada cerrando el servidor en mitad de la partida y volviéndolo a abrir. La clave solo está en la
+  memoria. Salir o cambiar de servidor desde el menú no la dispara.
 - **Listas largas:** las cajas con `overflow: scroll` bajan con la rueda o tirando del mando, y recuerdan dónde estaban.

@@ -4916,7 +4916,7 @@
    "area": "Interfaz: pantallas",
    "fuente": "Interface/RmlUi/reconnect_dialog.rml",
    "estado": "parcial",
-   "nota": "Se lee y se monta con sus estilos en los tres temas (crates/rml/tests/pantallas.rs). Falta darle datos y atender sus botones."
+   "nota": "Si se corta en medio de la partida reintenta diez veces en unos tres minutos y vuelve con el mismo personaje."
   },
   "pantalla:remember_password_prompt": {
    "nombre": "remember_password_prompt",
