@@ -253,7 +253,7 @@ impl Taller<'_, '_, '_> {
 
     fn material(&mut self, imagen: &str, luz: Luz) -> Option<Handle<StandardMaterial>> {
         let ruta = self.figuras.ruta(imagen);
-        let imagen = self.figuras.textura(&ruta, self.imagenes)?;
+        let imagen = self.figuras.lamina(&ruta, self.imagenes)?;
         let mut m = StandardMaterial { base_color_texture: Some(imagen), base_color: claro(luz, 1.0), ..crate::mapas::mate() };
         crate::mapas::sumar_luz(&mut m);
         Some(self.materiales.add(m))
@@ -299,9 +299,9 @@ impl Taller<'_, '_, '_> {
     }
 }
 
-/// Las luces del original se suman en la pantalla sin corregir; aqui, para que se vean igual de fuertes, van en lineal.
+/// La luz de una pieza.
 fn claro(luz: Luz, fuerza: f32) -> Color {
-    let [r, g, b] = luz.map(|c| c * fuerza * 1.6);
+    let [r, g, b] = luz.map(|c| c * fuerza);
     Color::linear_rgb(r, g, b)
 }
 

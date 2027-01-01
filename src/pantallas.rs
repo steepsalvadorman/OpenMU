@@ -293,6 +293,12 @@ fn vacia(c: &Caja) -> bool {
     })
 }
 
+/// El original mezcla los colores como se guardan y el motor en lineal: un velo negro tiene que tapar mas para oscurecer lo mismo.
+pub fn tapar(c: Color) -> Color {
+    let s = c.to_srgba();
+    if s.red + s.green + s.blue > 0.05 { c } else { c.with_alpha(1.0 - (1.0 - s.alpha).powf(2.2)) }
+}
+
 fn flex_propio(e: &Estilo) -> bool {
     e.get("display").is_some_and(|d| d.contains("flex"))
 }
@@ -435,7 +441,7 @@ impl Pintor<'_> {
     fn aspecto(&mut self, e: &Estilo) -> Aspecto {
         let transparencia = e.get("opacity").and_then(|o| o.trim().parse::<f32>().ok()).unwrap_or(1.0);
         let velar = |c: Color| c.with_alpha(c.alpha() * transparencia);
-        let fondo = e.get("background-color").or_else(|| e.get("background")).and_then(|c| color(c)).map_or(Color::NONE, velar);
+        let fondo = e.get("background-color").or_else(|| e.get("background")).and_then(|c| color(c)).map_or(Color::NONE, |c| tapar(velar(c)));
         let tinte = e.get("image-color").and_then(|c| color(c)).map_or(Color::WHITE, |c| c).with_alpha(transparencia);
         let imagen = e.get("decorator").and_then(|d| {
             // La primera que se entienda; las demas formas de decorar aun no se dibujan.

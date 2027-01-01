@@ -2,9 +2,16 @@
 
 use crate::{ejes::*, mapas::{Llegada, Terreno}, actores::Heroe};
 use bevy::{
-    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    asset::embedded_asset,
+    camera::Hdr,
+    core_pipeline::{
+        fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin},
+        tonemapping::{DebandDither, Tonemapping},
+    },
     input::mouse::MouseWheel,
     prelude::*,
+    render::{RenderApp, extract_component::ExtractComponent, render_resource::ShaderType},
+    shader::ShaderRef,
 };
 
 /// Distancia de la camara, en unidades del MU: de 1000 a 1700, como los niveles de zoom del original.
@@ -15,10 +22,25 @@ struct Zoom(f32);
 #[derive(Component)]
 pub struct CamaraMapa;
 
+/// Una camara que dibuja con los colores tal como se guardan. Necesita tambien `Hdr`, para que el motor no los corrija al mezclar.
+#[derive(Component, ExtractComponent, Clone, Copy, ShaderType, Default)]
+#[extract_app(RenderApp)]
+pub struct SinCorregir {
+    relleno: Vec4,
+}
+
+impl FullscreenMaterial for SinCorregir {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://mu_rust/pantalla.wesl".into()
+    }
+}
+
 pub struct CamaraPlugin;
 
 impl Plugin for CamaraPlugin {
     fn build(&self, app: &mut App) {
+        embedded_asset!(app, "pantalla.wesl");
+        app.add_plugins(FullscreenMaterialPlugin::<SinCorregir>::default());
         app.insert_resource(Zoom(1300.0))
             .insert_resource(ClearColor(Color::BLACK))
             .add_systems(Startup, crear)
@@ -43,6 +65,8 @@ fn crear(mut commands: Commands) {
         }),
         Tonemapping::None,
         DebandDither::Disabled,
+        Hdr,
+        SinCorregir::default(),
     ));
 }
 
@@ -51,7 +75,7 @@ fn ambientar(mut llegadas: MessageReader<Llegada>, terreno: Res<Terreno>, mut fo
     if llegadas.read().last().is_none() {
         return;
     }
-    let (r, g, b) = match terreno.lugar.carpeta {
+    let (r, g, b): (u8, u8, u8) = match terreno.lugar.carpeta {
         1 => (10, 20, 14),
         3 => (0, 0, 10),
         11 => (3, 25, 44),
@@ -61,7 +85,7 @@ fn ambientar(mut llegadas: MessageReader<Llegada>, terreno: Res<Terreno>, mut fo
         66 => (148, 179, 223),
         _ => (0, 0, 0),
     };
-    fondo.0 = Color::srgb_u8(r, g, b);
+    fondo.0 = Color::linear_rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
 }
 
 fn seguir(

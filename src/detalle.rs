@@ -56,7 +56,7 @@ pub fn cuadro() -> impl Bundle {
             border: UiRect::all(px(1)),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.8)),
+        BackgroundColor(crate::pantallas::tapar(Color::BLACK.with_alpha(0.8))),
         BorderColor::all(Color::BLACK),
         Visibility::Hidden,
         GlobalZIndex(10),

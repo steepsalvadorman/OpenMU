@@ -1,6 +1,6 @@
 //! Fuegos, humo y la luz que dan, con particulas calculadas en la tarjeta grafica.
 
-use bevy::prelude::*;
+use bevy::{image::ImageLoaderSettings, prelude::*};
 use bevy_hanabi::prelude::*;
 
 /// Una llama con su luz, que tiembla.
@@ -97,7 +97,9 @@ fn columna(nombre: &str, ritmo: f32, vida: f32, subida: f32, tamano: [f32; 2], c
 }
 
 fn preparar(mut commands: Commands, mut efectos: ResMut<Assets<EffectAsset>>, assets: Res<AssetServer>, datos: Res<crate::Datos>) {
-    let textura = |n: &str| assets.load(mu_datos::hallar_en(&datos.0, n).unwrap_or_else(|| n.to_owned()));
+    // Como todo lo del mundo, con los colores sin corregir.
+    let crudo = |s: &mut ImageLoaderSettings| s.is_srgb = false;
+    let textura = |n: &str| assets.load_builder().with_settings(crudo).load(mu_datos::hallar_en(&datos.0, n).unwrap_or_else(|| n.to_owned()));
     commands.insert_resource(Efectos {
         fuego: efectos.add(columna("fuego", 14.0, 0.96, 0.55, [1.15, 0.6], Vec4::new(3.2, 2.1, 1.4, 1.0), 4, 0)),
         humo: efectos.add(columna("humo", 6.0, 2.2, 0.7, [0.3, 1.1], Vec4::new(0.3, 0.3, 0.32, 1.0), 1, 1)),

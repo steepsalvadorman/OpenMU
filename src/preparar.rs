@@ -238,9 +238,8 @@ fn suelo(mapa: &Mapa, l: &Lugar, datos: &Path, imagenes: &mut Imagenes) -> (Vec<
         let dy = h(x, y + 1) - h(x, y.saturating_sub(1));
         Vec3::new(-dx, 2.0 * CASILLA, dy).normalize()
     };
-    // El original multiplica la luz sobre el color sRGB; aqui se multiplica en lineal.
     let luz = |(x, y): (usize, usize), alfa: f32| {
-        let [r, g, b] = luz_de(&mapa, x, y).map(|c| c.powf(2.2));
+        let [r, g, b] = luz_de(&mapa, x, y);
         [r, g, b, alfa]
     };
 
@@ -281,8 +280,7 @@ fn suelo(mapa: &Mapa, l: &Lugar, datos: &Path, imagenes: &mut Imagenes) -> (Vec<
                     if algo && submarino && sobre == AGUA {
                         if let Some(&i) = olas.first() {
                             let m = mallas.entry((i, Capa::Olas, false)).or_default();
-                            // Con la luz en lineal, el alfa tambien.
-                            m.0.cuadro(p, n, uv(0.25), alfa.map(|a| [a.powf(2.2), a.powf(2.2), a.powf(2.2), 1.0]));
+                            m.0.cuadro(p, n, uv(0.25), alfa.map(|a| [a, a, a, 1.0]));
                         }
                     } else if algo && !tapada && sobre != SIN_TEXTURA
                         && let Some((i, _, paso)) = archivo(sobre)
@@ -414,8 +412,17 @@ fn imagen_poses(poses: &[[u32; 4]], ancho: u32) -> Image {
 }
 
 pub fn imagen(t: Textura) -> Image {
+    con_formato(t, TextureFormat::Rgba8UnormSrgb)
+}
+
+/// Una textura del mundo: sus colores se usan como estan guardados, sin corregir.
+pub fn lamina(t: Textura) -> Image {
+    con_formato(t, TextureFormat::Rgba8Unorm)
+}
+
+fn con_formato(t: Textura, formato: TextureFormat) -> Image {
     let tamano = Extent3d { width: t.ancho, height: t.alto, depth_or_array_layers: 1 };
-    let mut i = Image::new_uninit(tamano, TextureDimension::D2, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    let mut i = Image::new_uninit(tamano, TextureDimension::D2, formato, RenderAssetUsages::RENDER_WORLD);
     i.texture_descriptor.mip_level_count = t.niveles;
     i.data = Some(t.datos);
     i.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
@@ -432,7 +439,7 @@ pub fn imagen(t: Textura) -> Image {
 
 /// Una textura gris de un pixel, para lo que no se pudo leer.
 fn gris() -> Image {
-    imagen(Textura { ancho: 1, alto: 1, niveles: 1, datos: vec![128, 128, 128, 255] })
+    lamina(Textura { ancho: 1, alto: 1, niveles: 1, datos: vec![128, 128, 128, 255] })
 }
 
 /// La luz pintada de una esquina, que baja en las cuestas que no miran al sol (`CreateStaticLightCell`).
@@ -457,7 +464,7 @@ fn imagen_luz(mapa: &Mapa) -> (Image, f32) {
         })
         .collect();
     let lado = LADO as u32;
-    let mut i = imagen(Textura { ancho: lado, alto: lado, niveles: 1, datos });
+    let mut i = lamina(Textura { ancho: lado, alto: lado, niveles: 1, datos });
     i.sampler = ImageSampler::linear();
     (i, alto * U)
 }
@@ -512,7 +519,7 @@ pub fn preparar(datos: &Path, l: &Lugar) -> Result<Preparado, Error> {
         }
     }
 
-    let texturas = en_paralelo(&imagenes.rutas, |r| Textura::leer(r).map(imagen).map_err(|e| e.to_string()))
+    let texturas = en_paralelo(&imagenes.rutas, |r| Textura::leer(r).map(lamina).map_err(|e| e.to_string()))
         .into_iter()
         .map(|t| t.unwrap_or_else(|e| { avisos.push(e); gris() }))
         .collect();

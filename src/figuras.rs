@@ -348,6 +348,8 @@ pub struct Figuras {
     indice: Arc<HashMap<String, Vec<PathBuf>>>,
     archivos: HashMap<String, Estado>,
     texturas: HashMap<PathBuf, Handle<Image>>,
+    /// Las de la interfaz, que no van con los colores del mundo.
+    dibujos: HashMap<PathBuf, Handle<Image>>,
     estilos: HashMap<String, Arc<Estilo>>,
     /// Las luces que lleva cada archivo sobre sus huesos.
     destellos: HashMap<String, Arc<Vec<Destello>>>,
@@ -379,15 +381,14 @@ impl Figuras {
         }
     }
 
-    /// Una imagen suelta, compartida con los modelos.
+    /// Una imagen de la interfaz.
     pub fn textura(&mut self, ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Handle<Image>> {
-        if let Some(h) = self.texturas.get(ruta) {
-            return Some(h.clone());
-        }
-        let t = Textura::leer(ruta).inspect_err(|e| warn!("{e}")).ok()?;
-        let h = imagenes.add(crate::preparar::imagen(t));
-        self.texturas.insert(ruta.to_owned(), h.clone());
-        Some(h)
+        pedir_imagen(&mut self.dibujos, ruta, imagenes, crate::preparar::imagen)
+    }
+
+    /// Una imagen del mundo.
+    pub fn lamina(&mut self, ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Handle<Image>> {
+        pedir_imagen(&mut self.texturas, ruta, imagenes, crate::preparar::lamina)
     }
 
     /// Un archivo de la carpeta de datos.
@@ -409,7 +410,7 @@ impl Figuras {
             let material = match self.luces.get(&clave) {
                 Some(m) => m.clone(),
                 None => {
-                    let imagen = self.textura(&self.datos.join(&d.imagen), imagenes)?;
+                    let imagen = self.lamina(&self.datos.join(&d.imagen), imagenes)?;
                     let mut m = StandardMaterial { base_color_texture: Some(imagen), ..crate::mapas::mate() };
                     crate::mapas::sumar_luz(&mut m);
                     let Materia::Normal(h) = taller.capa(m, Some(&Capa { suma: true, luz: d.color, ..Capa::simple(Tipo::Textura) })) else { return None };
@@ -444,7 +445,7 @@ impl Figuras {
             .collect();
         for c in &encima.capas {
             let reflejo = c.tipo == Tipo::Reflejo;
-            let imagen = reflejo.then(|| self.datos.join(modo(c.movimiento.as_deref()).1)).and_then(|r| self.textura(&r, imagenes));
+            let imagen = reflejo.then(|| self.datos.join(modo(c.movimiento.as_deref()).1)).and_then(|r| self.lamina(&r, imagenes));
             for b in l.bases.iter().filter(|b| !(reflejo && b.sin_brillo) && c.mallas.incluye(b.numero, &b.nombre)) {
                 let mut m = StandardMaterial { base_color_texture: if reflejo { imagen.clone() } else { b.textura.clone() }, ..crate::mapas::mate() };
                 crate::mapas::sumar_luz(&mut m);
@@ -462,8 +463,20 @@ impl Figuras {
         self.archivos.retain(|_, e| !matches!(e, Estado::Lista(l) if Arc::strong_count(l) == 1));
         let Self { archivos, con_brillo, .. } = self;
         con_brillo.retain(|(a, _), _| archivos.contains_key(a));
-        self.texturas.retain(|_, h| matches!(h, Handle::Strong(h) if Arc::strong_count(h) > 1));
+        for t in [&mut self.texturas, &mut self.dibujos] {
+            t.retain(|_, h| matches!(h, Handle::Strong(h) if Arc::strong_count(h) > 1));
+        }
     }
+}
+
+fn pedir_imagen(hechas: &mut HashMap<PathBuf, Handle<Image>>, ruta: &Path, imagenes: &mut Assets<Image>, hacer: fn(Textura) -> Image) -> Option<Handle<Image>> {
+    if let Some(h) = hechas.get(ruta) {
+        return Some(h.clone());
+    }
+    let t = Textura::leer(ruta).inspect_err(|e| warn!("{e}")).ok()?;
+    let h = imagenes.add(hacer(t));
+    hechas.insert(ruta.to_owned(), h.clone());
+    Some(h)
 }
 
 /// Todas las imagenes de la carpeta de datos, para las texturas que un modelo nombra sin decir donde estan.
@@ -563,7 +576,7 @@ fn terminar(
         *estado = match r {
             Ok(c) => {
                 for (ruta, t) in c.texturas {
-                    texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::imagen(t)));
+                    texturas.entry(ruta).or_insert_with(|| imagenes.add(crate::preparar::lamina(t)));
                 }
                 let (mut partes, mut bases) = (vec![], vec![]);
                 let mut taller = Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), vivos: &mut vivos };
@@ -617,7 +630,7 @@ fn terminar(
 fn pintar(m: &mut StandardMaterial, c: &Capa, t: f32) {
     let fuerza = c.opacidad.en(t) * c.fuerza.en(t);
     let [r, g, b] = c.luz.map(|n| (n.en(t) * fuerza).max(0.0));
-    m.base_color = Color::srgb(r, g, b);
+    m.base_color = Color::linear_rgb(r, g, b);
     m.uv_transform.translation = Vec2::from(c.corre.map(|n| n.en(t)));
 }
 
@@ -704,7 +717,8 @@ fn montar(
             juntas.push(commands.spawn((a_transform(h.reposo), Visibility::default(), ChildOf(padre))).id());
         }
         let luces = figuras.encender(&f.esqueleto, &mut imagenes, &mut mallas, &mut Taller { normales: &mut materiales, reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), vivos: &mut vivos });
-        for (donde, chispa, malla, material) in luces {
+        // Las luces son del que lo lleva puesto: los iconos no las tienen.
+        for (donde, chispa, malla, material) in luces.into_iter().filter(|_| f.capa.is_none()) {
             for d in donde {
                 let hueso = match &d {
                     Donde::Origen => Some(raiz),
@@ -894,7 +908,7 @@ impl Plugin for FigurasPlugin {
         let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
         let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
         let estilos = de_efectos.chain(de_monstruos).chain(de_objetos).chain(monturas).chain(hechizos).map(|(a, e)| (a, Arc::new(e))).collect();
-        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
+        app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), dibujos: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
             .insert_resource(Negra(Handle::default()))
             .add_plugins((MaterialPlugin::<MaterialReflejo>::default(), MaterialPlugin::<MaterialCuerpo>::default(), MaterialPlugin::<MaterialSombra>::default()))
             .add_systems(Update, alumbrar.run_if(resource_exists_and_changed::<crate::mapas::LuzSuelo>))

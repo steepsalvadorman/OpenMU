@@ -16,9 +16,9 @@ fn altura(p: vec3<f32>) -> f32 {
     return del_suelo(p).a * alto;
 }
 
-// El original multiplica sobre el color sRGB y corta en uno; en lineal es lo mismo elevado a 2,2.
+// La luz no pasa de uno.
 fn iluminar(luz: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     let n = normalize(normal);
     let brillo = max((n.x * 1.3 + n.y * 2.0) * 0.8 + 0.4, 0.2);
-    return min(luz * pow(brillo, 2.2), vec3<f32>(1.0));
+    return min(luz * brillo, vec3<f32>(1.0));
 }

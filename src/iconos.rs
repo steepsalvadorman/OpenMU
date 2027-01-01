@@ -2,6 +2,7 @@
 
 use mu_datos::brillo::Lustre;
 use crate::{actores::Catalogos, ejes::rot_mu, figuras::{Figurante, Figuras, Gesto}};
+use crate::vestuario::JUGADOR;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::{RenderTarget, ScalingMode, visibility::RenderLayers},
@@ -149,7 +150,12 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
     let lugar = Vec3::new(ancho * (ax - 0.5) + d(0), alto * (0.5 - ay) + d(1), d(2)) + giro * Vec3::Y * c.body_height * escala;
     let figura = commands
         .spawn((
-            Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(CAPA), ..default() },
+            // La ropa se dibuja puesta en el cuerpo, en su primera postura.
+            if (7..=11).contains(&g) {
+                Figurante { esqueleto: JUGADOR.to_owned(), piezas: vec![archivo.to_owned()], lustres: vec![Some(lustre)], capa: Some(CAPA), ..default() }
+            } else {
+                Figurante { esqueleto: archivo.to_owned(), lustre: Some(lustre), capa: Some(CAPA), ..default() }
+            },
             Gesto { velocidad: 0.0, ..default() },
             Transform { translation: lugar, rotation: giro, scale: Vec3::splat(escala) },
             Visibility::default(),
@@ -168,6 +174,8 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
             }),
             Tonemapping::None,
             DebandDither::Disabled,
+            bevy::camera::Hdr,
+            crate::camara::SinCorregir::default(),
             Transform::IDENTITY,
             RenderLayers::layer(CAPA),
         ))
