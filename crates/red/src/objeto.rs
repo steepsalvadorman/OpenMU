@@ -91,6 +91,7 @@ impl Objeto {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)]
 mod pruebas {
     use super::*;
 
