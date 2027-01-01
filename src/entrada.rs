@@ -181,9 +181,11 @@ fn alinear(mut commands: Commands, personajes: Res<Personajes>, terreno: Res<Ter
         let lado = (i as f32 - (n - 1.0) / 2.0) * 205.0;
         let pos = medio + Vec2::splat(lado * std::f32::consts::FRAC_1_SQRT_2);
         let (clase, _) = vestuario::clase(p.aspecto.clase);
-        let estado = Estado { segura: true, ..default() };
+        // Como en el original, el caballo oscuro no sale en la fila y los Fenrir si.
+        let montado = p.aspecto.mascota.is_some_and(|m| (m.grupo, m.numero) == (13, 37));
+        let estado = Estado { segura: !montado, ..default() };
         let mut actor = Actor::en(i as u16, 0, 0, 1);
-        (actor.pos, actor.giro) = (pos, 45.0);
+        (actor.pos, actor.giro, actor.posa) = (pos, 45.0, montado);
         commands.spawn((
             DespawnOnExit(Fase::Personajes),
             EnFila(i),

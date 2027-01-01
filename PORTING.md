@@ -65,7 +65,7 @@ Repetir: `cargo test --workspace`, `MU_ROTOS=20000 cargo test -p mu-datos --test
 - Del nivel +15: los adornos de la armadura y los destellos del arma. Las chispas y luces que sueltan alas y objetos (`Cues.json`).
 - Los iconos con brillo son una imagen fija; en el original el brillo se mueve.
 - El escenario propio de la selección de personaje.
-- Mascotas y monturas: se lee cuál lleva cada uno y cambia la postura, pero no se dibujan.
+- Mascotas que vuelan al lado (ángel, diablillo y demás). Las monturas se dibujan y siguen al jinete, pero sin polvo, rayos ni luces.
 - Capas de tela, que en el original ondean.
 - NPC con piezas propias (`part` en `Monsters.json`), como los mercaderes errantes: salen con ropa de caballero.
 

@@ -311,6 +311,72 @@ pub fn puede_correr(a: &Aspecto, nada: bool) -> bool {
     matches!(c, Clase::Gladiador | Clase::Senor | Clase::Luchador) || prenda.is_some_and(|p| p.brillo >= 2) || monta(a, 37)
 }
 
+/// Un animal montado, que va donde su jinete.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Montura {
+    pub archivo: &'static str,
+    pub gesto: Gesto,
+    pub escala: f32,
+    /// Cuanto baja respecto al jinete.
+    pub baja: f32,
+}
+
+/// La montura de un personaje fuera de la ciudad, segun lo que hace el jinete. `cielo`: mapas donde el Dinorant vuela.
+pub fn montura(a: &Aspecto, jinete: usize, cielo: bool) -> Option<Montura> {
+    let m = a.mascota.filter(|m| m.grupo == 13)?;
+    let (archivo, escala, (accion, velocidad)) = match m.numero {
+        2 => {
+            let accion = match jinete {
+                WALK_MALE..=RUN_RIDE_WEAPON | FLY_RIDE | FLY_RIDE_WEAPON | RAGE_UNI_RUN | RAGE_UNI_RUN_ONE_RIGHT => 2,
+                SKILL_RIDER | SKILL_RIDER_FLY => if cielo { 7 } else { 6 },
+                ATTACK_FIST..=ATTACK_RIDE_CROSSBOW | RAGE_UNI_ATTACK | RAGE_UNI_ATTACK_ONE_RIGHT => 3,
+                _ => 0,
+            };
+            ("Skill/Rider01.glb", 0.9, (accion, 0.34))
+        }
+        3 => {
+            let accion = match jinete {
+                WALK_MALE..=RUN_RIDE_WEAPON | FLY_RIDE | FLY_RIDE_WEAPON | RAGE_UNI_RUN | RAGE_UNI_RUN_ONE_RIGHT => 2,
+                SKILL_RIDER | SKILL_RIDER_FLY => 6,
+                ATTACK_FIST..=ATTACK_RIDE_CROSSBOW | RAGE_UNI_ATTACK | RAGE_UNI_ATTACK_ONE_RIGHT => 4,
+                _ => 0,
+            };
+            ("Skill/Rider02.glb", 0.9, (accion + usize::from(cielo), 0.34))
+        }
+        4 => {
+            let g = match jinete {
+                ATTACK_DARKHORSE => (3, 0.34),
+                RUN_RIDE_HORSE => (1, 0.34),
+                ATTACK_RIDE_STRIKE..=ATTACK_RIDE_ATTACK_MAGIC => (2, 0.34),
+                IDLE1_DARKHORSE => (5, 1.0),
+                IDLE2_DARKHORSE => (6, 1.0),
+                _ => (0, 0.3),
+            };
+            ("Skill/DarkHorse.glb", 1.0, g)
+        }
+        37 => {
+            let g = match jinete {
+                FENRIR_ATTACK..=FENRIR_ATTACK_BOW | RAGE_FENRIR_ATTACK_RIGHT => (3, 0.4),
+                FENRIR_SKILL..=FENRIR_SKILL_ONE_LEFT | RAGE_FENRIR..=RAGE_FENRIR_ONE_LEFT => (4, 0.4),
+                FENRIR_DAMAGE..=FENRIR_DAMAGE_ONE_LEFT | RAGE_FENRIR_DAMAGE..=RAGE_FENRIR_DAMAGE_ONE_LEFT => (5, 0.4),
+                FENRIR_WALK..=FENRIR_WALK_ONE_LEFT | RAGE_FENRIR_WALK..=RAGE_FENRIR_WALK_TWO_SWORD => (1, 1.0),
+                FENRIR_RUN..=FENRIR_RUN_ONE_LEFT_ELF | RAGE_FENRIR_RUN..=RAGE_FENRIR_RUN_ONE_LEFT => (2, 0.6),
+                _ => (0, 0.4),
+            };
+            let archivo = match a.variante {
+                1 => "Skill/fenril_black.glb",
+                2 => "Skill/fenril_blue.glb",
+                3 => "Skill/fenril_gold.glb",
+                _ => "Skill/fenril_red.glb",
+            };
+            (archivo, 0.9, g)
+        }
+        _ => return None,
+    };
+    let baja = if m.numero == 3 { if cielo { 10.0 } else { 30.0 } } else { 0.0 };
+    Some(Montura { archivo, gesto: Gesto { accion, velocidad: velocidad * CUADROS, repite: true }, escala, baja })
+}
+
 /// Lo que se ve de un monstruo o un NPC. `None` si no tiene modelo.
 pub fn monstruo(m: &Monstruo, objetos: &Objetos) -> Option<Figurante> {
     let objeto = |e: &Option<Equipado>| match e {

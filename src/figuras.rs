@@ -14,7 +14,7 @@ use bevy::{
     shader::ShaderRef,
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Estilo, Tipo}, figura::Postura, textura::Marcas};
+use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Estilo, Malla, Mallas, Numero, Tipo}, figura::Postura, textura::Marcas};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -668,7 +668,22 @@ impl Plugin for FigurasPlugin {
             .objetos
             .con_estilo()
             .filter_map(|(a, m)| Some((a.to_owned(), estilos.de(m.render_style.as_ref()?, &m.render_style_values)?)));
-        let estilos = de_monstruos.chain(de_objetos).map(|(a, e)| (a, Arc::new(e))).collect();
+        // Las monturas llevan en el codigo del original lo que los demas en `RenderStyles.json`.
+        let brillan = |mallas: &[u16], luz: [f32; 3]| Estilo {
+            capas: vec![
+                Capa::simple(Tipo::Textura),
+                Capa { suma: true, mallas: Mallas::Solo(mallas.iter().map(|n| Malla::Numero(*n)).collect()), luz: luz.map(Numero::Fijo), ..Capa::simple(Tipo::Reflejo) },
+            ],
+        };
+        let monturas = [
+            ("Skill/DarkHorse.glb", brillan(&[12, 13, 14, 15], [1.0, 0.8, 0.3])),
+            ("Skill/fenril_gold.glb", brillan(&[0], [1.0; 3])),
+            ("Skill/fenril_red.glb", brillan(&[1], [1.0; 3])),
+            ("Skill/fenril_blue.glb", brillan(&[1], [1.0; 3])),
+            ("Skill/fenril_black.glb", brillan(&[1], [1.0; 3])),
+        ];
+        let monturas = monturas.map(|(a, e)| (a.to_owned(), e));
+        let estilos = de_monstruos.chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
         app.insert_resource(Figuras { datos, indice, archivos: HashMap::new(), texturas: HashMap::new(), estilos, con_brillo: HashMap::new() })
             .add_plugins(MaterialPlugin::<MaterialReflejo>::default())
             .init_resource::<Vivos>()

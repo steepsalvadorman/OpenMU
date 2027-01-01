@@ -29,6 +29,8 @@ pub struct Actor {
     pub giro: f32,
     /// Segundos que lleva andando fuera de la ciudad.
     andando: f32,
+    /// Esta en la seleccion de personaje: se ve con su montura aunque el lugar sea seguro.
+    pub posa: bool,
     pub estado: Estado,
 }
 
@@ -41,6 +43,7 @@ impl Actor {
             giro: giro_de(direccion),
             andando: 0.0,
             estado: Estado::default(),
+            posa: false,
         }
     }
 
@@ -120,7 +123,7 @@ impl Plugin for ActoresPlugin {
         app.insert_resource(Catalogos { objetos, monstruos })
             .init_resource::<RatonEnVentana>()
             .add_message::<Andar>()
-            .add_systems(Update, (mirar_ventanas, aparecer, elegir_destino, caminar, vestir, gestos).chain().run_if(resource_exists::<Terreno>))
+            .add_systems(Update, (mirar_ventanas, aparecer, elegir_destino, caminar, vestir, gestos, cabalgar).chain().run_if(resource_exists::<Terreno>))
             .add_systems(Update, |mut l: MessageReader<Llegada>, mut f: ResMut<Figuras>| {
                 if l.read().last().is_some() {
                     f.limpiar();
@@ -221,7 +224,7 @@ fn caminar(
     let nada = terreno.lugar.mapas.iter().any(|m| matches!(m, 7 | 24..=29 | 36 | 67));
     for (mut a, mut t, jugador, criatura) in &mut actores {
         let (x, y) = a.casilla();
-        let segura = mapa.atributo(x, y) & ZONA_SEGURA != 0;
+        let segura = !a.posa && mapa.atributo(x, y) & ZONA_SEGURA != 0;
         let anda = !a.camino.is_empty();
         a.andando = if anda && !segura { a.andando + dt } else if segura { 0.0 } else { a.andando };
         let corre = jugador.is_some_and(|j| {
@@ -280,6 +283,49 @@ fn vestir(
     for (e, c) in &criaturas {
         if let Some(f) = catalogos.monstruos.de(c.numero).and_then(|m| vestuario::monstruo(m, &catalogos.objetos)) {
             commands.entity(e).try_insert(f);
+        }
+    }
+}
+
+/// El animal que lleva a un jugador; cuelga de el.
+#[derive(Component)]
+struct Bestia;
+
+type Jinete<'a> = (Entity, &'a Actor, &'a Jugador, &'a Gesto, Option<&'a Children>);
+
+/// Saca, guarda y mueve las monturas al ritmo de sus jinetes.
+fn cabalgar(
+    mut commands: Commands,
+    terreno: Option<Res<Terreno>>,
+    jinetes: Query<Jinete, (Or<(Changed<Gesto>, Changed<Actor>, Changed<Jugador>)>, Without<Bestia>)>,
+    mut bestias: Query<(&Figurante, &mut Gesto), With<Bestia>>,
+) {
+    // En Tarkan e Icarus el Dinorant vuela.
+    let cielo = terreno.is_some_and(|t| t.lugar.mapas.iter().any(|m| matches!(m, 8 | 10)));
+    for (e, a, j, g, hijos) in &jinetes {
+        let quiere = (!a.estado.segura).then(|| vestuario::montura(&j.aspecto, g.accion, cielo)).flatten();
+        let suya = hijos.into_iter().flatten().copied().find(|h| bestias.contains(*h));
+        if let (Some(s), Some(m)) = (suya, quiere)
+            && let Ok((f, mut g)) = bestias.get_mut(s)
+            && f.esqueleto == m.archivo
+        {
+            g.set_if_neq(m.gesto);
+            continue;
+        }
+        if let Some(s) = suya {
+            commands.entity(s).try_despawn();
+        }
+        if let Some(m) = quiere {
+            // El jinete tiene la escala de su clase, que aqui no cuenta.
+            let clase = vestuario::escala(vestuario::clase(j.aspecto.clase).0);
+            commands.spawn((
+                Bestia,
+                Figurante { esqueleto: m.archivo.to_owned(), ..default() },
+                m.gesto,
+                Transform { translation: Vec3::NEG_Y * m.baja / clase, scale: Vec3::splat(m.escala / clase), ..default() },
+                Visibility::default(),
+                ChildOf(e),
+            ));
         }
     }
 }
