@@ -1725,7 +1725,7 @@ def de_jugador():
 def jugador():
     """Lo que hace en cada fotograma un jugador que se ve."""
     T, a = de_jugador(), []
-    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); UpdatePlayerEffects(c, o, b);"), a)
+    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); SpawnImpLight(c, o); UpdatePlayerEffects(c, o, b);"), a)
     return guardar(a, T.tope)
 
 
@@ -1824,6 +1824,27 @@ def monturas():
         a = []
         T.bloque([*antes, cual, *despues], a)
         r[f"Skill/{archivo}.glb"] = [t, guardar(a, T.tope)]
+    return r | mascotas(cual, antes)
+
+
+def mascotas(montar, antes):
+    """Lo mismo de las que van sueltas: el angel, que es una montura mas, y las que llevan una clase por comportamiento."""
+    def traductor(tipo, archivo):
+        T = Traductor(tipo=CTES[tipo], mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+        T.archivo += ["Engine/Object/ZzzObject.cpp", archivo]
+        T.sabidas |= {"o": Obj(YO, "OBJECT"), "obj": Obj(YO, "OBJECT"), "Owner": Obj(DUENO, "CHARACTER"), "b": Modelo(), "SceneFlag": CTES["SceneFlag"], "bForceRender": 0,
+                      "tick": Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer(), "m_state": Lugar(YO, *OBJETO["SubType"]).leer(), "m_bIsMoving": Lugar(YO, *OBJETO["m_iAnimation"])}
+        return T
+    T, a = traductor("MODEL_HELPER", "Engine/AI/GOBoid.cpp"), []
+    brilla = "{ vec3_t Light; const float Luminosity = (float)(Random::Rand() % 30 + 70) * 0.01f; Vector(Luminosity * 0.5f, Luminosity * 0.8f, Luminosity * 0.6f, Light); CreateSprite(BITMAP_LIGHT, o->Position, 1.f, Light, o); }"
+    T.bloque([*antes, montar, *cpp.analizar(brilla)], a)
+    r = {"Player/Helper01.glb": [CTES["MODEL_HELPER"], guardar(a, T.tope)]}
+    for clase, tipo, modelo in (("PetActionDemon", "MODEL_DEMON", "partcharge4/demon"), ("PetActionStand", "MODEL_SPIRIT_OF_GUARDIAN", "partcharge4/maria"), ("PetActionCollecter", "MODEL_PET_RUDOLF", "xmas/xmas_deer"),
+                                ("PetActionCollecterAdd", "MODEL_PET_PANDA", "PandaPet"), ("PetActionUnicorn", "MODEL_PET_UNICORN", "partcharge7/pet_unicorn"), ("PetActionCollecterSkeleton", "MODEL_PET_SKELETON", "skeletonpet")):
+        _, archivo, _, cuerpo = next(f for f in FUNCIONES["Effect"] if f[0].endswith(f"{clase}::Effect"))
+        T, a = traductor(tipo, archivo), []
+        T.bloque(cpp.analizar(cuerpo), a)
+        r[f"Item/{modelo}.glb"] = [CTES[tipo], guardar(a, T.tope)]
     return r
 
 

@@ -3,7 +3,7 @@
 //! Se simula en los ejes del MU, al ritmo de sus 25 fotogramas por segundo repartidos entre los nuestros, y cada
 //! fotograma se dibuja todo de una vez: una malla por textura y forma de mezclarse.
 
-use crate::{actores::{Actor, Bestia, Catalogos, Criatura, Estados, Heroe, Jugador, Nuevo}, camara::CamaraMapa, ejes::*, figuras::{Colgante, Figurante, Gesto, Huesos}, guion::Orden, hechizos::Hechizo, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{buscar, en_medios, lamina}};
+use crate::{actores::{Actor, Bestia, Catalogos, Criatura, Estados, Heroe, Jugador, Nuevo}, camara::CamaraMapa, ejes::*, figuras::{Colgante, Figurante, Gesto, Huesos}, guion::Orden, hechizos::Hechizo, mascotas::Mascota, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{buscar, en_medios, lamina}};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
@@ -38,6 +38,8 @@ pub struct Sueltos {
     pub estelas: Vec<(NaceEstela, Option<Entity>)>,
     /// Los gestos que hace cada uno al atacar: cual y cuantos fotogramas por segundo.
     pub gestos: Vec<(Entity, usize, f32)>,
+    /// Hasta donde ha cargado alguien su Nova.
+    pub cargas: Vec<(Entity, u8)>,
     /// Las mejoras y los males que se ponen y se quitan.
     pub mejoras: Vec<(Entity, u8, bool)>,
 }
@@ -877,13 +879,18 @@ pub struct Esqueletos(pub HashMap<u8, Arc<Esqueleto>>);
 /// Hasta donde trabajan los objetos desde el heroe, en casillas.
 const LEJOS: f32 = 26.0;
 
+/// De quien es una montura, que cuelga de el, o una mascota, que va suelta.
+fn jinete_de(padre: Option<&ChildOf>, m: Option<&Mascota>) -> Option<Entity> {
+    m.map(|m| m.dueno).or(padre.map(ChildOf::parent))
+}
+
 /// Un fotograma de todos los objetos, las particulas y el clima.
 fn vivir(
     tiempo: Res<Time>,
     terreno: Res<Terreno>,
     heroe: Query<&Transform, With<Heroe>>,
     camara: Single<(&Camera, &GlobalTransform), With<CamaraMapa>>,
-    (lugares, colgantes, bestias): (Query<&GlobalTransform>, Query<(&Colgante, &Huesos)>, Query<(Entity, &ChildOf, &Figurante, &Gesto, &Huesos), With<Bestia>>),
+    (lugares, colgantes, bestias): (Query<&GlobalTransform>, Query<(&Colgante, &Huesos)>, Query<(Entity, Option<&ChildOf>, &Figurante, &Gesto, &Huesos, Option<&Mascota>, &GlobalTransform), With<Bestia>>),
     todos: Query<(Entity, &Actor, Option<&Criatura>, Option<(&Gesto, &Huesos)>, &GlobalTransform)>,
     (estados, nuevos, famas): (Query<&Estados>, Query<(), With<Nuevo>>, Query<&crate::nombres::Fama>),
     luz: Option<Res<LuzSuelo>>,
@@ -997,8 +1004,9 @@ fn vivir(
     let duenos: HashSet<Entity> = nacientes.iter().map(|n| n.1).chain(e.efectos.iter().map(|x| x.dueno)).chain(e.particulas.iter().map(|x| x.dueno)).chain(e.estelas.iter().map(|x| x.dueno)).chain(escena.nacen.iter().map(|n| n.1)).chain(escena.rayos.iter().map(|n| n.1))
         .filter_map(|d| if let Some(Dueno::Criatura(c)) = d { Some(c) } else { None })
         .chain(sueltos.mejoras.iter().map(|m| m.0))
+        .chain(sueltos.cargas.iter().map(|c| c.0))
         .chain(armados.iter().map(|(c, _)| c.dueno))
-        .chain(bestias.iter().map(|b| b.1.parent()))
+        .chain(bestias.iter().filter_map(|b| jinete_de(b.1, b.5)))
         .chain(e.golpes.iter().filter(|(q, x)| empiezan.contains(*q) || leer(&x.persona, g.de_persona.ataque) >= 1.0).flat_map(|(q, g)| [Some(*q), g.blanco]).flatten())
         .collect();
     for (entidad, actor, criatura, cuerpo, lugar) in &todos {
@@ -1094,24 +1102,39 @@ fn vivir(
         std::mem::swap(&mut e.memoria.persona, persona);
     }
 
-    // Las monturas: su jinete es su dueno.
-    for (bestia, jinete, figura, gesto, huesos) in &bestias {
-        let Some((tipo, p)) = g.montura(&figura.esqueleto) else { continue };
-        let jinete = jinete.parent();
+    // Las monturas y las mascotas: su jinete es su dueno.
+    for (bestia, padre, figura, gesto, huesos, mascota, lugar) in &bestias {
+        let (Some((tipo, p)), Some(jinete)) = (g.montura(&figura.esqueleto), jinete_de(padre, mascota)) else { continue };
         let Some(mut suyo) = e.criaturas.get_mut(&jinete).filter(|x| leer(x, o.se_ve) != 0.0).map(std::mem::take) else { continue };
         let yo = e.criaturas.entry(bestia).or_insert_with(|| g.objeto_nuevo());
         poner(yo, o.tipo, [tipo as f32]);
         poner(yo, o.vive, [1.0]);
         poner(yo, o.se_ve, [1.0]);
-        poner(yo, o.escala, [1.0]);
         poner(yo, o.luz, [1.0; 3]);
-        poner(yo, o.pos, tres(&suyo, o.pos));
-        poner(yo, o.angulo, tres(&suyo, o.angulo));
+        if let Some(m) = mascota {
+            // Las que recogen cosas preguntan que estan haciendo.
+            if figura.esqueleto.starts_with("Item/") {
+                poner(yo, o.sub, [m.tarea()]);
+            }
+            poner(yo, o.escala, [lugar.scale().x / U]);
+            poner(yo, o.pos, en_mu(lugar.translation()));
+            poner(yo, o.angulo, [0.0, 0.0, m.giro]);
+        } else {
+            poner(yo, o.escala, [1.0]);
+            poner(yo, o.pos, tres(&suyo, o.pos));
+            poner(yo, o.angulo, tres(&suyo, o.angulo));
+        }
         poner(yo, o.accion, [gesto.accion as f32]);
         poner(yo, o.fotograma, [huesos.cuadro()]);
         escena.turno(Quien::Criatura(huesos, &donde), Quien::Nadie, Some(Dueno::Criatura(bestia)), Some(Dueno::Criatura(jinete)));
         p.correr(&mut escena, &mut e.memoria, yo, Some(&mut suyo), &[]);
         e.criaturas.insert(jinete, suyo);
+    }
+
+    for (q, n) in sueltos.cargas.drain(..) {
+        if let Some(suyo) = e.criaturas.get_mut(&q) {
+            poner(suyo, o.carga, [f32::from(n)]);
+        }
     }
 
     // Las mejoras que se ponen y se quitan.

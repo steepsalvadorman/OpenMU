@@ -1397,6 +1397,8 @@ pub struct CamposObjeto {
     pub se_ve: usize,
     pub tipo: usize,
     pub malla_oculta: usize,
+    /// Lo que lleva cargado el Nova.
+    pub carga: usize,
     pub vida: usize,
     pub escala: usize,
     pub brillo: usize,
@@ -1570,6 +1572,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             se_ve: o("Visible"),
             tipo: o("Type"),
             malla_oculta: o("HiddenMesh"),
+            carga: o("m_bySkillCount"),
             vida: o("LifeTime"),
             escala: o("Scale"),
             brillo: o("BlendMeshLight"),

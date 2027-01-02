@@ -2,7 +2,7 @@
 
 use crate::{
     ejes::*,
-    figuras::{Figurante, Figuras, Gesto, Huesos},
+    figuras::{Colgante, Figurante, Figuras, Gesto, Huesos},
     mapas::{Llegada, Terreno},
     vestuario::{self, CUADROS, Estado},
 };
@@ -144,7 +144,7 @@ impl Plugin for ActoresPlugin {
         app.insert_resource(Catalogos { objetos, monstruos })
             .init_resource::<RatonEnVentana>()
             .add_message::<Andar>()
-            .add_systems(Update, (mirar_ventanas, aparecer, elegir_destino, caminar, vestir, gestos, cabalgar).chain().run_if(resource_exists::<Terreno>))
+            .add_systems(Update, (mirar_ventanas, aparecer, elegir_destino, caminar, vestir, gestos, empunar, cabalgar).chain().run_if(resource_exists::<Terreno>))
             .add_systems(Update, |mut l: MessageReader<Llegada>, mut f: ResMut<Figuras>| {
                 if l.read().last().is_some() {
                     f.limpiar();
@@ -355,6 +355,34 @@ fn cabalgar(
 #[derive(Component)]
 pub struct Una;
 
+/// Como se mueve un arma en la mano (`PrepareHeldWeapons`): casi todas estan quietas; las espadas y unas pocas mas tienen
+/// su animacion, y los arcos se tensan al ritmo de quien dispara.
+fn empunar(duenos: Query<&Gesto, With<Actor>>, mut armas: Query<(&Colgante, &mut Gesto, &mut Huesos), Without<Actor>>) {
+    use crate::acciones::*;
+    // La respiracion de un hombre parado.
+    const CALMA: f32 = 0.28 * CUADROS;
+    for (c, mut g, mut h) in &mut armas {
+        let (Some(_), Ok(d)) = (c.mano, duenos.get(c.dueno)) else { continue };
+        let n = c.tipo - mu_datos::guiones::guiones().tipos.objeto;
+        let (grupo, numero) = (n / 512, n % 512);
+        let dispara = matches!(d.accion, ATTACK_BOW | ATTACK_CROSSBOW | ATTACK_FLY_BOW | ATTACK_FLY_CROSSBOW | ATTACK_RIDE_BOW | ATTACK_RIDE_CROSSBOW | FENRIR_ATTACK_BOW | FENRIR_ATTACK_CROSSBOW | ATTACK_BOW_UP..=ATTACK_RIDE_CROSSBOW_UP);
+        let (accion, velocidad) = match (grupo, numero) {
+            (4, 23) if dispara => (1, d.velocidad),
+            _ if dispara => (0, d.velocidad),
+            (2, 2) if matches!(d.accion, ATTACK_SWORD_RIGHT1 | ATTACK_SWORD_RIGHT2) => (2, d.velocidad),
+            (2, 2) => (1, CALMA),
+            (2, 5) => (0, CALMA * 2.0),
+            (5, 6) => (0, CALMA * 15.0),
+            (0, _) | (4, 23) | (2, 16 | 17) | (5, 34) => (0, CALMA),
+            _ => (0, 0.0),
+        };
+        if velocidad == 0.0 && h.cuadro() != 0.0 {
+            h.reiniciar();
+        }
+        g.set_if_neq(Gesto { accion, velocidad, repite: true });
+    }
+}
+
 fn gestos(
     mut commands: Commands,
     catalogos: Res<Catalogos>,
@@ -362,7 +390,8 @@ fn gestos(
 ) {
     for (e, a, mut g, jugador, criatura, una) in &mut actores {
         if let Some((_, h)) = una {
-            if !h.termino() && !a.estado.anda {
+            // Quien carga el Nova se queda en el ultimo fotograma hasta soltarlo.
+            if (!h.termino() || g.accion == crate::acciones::SKILL_HELL_BEGIN) && !a.estado.anda {
                 continue;
             }
             commands.entity(e).try_remove::<Una>();

@@ -63,6 +63,8 @@ pub struct MisHabilidades {
     /// La lista entera esta abierta sobre la barra.
     pub abierta: bool,
     espera: f32,
+    /// Esta cargando el Nova: lo lanza al soltar el boton.
+    carga: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -467,12 +469,27 @@ fn lanzar(
     mut heroe: Query<(Entity, &mut Actor, Has<Una>), With<Heroe>>,
 ) {
     mias.bypass_change_detection().espera -= tiempo.delta_secs();
-    if !botones.pressed(MouseButton::Right) || encima.0 || mias.espera > 0.0 {
+    if mias.carga && !botones.pressed(MouseButton::Right) {
+        mias.bypass_change_detection().carga = false;
+        if let Ok((e, mut yo, _)) = heroe.single_mut() {
+            let objetivo = bajo_el_raton(&ventana, *camara, otros.iter());
+            reventar(&mut commands, NOVA, objetivo, &red, (e, &mut yo));
+        }
+        return;
+    }
+    if mias.carga || !botones.pressed(MouseButton::Right) || encima.0 || mias.espera > 0.0 {
         return;
     }
     let Some(n) = mias.elegida.or_else(|| mias.lista.iter().map(|l| l.1).find(|n| saberes.0.de(*n).is_some_and(|h| h.uso != Some(Uso::Pasiva)))) else { return };
     let Ok((e, mut yo, ocupado)) = heroe.single_mut() else { return };
     if ocupado {
+        return;
+    }
+    if saberes.0.base(n) == NOVA {
+        if !yo.estado.segura && saberes.0.de(n).is_some_and(|s| ficha.mana.0 >= s.mana && ficha.energia.0 >= s.ability_gauge) {
+            reventar(&mut commands, CARGA_NOVA, None, &red, (e, &mut yo));
+            mias.bypass_change_detection().carga = true;
+        }
         return;
     }
     let objetivo = bajo_el_raton(&ventana, *camara, otros.iter());
@@ -483,6 +500,17 @@ fn lanzar(
 }
 
 type Yo<'a> = (Entity, &'a mut Actor);
+
+const NOVA: u16 = 40;
+const CARGA_NOVA: u16 = 58;
+
+/// Empieza a cargar el Nova o lo suelta, sobre alguien o sobre uno mismo.
+fn reventar(commands: &mut Commands, n: u16, objetivo: Option<u16>, red: &Red, (e, yo): Yo) {
+    red.enviar(envio::targeted_skill(n, objetivo.unwrap_or(red.yo())));
+    let blanco = objetivo.map_or(Some(e), |id| red.actor(id));
+    commands.write_message(crate::hechizos::Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a: yo.pos, exito: true });
+    yo.camino.clear();
+}
 
 /// Lanza una habilidad y dice cuanto hay que esperar para la siguiente.
 fn usar(
@@ -496,6 +524,10 @@ fn usar(
     (e, yo): Yo,
     otros: &[&Actor],
 ) -> Option<f32> {
+    if matches!(n, NOVA | CARGA_NOVA) {
+        reventar(commands, n, None, red, (e, yo));
+        return Some(0.1);
+    }
     let s = saberes.0.de(n)?;
     let uso = s.uso.unwrap_or(Uso::Objetivo);
     if yo.estado.segura || ficha.mana.0 < s.mana || ficha.energia.0 < s.ability_gauge || uso == Uso::Pasiva {

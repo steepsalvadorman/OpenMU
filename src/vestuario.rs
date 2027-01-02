@@ -226,7 +226,17 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         } else {
             (MANOS.get(i).copied().unwrap_or_default(), (Transform::IDENTITY, Quat::IDENTITY))
         };
-        colgados.push(Colgado { archivo, hueso, papel: None, dentro, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)), mano: (hueso != HUESO_ALAS).then_some(i) });
+        // A la espalda solo aletea el arco de aguijon; en la mano lo decide `empunar`.
+        let espalda = hueso == HUESO_ALAS;
+        let aletea = espalda && (arma.grupo, arma.numero) == (4, 23);
+        let (accion, velocidad) = if aletea { (2, 0.25 * CUADROS) } else { (0, 0.0) };
+        colgados.push(Colgado { archivo, hueso, papel: None, dentro, lugar, accion, velocidad, lustre: Some(lustre(arma)), mano: (!espalda).then_some(i) });
+    }
+    // El diablillo va sentado en el hombro.
+    if a.mascota.is_some_and(|m| (m.grupo, m.numero) == (13, 1)) {
+        let armadura = a.ropa.get(1).copied().flatten().is_some_and(|p| luchador && matches!(p.numero, 59..=61 | 73));
+        let sitio = if armadura { [20.0, -5.0, 20.0] } else { [20.0, 0.0, 0.0] };
+        colgados.push(Colgado { archivo: "Player/Helper02.glb".into(), hueso: 34, papel: None, dentro: Quat::IDENTITY, lugar: lugar([0.0; 3], sitio), accion: 0, velocidad: 0.5 * CUADROS, lustre: None, mano: None });
     }
     if let Some((alas, archivo)) = a.alas.as_ref().and_then(|p| Some((p, modelo(p)?))) {
         let volando = e.anda && vuela(a, e);

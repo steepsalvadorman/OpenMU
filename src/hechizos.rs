@@ -3,6 +3,7 @@
 
 use crate::{
     actores::{Actor, Heroe},
+    efectos::Sueltos,
     guion::Orden,
     mundo::{Recibido, Red},
     sonido::Suena,
@@ -35,6 +36,7 @@ fn sonido(n: u16) -> &'static str {
         7 => "SOUND_ICE",
         8 => "SOUND_STORM",
         9 => "SOUND_EVIL",
+        58 => "SOUND_NUKE1",
         10 | 40 => if n == 40 { "SOUND_NUKE2" } else { "SOUND_HELLFIRE" },
         11 => "SOUND_MAGIC",
         12 => "SOUND_FLASH",
@@ -85,8 +87,12 @@ impl Plugin for HechizosPlugin {
 }
 
 /// Las habilidades de los demas, que cuenta el servidor. Las propias las avisa quien las lanza.
-fn escuchar(mut recibidos: MessageReader<Recibido>, red: Res<Red>, actores: Query<&Actor>, mut hechizos: MessageWriter<Hechizo>) {
+fn escuchar(mut recibidos: MessageReader<Recibido>, red: Res<Red>, actores: Query<&Actor>, mut hechizos: MessageWriter<Hechizo>, mut sueltos: ResMut<Sueltos>) {
     for Recibido(m) in recibidos.read() {
+        if let Some(c) = juego::SkillStageUpdate::leer(m) {
+            sueltos.cargas.extend(red.actor(c.object_id() & 0x7FFF).map(|e| (e, c.stage())));
+            continue;
+        }
         let (quien, habilidad, blanco, a, exito) = if let Some(s) = juego::SkillAnimation::leer(m) {
             let blanco = red.actor(s.target_id() & 0x7FFF);
             (s.player_id(), s.skill_id(), blanco, blanco.and_then(|e| actores.get(e).ok()).map(|a| a.pos), s.target_id() & 0x8000 != 0)
