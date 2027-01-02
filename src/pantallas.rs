@@ -842,14 +842,14 @@ fn seguir_listas(listas: Query<(Entity, &Lista, Ref<ComputedNode>, Ref<ScrollPos
         pantallas.bypass_change_detection().bajadas.insert(l.0, p.y);
         let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR - 2.0 * TAPA);
         // Cuando sale la barra, el contenido se queda con lo que ella deja.
-        if hay > 0.5 && l.0.0 != "chat_log" && let Ok(mut c) = cajas.get_mut(e) && c.box_sizing != BoxSizing::BorderBox {
+        if hay > 1.0 && l.0.0 != "chat_log" && let Ok(mut c) = cajas.get_mut(e) && c.box_sizing != BoxSizing::BorderBox {
             c.box_sizing = BoxSizing::BorderBox;
             c.padding.right = if let Val::Px(r) = c.padding.right { px(r + BARRA) } else { px(BARRA) };
         }
         for h in hijos {
             if let Ok((mut nodo, mut v, carril, es_pulgar)) = piezas.get_mut(*h) {
-                v.set_if_neq(if hay > 0.5 || carril.0 { Visibility::Inherited } else { Visibility::Hidden });
-                let arriba = px(TAPA + if hay > 0.5 { via * p.y / hay } else { 0.0 });
+                v.set_if_neq(if hay > 1.0 || carril.0 { Visibility::Inherited } else { Visibility::Hidden });
+                let arriba = px(TAPA + if hay > 1.0 { via * p.y / hay } else { 0.0 });
                 if es_pulgar && nodo.top != arriba {
                     nodo.top = arriba;
                 }
@@ -907,7 +907,7 @@ fn apretar(clic: On<PointerPress>, apretables: Query<&Apretable>, mut sucesos: M
 fn arrastrar(paso: On<PointerOver>, apretables: Query<&Apretable>, botones: Res<ButtonInput<MouseButton>>, mut sucesos: MessageWriter<Suceso>) {
     if let Ok(a) = apretables.get(paso.entity)
         && a.arrastra
-        && botones.pressed(MouseButton::Left)
+        && botones.any_pressed([MouseButton::Left, MouseButton::Right])
     {
         sucesos.write_batch(a.sucesos.iter().map(|(nombre, argumentos)| Suceso { pantalla: a.pantalla, nombre: nombre.clone(), argumentos: argumentos.clone() }));
     }

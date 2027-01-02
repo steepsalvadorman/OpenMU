@@ -1,6 +1,7 @@
 //! Pelear: elegir un objetivo, acercarse, golpear, y ver los danos y las muertes.
 
 use crate::{
+    idioma::{con, txt},
     hechizos::{Hechizo, Parte},
     acciones::*,
     actores::{Actor, Andar, Catalogos, Criatura, Heroe, Jugador, RatonEnVentana, Una, centro},
@@ -276,7 +277,7 @@ fn atacar(
     commands.write_message(Hechizo { habilidad: 0, quien: e, blanco: red.actor(id), de: yo.pos, a: otro.pos, exito: true, parte: Parte::Entera });
 }
 
-fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: ResMut<Ficha>) {
+fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: ResMut<Ficha>, mut charla: ResMut<crate::charla::Charla>) {
     for Recibido(m) in recibidos.read() {
         if let Some(i) = juego::CharacterInformationExtended::leer(m) {
             // El nivel no viene aqui: lo dio la lista de personajes.
@@ -319,7 +320,22 @@ fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: Re
             f.frutas = [s.fruit_points(), s.maximum_fruit_points(), s.negative_fruit_points(), s.maximum_negative_fruit_points()];
         } else if let Some(e) = juego::ExperienceGainedExtended::leer(m) {
             f.experiencia = f.experiencia.saturating_add(e.added_experience().into());
+            // Estas tres el original las dice en ingles.
+            let tope = match e.type_() {
+                0x10 => Some("You already reached maximum Level."),
+                0x20 => Some("You already reached maximum master Level."),
+                0x21 => Some("You need to kill stronger monsters to gain master experience."),
+                _ => None,
+            };
+            if let Some(t) = tope {
+                charla.decir(t, "system");
+            } else if e.added_experience() > 0 {
+                charla.decir(con(if e.type_() == 2 { "MasterEXPAchievementD" } else { "ObtainedDExp" }, &[&e.added_experience()]), "system");
+            }
         } else if let Some(d) = juego::InventoryMoneyUpdate::leer(m) {
+            if d.money() > f.zen {
+                charla.decir(format!("{} {} {}", d.money() - f.zen, txt("Zen"), txt("Obtained")), "system");
+            }
             f.zen = d.money();
         } else if let Some(r) = juego::RespawnAfterDeathExtended::leer(m) {
             (f.vida.0, f.mana.0, f.escudo.0, f.energia.0) = (r.current_health(), r.current_mana(), r.current_shield(), r.current_ability());
@@ -385,6 +401,10 @@ fn recibir(
             golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad * CUADROS);
             if id != red.yo() {
                 commands.entity(e).try_insert(Muerto(Timer::from_seconds(crate::nieblas::ESPERA + crate::nieblas::SE_VA, TimerMode::Once)));
+            }
+        } else if let Some(x) = juego::ExperienceGainedExtended::leer(m).filter(|x| x.damage_of_last_hit() > 0) {
+            if let Some((_, t, ..)) = red.actor(x.killed_object_id() & 0x7FFF).and_then(|e| actores.get(e).ok()) {
+                puntos.poner(t.translation(), 0.0, Some(x.damage_of_last_hit()), [1.0, 0.6, 0.0], 15.0);
             }
         } else if let Some(s) = juego::ObjectAnimation::leer(m) {
             let id = s.object_id() & 0x7FFF;

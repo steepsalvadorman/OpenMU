@@ -193,7 +193,11 @@ fn leer(datos: &std::path::Path, idioma: &str) -> Option<(f32, f32, Vec<Consejos
     let tramos = (0..5).filter_map(|i| {
         let en = 8 + i * TRAMO;
         let cuantos = usize::try_from(entero(en + 4)?).ok()?.min(32);
-        let textos = (0..cuantos).filter_map(|k| b.get(en + 8 + k * TEXTO..en + 8 + (k + 1) * TEXTO)).map(|t| String::from_utf8_lossy(t.split(|c| *c == 0).next().unwrap_or_default()).into_owned());
+        let textos = (0..cuantos).filter_map(|k| b.get(en + 8 + k * TEXTO..en + 8 + (k + 1) * TEXTO)).map(|t| {
+            // El ingles viene en UTF-8 y el espanol en la codificacion antigua de Windows.
+            let t = t.split(|c| *c == 0).next().unwrap_or_default();
+            std::str::from_utf8(t).map_or_else(|_| t.iter().map(|b| char::from(*b)).collect(), str::to_owned)
+        });
         Some((u16::try_from(entero(en)?).ok()?, textos.collect()))
     });
     Some((entero(0)? as f32, f32::from_le_bytes(cuatro(4)?), tramos.collect()))

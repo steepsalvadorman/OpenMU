@@ -1,6 +1,6 @@
 //! El gremio: crearlo con su escudo, pedir la entrada, ver a los miembros y salir.
 
-use crate::idioma::{con, di, frase, txt};
+use crate::idioma::{con, di, txt};
 use crate::{
     actores::{Actor, Heroe, Jugador},
     charla::{Charla, Panel},
@@ -205,11 +205,21 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut g: ResMut<Gremio>, mut ch
                 red.enviar(envio::guild_list_request());
             }
         } else if juego::ShowGuildMasterDialog::leer(m).is_some() {
-            commands.insert_resource(Creando { pagina: 0, color: 4, escudo: [0; 64], nombre: String::new() });
+            commands.insert_resource(Creando { pagina: 0, color: 0, escudo: [0; 64], nombre: String::new() });
         } else if juego::ShowGuildCreationDialog::leer(m).is_some() {
             // Ya se paso a dibujar el escudo al contestar.
         } else if let Some(r) = juego::GuildCreationResult::leer(m) {
-            charla.decir(if r.success() { di("Gremio creado", "Guild created") } else { di("No se pudo crear: el nombre ya existe o no es válido", "It could not be created: the name is taken or not valid") }, if r.success() { "guild" } else { "error" });
+            // Si sale bien se ve sin decirlo.
+            if !r.success() {
+                charla.decir(match m.get(3) {
+                    Some(2) => txt("GuildNameMustBeAtLeast4Characters"),
+                    Some(3) => txt("YouAreAlreadyInAGuild518"),
+                    Some(4) => txt("NoSpaceAllowedInGuildNames"),
+                    Some(5) => txt("NoSymbolsAllowedInGuildNames"),
+                    Some(6) => txt("ReservedName"),
+                    _ => txt("TheGuildNameAlreadyExists"),
+                }, "error");
+            }
         }
     }
 }
@@ -334,7 +344,7 @@ fn crear(
     campos: Query<(Entity, &EditableText), (With<Cuadro>, Changed<EditableText>)>,
     padres: Query<&ChildOf>,
     ventanas: Query<(), With<Ventana>>,
-    mut charla: ResMut<Charla>,
+    (botones, mut dialogos): (Res<ButtonInput<MouseButton>>, ResMut<Dialogos>),
     red: Res<Red>,
 ) {
     // Al volver a montar la ventana se pierde lo escrito: se guarda mientras se escribe.
@@ -344,12 +354,13 @@ fn crear(
             c.bypass_change_detection().nombre = escrito;
         }
     }
-    let mut boton = teclas.just_pressed(KeyCode::Escape).then_some(3);
+    let mut boton = (teclas.just_pressed(KeyCode::Escape) && !dialogos.hay()).then_some(3);
     for s in sucesos.read().filter(|s| s.pantalla == "guild_make") {
         let n = s.argumentos.first().map_or(0, |a| a.numero() as usize);
         match s.nombre.as_str() {
             "guild_mark_paint" => {
-                let color = c.color;
+                // El boton derecho borra.
+                let color = if botones.pressed(MouseButton::Right) { 0 } else { c.color };
                 if c.escudo.get(n).is_some_and(|x| *x != color)
                     && let Some(x) = c.escudo.get_mut(n)
                 {
@@ -368,17 +379,17 @@ fn crear(
         }
         (Some(1), p) => c.pagina = p.saturating_sub(1),
         (Some(2), 1) => {
-            let fallo = if c.nombre.chars().count() < 4 {
-                Some(txt("TypeMoreThan4Letters"))
-            } else if !c.nombre.chars().all(char::is_alphanumeric) {
+            let fallo = if !c.nombre.chars().all(|c| c.is_ascii_alphanumeric()) {
                 Some(txt("CannotUseSymbols"))
+            } else if c.nombre.chars().count() < 4 {
+                Some(txt("TypeMoreThan4Letters"))
             } else if c.escudo.iter().all(|x| *x == 0) {
                 Some(txt("PleaseDrawYourGuildEmblem"))
             } else {
                 None
             };
             match fallo {
-                Some(f) => charla.decir(f, "error"),
+                Some(f) => dialogos.avisar(f),
                 None => c.pagina = 2,
             }
         }
@@ -395,12 +406,14 @@ fn crear(
 }
 
 fn pintar(mut commands: Commands, c: Res<Creando>, mut ventana: Query<&mut Abierta, With<Ventana>>) {
-    let celda = |n: u8| Valor::mapa([("color", Valor::from(color(n))), ("empty", (n == 0).into())]);
+    // Lo vacio es negro con un aspa.
+    let celda = |n: u8| Valor::mapa([("color", Valor::from(if n == 0 { "#000000" } else { color(n) })), ("empty", (n == 0).into())]);
     let datos = Valor::mapa([
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
-        ("title_px", Valor::Numero(9.0)),
-        ("info_px", Valor::Numero(8.0)),
-        ("result_px", Valor::Numero(8.0)),
+        ("title_px", Valor::Numero(crate::ventanas::NATIVA)),
+        ("info_px", Valor::Numero(crate::ventanas::NATIVA)),
+        ("result_px", Valor::Numero(crate::ventanas::NATIVA)),
+        ("exit_tooltip", txt("Close388").into()),
         ("label_line_px", Valor::Numero(10.0)),
         ("page", Valor::Numero(c.pagina as f64)),
         ("title_text", txt("Guild").into()),
@@ -408,11 +421,11 @@ fn pintar(mut commands: Commands, c: Res<Creando>, mut ventana: Query<&mut Abier
         ("make_text", txt("CreateGuild").into()),
         ("back_text", txt("Back").into()),
         ("next_text", txt("Next").into()),
-        ("name_text", txt("Name").into()),
+        ("name_text", txt("NAME").into()),
         ("palette_hint_1", txt("AfterSelectingAColorWith").into()),
         ("palette_hint_2", txt("TheMousePleaseDraw").into()),
         ("guild_name", c.nombre.as_str().into()),
-        ("result_text", frase!("Nombre: {}", "Name: {}", c.nombre).into()),
+        ("result_text", format!("{} : {}", txt("NAME"), c.nombre).into()),
         ("selected", celda(c.color)),
         ("cells", c.escudo.iter().map(|n| celda(*n)).collect::<Vec<_>>().into()),
         ("palette", (0..16).map(celda).collect::<Vec<_>>().into()),

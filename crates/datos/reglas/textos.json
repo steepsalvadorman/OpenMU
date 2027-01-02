@@ -1079,6 +1079,10 @@
   "es": "El miembro del gremio ha sido retirado.",
   "en": "guild member has been withdrawn."
  },
+ "GuildNameMustBeAtLeast4Characters": {
+  "es": "El nombre del gremio debe tener al menos 4 caracteres.",
+  "en": "Guild name must be at least 4 characters"
+ },
  "GuildScoreD": {
   "es": "Puntuación del gremio: %d",
   "en": "Guild score: %d"
@@ -1531,6 +1535,10 @@
   "es": "Maestro",
   "en": "Master"
  },
+ "MasterEXPAchievementD": {
+  "es": "Logro de EXP maestro %d",
+  "en": "Master EXP achievement %d"
+ },
  "MasterLevel": {
   "es": "Nivel Maestro",
   "en": "Master Level"
@@ -1659,6 +1667,10 @@
   "es": "Mi amigo",
   "en": "My Friend"
  },
+ "NAME": {
+  "es": "NOMBRE",
+  "en": "NAME"
+ },
  "Name": {
   "es": "Nombre",
   "en": "Name"
@@ -1686,6 +1698,14 @@
  "NoItemApplication": {
   "es": "Ninguna aplicación de artículo",
   "en": "No item application"
+ },
+ "NoSpaceAllowedInGuildNames": {
+  "es": "No se permite espacio en los nombres de los gremios.",
+  "en": "No space allowed in guild names"
+ },
+ "NoSymbolsAllowedInGuildNames": {
+  "es": "No se permiten símbolos en los nombres de los gremios.",
+  "en": "No symbols allowed in guild names"
  },
  "None": {
   "es": "Ninguno",
@@ -1722,6 +1742,14 @@
  "OK": {
   "es": "DE ACUERDO",
   "en": "OK"
+ },
+ "Obtained": {
+  "es": "Obtenido",
+  "en": "Obtained"
+ },
+ "ObtainedDExp": {
+  "es": "Exp. %d obtenida",
+  "en": "Obtained %d Exp"
  },
  "OfDesiredGuildForGuildAlliance": {
   "es": "del gremio deseado para la alianza del gremio",
@@ -2054,6 +2082,10 @@
  "Requirements": {
   "es": "Requisitos",
   "en": "Requirements"
+ },
+ "ReservedName": {
+  "es": "Nombre reservado",
+  "en": "Reserved name"
  },
  "ResetPointD": {
   "es": "Punto de reinicio: %d",
@@ -2427,6 +2459,10 @@
   "es": "el maestro del gremio al que quieres unirte",
   "en": "the guild master you want to join"
  },
+ "TheGuildNameAlreadyExists": {
+  "es": "El nombre del gremio ya existe.",
+  "en": "The guild name already exists"
+ },
  "TheLetterCanTBeSentBecauseTheReceiverSMailBoxIsFull": {
   "es": "La carta no se puede enviar porque el buzón del destinatario está lleno.",
   "en": "The letter can't be sent because the receiver's mail box is full."
@@ -2726,6 +2762,10 @@
  "Write": {
   "es": "Escribir",
   "en": "Write"
+ },
+ "YouAreAlreadyInAGuild518": {
+  "es": "Ya estás en un gremio.",
+  "en": "You are already in a guild."
  },
  "YouAreLackOfSItems": {
   "es": "Te faltan artículos %s.",
