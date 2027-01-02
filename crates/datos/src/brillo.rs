@@ -24,6 +24,13 @@ enum Niveles {
     Cada(Vec<u8>),
 }
 
+impl Brillo {
+    /// El brillo normal, a este nivel.
+    pub(crate) fn a_nivel(n: u8) -> Self {
+        Self { level: Some(Niveles::Uno(n)), ..Self::default() }
+    }
+}
+
 /// La entrada `glow` de un modelo.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase", default)]

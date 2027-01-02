@@ -13,6 +13,7 @@ mod ayuda;
 mod bolsa;
 mod cabezas;
 mod mascotas;
+mod suelo;
 mod telas;
 mod camara;
 mod charla;
@@ -205,7 +206,7 @@ fn main() -> AppExit {
             fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
-            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin, nieblas::NieblasPlugin, cuervo::CuervoPlugin),
+            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin, nieblas::NieblasPlugin, cuervo::CuervoPlugin, suelo::SueloPlugin),
             figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,

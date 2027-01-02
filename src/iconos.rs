@@ -129,7 +129,9 @@ fn dibujar(tiempo: Res<Time<Real>>, mut commands: Commands, mut iconos: ResMut<H
     let mut libres = CAPAS.filter(|c| iconos.ahora.iter().all(|a| a.0 != *c)).collect::<Vec<_>>();
     // Los que esperan a que se lea su modelo no frenan a los demas.
     for _ in 0..iconos.cola.len() {
-        let (Some(capa), Some(cual)) = (libres.pop(), iconos.cola.pop_front()) else { return };
+        // En este orden: sin capa libre, el que espera sigue en la cola.
+        let Some(capa) = libres.pop() else { return };
+        let Some(cual) = iconos.cola.pop_front() else { return };
         match empezar(&mut commands, iconos, &mut figuras, &catalogos, cual, capa) {
             Inicio::Hecho(e) => {
                 iconos.ahora.push((capa, e, 6));
@@ -160,8 +162,8 @@ enum Inicio {
 /// Pone un objeto delante de su camara.
 fn empezar(commands: &mut Commands, iconos: &Hechos, figuras: &mut ResMut<Figuras>, catalogos: &Catalogos, cual: Cual, capa: usize) -> Inicio {
     let (lustre, (ancho, alto)) = cual;
-    let (g, n) = (lustre.grupo, lustre.numero);
-    let modelo = catalogos.objetos.modelo(g, n);
+    let g = lustre.grupo;
+    let modelo = catalogos.objetos.modelo_de(lustre, true);
     let Some(archivo) = modelo.and_then(|m| m.archivo()) else { return Inicio::Nada };
     // Con el modelo ya leido, el dibujo sale completo.
     let Some(lista) = figuras.bypass_change_detection().pedir(archivo) else { return Inicio::Espera };

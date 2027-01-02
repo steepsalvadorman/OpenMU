@@ -2,8 +2,11 @@
 """La ventana de un personaje del juego en los dos clientes, en capturas/npc.png (original a la izquierda):
 
   linux/npc.py CUENTA PERSONAJE NUMERO X,Y [PX,PY]   numero del monstruo, casilla a la que ir, y donde dejar el raton
+
+MAPA=3 va antes a ese mapa. SALIDA=baul guarda la imagen como capturas/npc_baul.png.
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -28,7 +31,8 @@ o(cmd="login", account=cuenta, password=cuenta)
 time.sleep(2)
 o(cmd="select-char", name=personaje)
 time.sleep(8)
-o(cmd="move", x=x, y=y)
+mapa = os.environ.get("MAPA")
+o(cmd="teleport", map=int(mapa), x=x, y=y) if mapa else o(cmd="move", x=x, y=y)
 ident = None
 for _ in range(20):
     time.sleep(1)
@@ -50,11 +54,11 @@ time.sleep(0.5)
 o(cmd="quit")
 time.sleep(3)
 encima = f"raton {raton}; esperar 1; " if raton else ""
-guion = f"mundo; esperar 6; andar {casilla}; esperar 7; hablar {ident}; esperar 3; {encima}captura capturas/npc.png; esperar 0.5; salir"
-subprocess.run(["bash", "linux/guion.sh", guion, "--cuenta", cuenta, "--personaje", personaje], cwd=AQUI, env={**__import__("os").environ, "LIMITE": "70"}, capture_output=True)
+guion = f"mundo; esperar 6; {f"decir /move {personaje} {mapa} {x} {y}" if mapa else f"andar {casilla}"}; esperar 7; hablar {ident}; esperar 3; {encima}captura capturas/npc.png; esperar 0.5; salir"
+subprocess.run(["bash", "linux/guion.sh", guion, "--cuenta", cuenta, "--personaje", personaje], cwd=AQUI, env={**os.environ, "LIMITE": "70"}, capture_output=True)
 a, b = (Image.open(AQUI / f"capturas/npc.{e}").convert("RGB") for e in ("jpg", "png"))
 w = Image.new("RGB", (a.width + b.width, a.height))
 w.paste(a, (0, 0))
 w.paste(b, (a.width, 0))
-w.save(AQUI / "capturas/npc_par.png")
+w.save(AQUI / f"capturas/npc_{os.environ.get('SALIDA', 'par')}.png")
 print("npc", ident)

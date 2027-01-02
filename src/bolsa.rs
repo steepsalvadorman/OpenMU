@@ -4,8 +4,6 @@ use crate::idioma::{codigo, con, di, frase, txt};
 use crate::{
     actores::{Actor, Andar, Catalogos, Heroe, Jugador, RatonEnVentana, casilla_del_raton},
     combate::Ficha,
-    ejes::*,
-    figuras::{Figurante, Gesto},
     dialogos::{Accion, Dialogos},
     guion::{Orden, decir},
     iconos::Iconos,
@@ -289,20 +287,12 @@ fn recibir(
     mut dialogos: ResMut<Dialogos>,
     mut charla: ResMut<crate::charla::Charla>,
 ) {
-    let poner = |commands: &mut Commands, id: u16, (x, y): (u8, u8), (nombre, objeto, zen): (String, Option<Objeto>, u32), modelo: Option<&str>, lustre: Option<Lustre>, giro: [f32; 3]| {
-        for (e, _) in suelo.iter().filter(|(_, s)| s.id == id) {
+    let poner = |commands: &mut Commands, que: EnSuelo, nuevo: bool| {
+        for (e, _) in suelo.iter().filter(|(_, s)| s.id == que.id) {
             commands.entity(e).try_despawn();
         }
-        let c = crate::actores::centro((x.into(), y.into()));
-        let Some(t) = &terreno else { return };
-        let lugar = pos(c.x, c.y, t.mapa.altura(c.x, c.y) + 8.0);
-        let mut e = commands.spawn((
-            EnSuelo { id, casilla: (x.into(), y.into()), nombre, objeto, zen },
-            Transform { translation: lugar, rotation: rot(giro), scale: Vec3::splat(0.9 * U) },
-            Visibility::default(),
-        ));
-        if let Some(m) = modelo {
-            e.insert((Figurante { esqueleto: m.to_owned(), lustre, ..default() }, Gesto { velocidad: 0.0, ..default() }));
+        if let Some(t) = &terreno {
+            crate::suelo::poner(commands, t, &catalogos.objetos, que, nuevo);
         }
     };
     for Recibido(m) in recibidos.read() {
@@ -458,14 +448,12 @@ fn recibir(
                 _ => txt("YourTradeHasBeenCanceled"),
             }, if f.result() == 1 { "system" } else { "error" });
         } else if let Some(d) = juego::ItemsDropped::leer(m) {
-            for (id, _, casilla, o) in Objeto::suelo(d.items(), d.item_count()) {
-                let modelo = catalogos.objetos.modelo(o.grupo, o.numero);
-                let giro = modelo.and_then(|m| m.ground.rotation).unwrap_or([0.0, 0.0, 45.0]);
-                poner(&mut commands, id, casilla, (nombre(&o, &catalogos), Some(o.clone()), 0), modelo.and_then(|m| m.archivo()), Some(lustre(&o)), giro);
+            for (id, nuevo, (x, y), o) in Objeto::suelo(d.items(), d.item_count()) {
+                poner(&mut commands, EnSuelo { id, casilla: (x.into(), y.into()), nombre: nombre(&o, &catalogos), objeto: Some(o), zen: 0 }, nuevo);
             }
         } else if let Some(d) = juego::MoneyDroppedExtended::leer(m) {
-            let modelo = catalogos.objetos.modelo(14, 15).and_then(|m| m.archivo());
-            poner(&mut commands, d.id() & 0x7FFF, (d.position_x(), d.position_y()), (format!("{} Zen", d.amount()), None, d.amount()), modelo, None, [0.0; 3]);
+            let casilla = (d.position_x().into(), d.position_y().into());
+            poner(&mut commands, EnSuelo { id: d.id() & 0x7FFF, casilla, nombre: format!("{} Zen", d.amount()), objeto: None, zen: d.amount() }, d.is_fresh_drop());
         } else if let Some(r) = juego::ItemDropRemoved::leer(m) {
             for i in r.item_data() {
                 for (e, _) in suelo.iter().filter(|(_, s)| s.id == i.id() & 0x7FFF) {
@@ -1106,7 +1094,7 @@ fn ir_a_recoger(
     }
 }
 
-fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, suelo: Query<&EnSuelo>, mut recoger: ResMut<Recoger>, red: Res<Red>, criaturas: Query<&crate::actores::Criatura>, mut hablado: ResMut<crate::combate::Hablado>) {
+fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Catalogos>, suelo: Query<&EnSuelo>, mut recoger: ResMut<Recoger>, red: Res<Red>, criaturas: Query<&crate::actores::Criatura>, mut hablado: ResMut<crate::combate::Hablado>, heroe: Query<&Actor, With<Heroe>>) {
     for o in recibidas.read() {
         let n = o.resto.trim().parse::<u8>().unwrap_or_default();
         match o.nombre.as_str() {
@@ -1119,6 +1107,13 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut b: ResMut<Bolsa>, c: Res<Cat
             "recoger" => recoger.0 = suelo.iter().next().map(|s| s.id),
             "abrir" => b.visible = true,
             "usar" => red.enviar(envio::consume_item_request(n, 0, 0)),
+            // `tirar n`, a la casilla de al lado.
+            "tirar" => {
+                if let Ok(a) = heroe.single() {
+                    let (x, y) = a.casilla();
+                    red.enviar(envio::drop_item_request((x + 2) as u8, (y + i32::from(n % 5)) as u8, n));
+                }
+            }
             "comprar" => red.enviar(envio::buy_item_from_npc_request(n)),
             "vender" => {
                 b.moviendo = Some((Almacen::Mochila, n));

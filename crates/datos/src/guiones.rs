@@ -1424,6 +1424,8 @@ pub struct Tipos {
     pub centella: i32,
     pub viento: i32,
     pub golpe_oscuro: i32,
+    /// El brillo de lo que hay en el suelo.
+    pub destello: i32,
 }
 
 #[derive(Deserialize)]

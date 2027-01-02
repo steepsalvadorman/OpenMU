@@ -210,6 +210,9 @@ pub(crate) fn sin_data(r: &str) -> &str {
 pub struct Objetos {
     objetos: HashMap<(u8, u16), Objeto>,
     modelos: HashMap<(u8, u16), ModeloObjeto>,
+    /// Los que cambian de modelo con su nivel, y las armaduras que en el inventario tienen otro.
+    variantes: HashMap<(u8, u16, u8), ModeloObjeto>,
+    armaduras: HashMap<u16, ModeloObjeto>,
     brillos: Brillos,
 }
 
@@ -238,7 +241,84 @@ impl Objetos {
                 t.modelos.insert((g, m.number), m);
             }
         }
+        t.variar();
         Ok(t)
+    }
+
+    /// Los objetos de evento que a cada nivel son otra cosa (`ItemDisplay.cpp`).
+    fn variar(&mut self) {
+        /// El archivo, el giro y el tamano en el inventario, y el giro y el tamano en el suelo, si no son los de siempre.
+        type Forma = (&'static str, Option<[f32; 3]>, Option<f32>, Option<[f32; 3]>, Option<f32>);
+        const CAJA2: Forma = ("MagicBox02", None, None, Some([90.0, 0.0, -45.0]), None);
+        const CAJA3: Forma = ("MagicBox03", Some([270.0, 180.0, 0.0]), None, Some([90.0, 0.0, -45.0]), None);
+        const CAJA5: Forma = ("MagicBox05", Some([270.0, 90.0, 0.0]), Some(0.0039), None, None);
+        const CAJA6: Forma = ("MagicBox06", None, Some(0.0015), Some([270.0, 0.0, 45.0]), None);
+        const CAJA7: Forma = ("MagicBox07", None, Some(0.0019), Some([270.0, 0.0, 45.0]), None);
+        const CAJA8: Forma = ("MagicBox08", None, Some(0.001), Some([0.0, 0.0, -45.0]), Some(0.2));
+        const RENA: Forma = ("EventBloodCastle03", Some([-90.0, -20.0, -20.0]), Some(0.0015), Some([115.0, 75.0, 8.0]), Some(0.4));
+        const SENOR: Forma = ("RingOfLordEvent00", Some([255.0, 160.0, 0.0]), Some(0.0028), None, None);
+        // Grupo, numero, niveles, forma, sitio en el hueco y nivel con que brilla.
+        #[rustfmt::skip]
+        let todas: [(u8, u16, std::ops::RangeInclusive<u8>, Forma, Option<[f32; 2]>, fn(u8) -> u8); 19] = [
+            (14, 11, 1..=1, CAJA2, None, |_| 0),
+            (14, 11, 2..=2, CAJA3, None, |_| 0),
+            (14, 11, 3..=3, CAJA5, Some([0.5, 0.5]), |_| 9),
+            (14, 11, 5..=5, CAJA6, None, |_| 0),
+            (14, 11, 6..=6, CAJA7, None, |_| 8),
+            (14, 11, 8..=12, CAJA8, None, |n| (n - 8) * 2 + 1),
+            (14, 11, 13..=13, CAJA5, Some([0.5, 0.5]), |_| 13),
+            (14, 11, 14..=15, CAJA3, Some([0.5, 0.8]), |_| 0),
+            (13, 14, 1..=1, ("DarkLordSleeve", Some([-90.0, 0.0, 0.0]), Some(0.002), Some([0.0, 0.0, 45.0]), Some(0.5)), Some([0.55, 0.85]), |_| 0),
+            (14, 9, 1..=1, ("Beer02", Some([270.0, 0.0, 0.0]), None, Some([0.0, 0.0, 45.0]), None), Some([0.5, 0.8]), |_| 0),
+            (14, 21, 1..=2, RENA, Some([0.4, 0.8]), |n| n - 1),
+            (14, 32, 1..=1, ("p03box", Some([0.0, -10.0, 0.0]), Some(0.002), Some([0.0, 0.0, 90.0]), Some(0.7)), None, |n| n),
+            (14, 33, 1..=1, ("obox02", Some([0.0, -10.0, 0.0]), Some(0.002), Some([0.0, 0.0, 90.0]), Some(0.7)), None, |n| n),
+            (14, 34, 1..=1, ("blue01", Some([0.0, -10.0, 0.0]), Some(0.002), Some([0.0, 0.0, 90.0]), Some(0.7)), None, |n| n),
+            (14, 23, 1..=1, ("QuestItem3rd00", Some([250.0, 140.0, 0.0]), Some(0.0012), Some([160.0, -183.0, 198.0]), Some(0.38)), None, |_| 0),
+            (14, 24, 1..=1, ("QuestItem3rd01", None, None, Some([160.0, -183.0, 198.0]), Some(0.54)), Some([0.5, 0.8]), |_| 0),
+            (13, 20, 0..=0, ("MagicRing00", Some([270.0, 0.0, 0.0]), Some(0.0023), None, None), Some([0.5, 0.65]), |_| 8),
+            (13, 20, 1..=3, SENOR, Some([0.5, 0.8]), |n| n + 7),
+            (13, 11, 1..=1, ("LifestoneItem", None, None, None, None), Some([0.5, 0.5]), |n| n),
+        ];
+        for (g, n, niveles, (archivo, giro, escala, suelo, tamano), sitio, brilla) in todas {
+            let normal = self.modelos.get(&(g, n));
+            let anchor = sitio.or_else(|| normal?.inventory.anchor);
+            let offset = match n {
+                32 => vec![0.0, 0.08, 0.0],
+                33 | 34 => vec![0.0, 0.06, 0.0],
+                _ => vec![],
+            };
+            for nivel in niveles {
+                let m = ModeloObjeto {
+                    number: n,
+                    file: Some(format!("Item/{archivo}.glb")),
+                    inventory: Colocacion { anchor, offset: offset.clone(), rotation: giro, scale: escala, body_height: 0.0 },
+                    ground: Colocacion { rotation: suelo, scale: tamano, ..Colocacion::default() },
+                    glow: Brillo::a_nivel(brilla(nivel)),
+                    ..ModeloObjeto::default()
+                };
+                self.variantes.insert((g, n, nivel), m);
+            }
+        }
+        // El arma de arcangel de la mision es una de las tres, pequena.
+        for (nivel, arma, sitio, escala) in [(0, (5, 10), [0.5, 0.5], 0.001), (1, (0, 19), [0.7, 0.8], 0.001), (2, (4, 18), [0.7, 0.7], 0.0015)] {
+            if let Some(mut m) = self.modelos.get(&arma).cloned() {
+                (m.inventory.anchor, m.inventory.scale, m.glow) = (Some(sitio), Some(escala), Brillo::a_nivel(0));
+                self.variantes.insert((13, 19, nivel), m);
+            }
+        }
+        for (n, archivo) in [(59, "Armor_inventory60"), (60, "ArmorMale61_inventory"), (61, "ArmorMale62_inventory"), (73, "ArmorMale74_inven")] {
+            if let Some(mut m) = self.modelos.get(&(8, n)).cloned() {
+                m.file = Some(format!("Player/{archivo}.glb"));
+                self.armaduras.insert(n, m);
+            }
+        }
+    }
+
+    /// El modelo de un objeto a su nivel; en el inventario, algunas armaduras usan otro.
+    pub fn modelo_de(&self, l: Lustre, inventario: bool) -> Option<&ModeloObjeto> {
+        let armadura = self.armaduras.get(&l.numero).filter(|_| inventario && l.grupo == 8);
+        armadura.or_else(|| self.variantes.get(&(l.grupo, l.numero, l.nivel))).or_else(|| self.modelo(l.grupo, l.numero))
     }
 
     pub fn objeto(&self, grupo: u8, numero: u16) -> Option<&Objeto> {
@@ -262,7 +342,7 @@ impl Objetos {
 
     /// Lo que cambia en su dibujo por su nivel y sus opciones. `None` si se dibuja tal cual.
     pub fn encima(&self, l: Lustre) -> Option<Encima> {
-        self.brillos.de(&self.modelo(l.grupo, l.numero)?.glow, l)
+        self.brillos.de(&self.modelo_de(l, false)?.glow, l)
     }
 
     /// El color con que brilla un objeto de nivel alto.
