@@ -291,6 +291,7 @@ impl Plugin for MascotasPlugin {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::indexing_slicing)]
 mod pruebas {
     use super::*;
 

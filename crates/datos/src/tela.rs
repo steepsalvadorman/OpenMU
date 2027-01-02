@@ -336,6 +336,7 @@ pub fn soplar(viento: f32, azar: f32, paso: f32) -> f32 {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::indexing_slicing)]
 mod pruebas {
     use super::*;
 
