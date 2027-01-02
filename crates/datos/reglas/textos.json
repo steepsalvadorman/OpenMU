@@ -75,6 +75,10 @@
   "es": "Ya en la tienda personal",
   "en": "Already in the personal store"
  },
+ "AnExpensiveItem": {
+  "es": "¡Un artículo caro!",
+  "en": "An expensive item!"
+ },
  "AndTheItemsBeforeTrading": {
   "es": "y los artículos antes de negociar.",
   "en": "and the items before trading."
@@ -90,6 +94,10 @@
  "Application": {
   "es": "Solicitud",
   "en": "Application"
+ },
+ "AreYouSureYouWantToSellIt": {
+  "es": "¿Estás seguro de que quieres venderlo?",
+  "en": "Are you sure you want to sell it?"
  },
  "AssistM": {
   "es": "Asistir. METRO.",
@@ -179,6 +187,10 @@
   "es": "Opción de enchufe de bonificación",
   "en": "Bonus socket option"
  },
+ "Bridge": {
+  "es": "Puente",
+  "en": "Bridge"
+ },
  "ButtonInCommandWindow": {
   "es": "botón en la ventana de comando.",
   "en": "button in command window."
@@ -211,9 +223,17 @@
   "es": "No se puede devolver.",
   "en": "Can't be returned."
  },
+ "CanTWearItem": {
+  "es": "No puedo usar el artículo.",
+  "en": "Can't wear item."
+ },
  "CancelSoldItem": {
   "es": "Cancelar artículo vendido",
   "en": "Cancel sold item"
+ },
+ "CannotStoreInVault": {
+  "es": "No se puede almacenar en la bóveda.",
+  "en": "Cannot store in vault."
  },
  "CannotUse": {
   "es": "No se puede usar",
@@ -262,6 +282,22 @@
  "Chat": {
   "es": "Charlar",
   "en": "Chat"
+ },
+ "CheckTheItemPlease": {
+  "es": "revisa el articulo por favor",
+  "en": "Check the item please"
+ },
+ "Choose": {
+  "es": "Elegir.",
+  "en": "Choose."
+ },
+ "Choose4DigitsForPassword": {
+  "es": "Elija 4 dígitos para la contraseña",
+  "en": "Choose 4 digits for password"
+ },
+ "ChooseNewPassword": {
+  "es": "Elige una nueva contraseña",
+  "en": "Choose new password"
  },
  "ChractersOverLevel6CanJoinAGuild": {
   "es": "Los personajes superiores al nivel 6 pueden unirse a un gremio.",
@@ -411,6 +447,10 @@
   "es": "Día",
   "en": "Day"
  },
+ "Decrease": {
+  "es": "Disminuir",
+  "en": "Decrease"
+ },
  "Defeated": {
   "es": "Derrotado",
   "en": "Defeated"
@@ -467,6 +507,10 @@
   "es": "Maestro de dimensiones",
   "en": "Dimension Master"
  },
+ "Dinorant": {
+  "es": "dinorante",
+  "en": "Dinorant"
+ },
  "Disband": {
   "es": "Disolver",
   "en": "Disband"
@@ -507,6 +551,14 @@
   "es": "¿Quieres combinar tus artículos?",
   "en": "Do you want to combine your items?"
  },
+ "DoYouWantToSellItemAtThisPrice": {
+  "es": "¿Quieres vender el artículo a este precio?",
+  "en": "Do you want to sell item at this price?"
+ },
+ "DoYouWantToUseTheFruit": {
+  "es": "¿Quieres utilizar la fruta?",
+  "en": "Do you want to use the fruit?"
+ },
  "DoYouWishToBeTheGuildMaster": {
   "es": "¿Quieres ser el maestro del gremio?",
   "en": "Do you wish to be the guild master?"
@@ -514,6 +566,10 @@
  "DoubleDamageRateD": {
   "es": "Tasa de daño doble %d%%",
   "en": "Double damage rate %d%%"
+ },
+ "DropItemQuestion": {
+  "es": "¿Soltar %ls?",
+  "en": "Drop %ls?"
  },
  "DualMaster": {
   "es": "Doble Maestro",
@@ -559,9 +615,17 @@
   "es": "disfruta el juego",
   "en": "enjoy the game"
  },
+ "Enter": {
+  "es": "Ingresar",
+  "en": "Enter"
+ },
  "EnterAllianceOrGuildAlliance": {
   "es": "Ingrese /alliance o alianza de gremio",
   "en": "Enter /alliance or Guild alliance"
+ },
+ "EnterPasswordAgain": {
+  "es": "Ingrese la contraseña nuevamente",
+  "en": "Enter password again"
  },
  "EnterSellingPrice": {
   "es": "Ingrese el precio de venta.",
@@ -583,9 +647,29 @@
   "es": "Ingresa el ID del amigo que deseas agregar",
   "en": "Enter the ID of the friend you'd like to add"
  },
+ "EnterYourWEBZENCOMPassword": {
+  "es": "Ingrese su contraseña de WEBZEN.COM.",
+  "en": "Enter your WEBZEN.COM password."
+ },
+ "EnterYourWEBZENCOMPassword697": {
+  "es": "Introduce tu contraseña de WEBZEN.COM",
+  "en": "Enter your WEBZEN.COM password"
+ },
+ "EquippedItemsCanTBeSold": {
+  "es": "Los artículos equipados no se pueden vender.",
+  "en": "Equipped items can't be sold."
+ },
+ "Error": {
+  "es": "Error",
+  "en": "Error"
+ },
  "ErrorCode": {
   "es": "Código de error:",
   "en": "Error Code :"
+ },
+ "ExceededMaximumAmountOfZenYouCanPossess": {
+  "es": "Superaste la cantidad máxima de Zen que puedes poseer.",
+  "en": "Exceeded maximum amount of Zen you can possess."
  },
  "Excellent": {
   "es": "Excelente",
@@ -623,6 +707,10 @@
   "es": "Habilidad de corte que cae (Mana:%d)",
   "en": "Falling Slash skill (Mana:%d)"
  },
+ "Fenrir": {
+  "es": "Fenrir",
+  "en": "Fenrir"
+ },
  "Fire": {
   "es": "Fuego",
   "en": "Fire"
@@ -654,6 +742,10 @@
  "FriendsList": {
   "es": "Lista de amigos",
   "en": "Friends List"
+ },
+ "FruitCaption": {
+  "es": "( Fruta %ls )",
+  "en": "( %ls fruit )"
  },
  "GensInfoB": {
   "es": "Información de generación (B)",
@@ -823,6 +915,14 @@
   "es": "Artículos inadecuados para combinar",
   "en": "Improper items for combination"
  },
+ "IncorrectItem": {
+  "es": "Artículo incorrecto",
+  "en": "Incorrect item"
+ },
+ "IncorrectPassword": {
+  "es": "Contraseña incorrecta",
+  "en": "Incorrect password"
+ },
  "IncreaseAGIncreaseRateD": {
   "es": "Aumentar la tasa de aumento de AG +%d",
   "en": "Increase AG increase rate +%d"
@@ -947,6 +1047,10 @@
   "es": "Inventario (I,V)",
   "en": "Inventory (I,V)"
  },
+ "InventoryIsAlreadyLocked": {
+  "es": "El inventario ya está bloqueado",
+  "en": "Inventory is already locked"
+ },
  "InventoryIsFull": {
   "es": "El inventario está lleno.",
   "en": "Inventory is full."
@@ -955,9 +1059,17 @@
   "es": "Se puede utilizar sin el artículo.",
   "en": "It can be used with item removed."
  },
+ "ItIsNotAllowedToUseSame4Numbers": {
+  "es": "No está permitido usar los mismos 4 números.",
+  "en": "it is not allowed to use same 4 numbers"
+ },
  "ItSASignInfusedWithTracesOfDimensions": {
   "es": "Es un signo impregnado de rastros de dimensiones.",
   "en": "It's a sign infused with traces of dimensions."
+ },
+ "Item": {
+  "es": "Artículo",
+  "en": "Item"
  },
  "ItemOptionInfo": {
   "es": "Información de opción de artículo",
@@ -1135,6 +1247,10 @@
   "es": "Debe tener más del nivel 10 para combinar la invitación a Devil Square.",
   "en": "Must be over level 10 to combine the invitation to Devil Square."
  },
+ "MustBeOverLevel10ToUseFruits": {
+  "es": "Debe tener más del nivel 10 para usar frutas.",
+  "en": "Must be over level 10 to use fruits"
+ },
  "MustBeOverLevel15ToCombineACloakOfInvisibility": {
   "es": "Debe tener más de nivel 15 para combinar una Capa de Invisibilidad.",
   "en": "Must be over level 15 to combine a Cloak of Invisibility."
@@ -1219,6 +1335,14 @@
   "es": "Sólo se puede utilizar el nivel superior %d.",
   "en": "Only above level %d can use."
  },
+ "OnlyDarklordCanUseIt": {
+  "es": "Sólo Darklord puede usarlo.",
+  "en": "Only Darklord can use it."
+ },
+ "Open": {
+  "es": "abierto",
+  "en": "open"
+ },
  "Open1107": {
   "es": "Abierto",
   "en": "Open"
@@ -1250,6 +1374,10 @@
  "PasswordIsIncorrect": {
   "es": "La contraseña es incorrecta",
   "en": "Password is incorrect"
+ },
+ "PasswordVerification": {
+  "es": "Verificación de contraseña",
+  "en": "Password Verification"
  },
  "PersonalStore": {
   "es": "tienda personal",
@@ -1346,6 +1474,14 @@
  "RegistrationToOppositeAlliance": {
   "es": "registro en alianza opuesta,",
   "en": "registration to opposite alliance,"
+ },
+ "ReinforcedItemCanTBeDropped": {
+  "es": "El objeto reforzado no se puede dejar caer.",
+  "en": "Reinforced item can't be dropped."
+ },
+ "ReinforcedItemCanTBeSold": {
+  "es": "El artículo reforzado no se puede vender.",
+  "en": "Reinforced item can't be sold."
  },
  "ReinforcementOptionError": {
   "es": "Error de opción de refuerzo",
@@ -1459,6 +1595,10 @@
   "es": "Precio de venta: %s",
   "en": "Selling Price: %s"
  },
+ "SellingPriceSZen": {
+  "es": "Precio de venta : %s zen",
+  "en": "Selling price : %s zen"
+ },
  "SellingPriceWhenOpeningTheStore": {
   "es": "Precio de venta al abrir la tienda.",
   "en": "Selling price when opening the store"
@@ -1562,6 +1702,10 @@
  "Storage": {
   "es": "Almacenamiento",
   "en": "Storage"
+ },
+ "StorageFee": {
+  "es": "Tarifa de almacenamiento",
+  "en": "Storage fee"
  },
  "StoreIsNotOpenAtTheMoment": {
   "es": "La tienda no está abierta en este momento.",
@@ -1667,6 +1811,10 @@
   "es": "No hay nombre de tienda ni precio del artículo.",
   "en": "There's no store name or item price."
  },
+ "TheseItemsCannotBeStoredInTheInventory": {
+  "es": "Estos artículos no se pueden almacenar en el inventario.",
+  "en": "These items cannot be stored in the inventory."
+ },
  "TheseItemsCannotBeTraded": {
   "es": "Estos artículos no se pueden comercializar.",
   "en": "These items cannot be traded."
@@ -1674,6 +1822,18 @@
  "ThisAccountIsBlocked": {
   "es": "Esta cuenta está bloqueada",
   "en": "This account is blocked"
+ },
+ "ThisIsMoreThanTheValueOfYourResettablePoints": {
+  "es": "Esto es más que el valor de sus puntos reajustables.",
+  "en": "This is more than the value of your resettable points."
+ },
+ "ThisItemCannotBeDropped": {
+  "es": "Este artículo no se puede eliminar.",
+  "en": "This item cannot be dropped."
+ },
+ "ThisItemIsNotAllowedToUseThePrivateStore": {
+  "es": "Este artículo no puede utilizar la tienda privada.",
+  "en": "This item is not allowed to use the private store."
  },
  "Tired": {
   "es": "Cansado",
@@ -1686,6 +1846,10 @@
  "ToCreateAPartyWith": {
   "es": "para crear una fiesta con",
   "en": "to create a party with"
+ },
+ "ToDecreaseTheFruitWeaponsArmorsAndOthersMustBeRemoved": {
+  "es": "Para disminuir la fruta se deben quitar armas, armaduras y demás.",
+  "en": "To decrease the fruit, weapons, armors and others must be removed."
  },
  "ToMakeTheAlliance": {
   "es": "Para hacer la alianza,",
@@ -1723,9 +1887,21 @@
   "es": "Único",
   "en": "Unique"
  },
+ "Uniria": {
+  "es": "Uniria",
+  "en": "Uniria"
+ },
  "UppercutSkillManaD": {
   "es": "Habilidad de gancho (Mana:%d)",
   "en": "Uppercut skill (Mana:%d)"
+ },
+ "Valhalla": {
+  "es": "Valhalla",
+  "en": "Valhalla"
+ },
+ "VerifyNewPassword": {
+  "es": "Verificar nueva contraseña",
+  "en": "Verify new password"
  },
  "VerifyingYourAccount": {
   "es": "Verificando tu cuenta",
@@ -1734,6 +1910,10 @@
  "Victory": {
   "es": "Victoria",
   "en": "Victory"
+ },
+ "WarehouseLockUnlock": {
+  "es": "Bloqueo/desbloqueo del almacén",
+  "en": "Warehouse Lock/Unlock"
  },
  "Warning": {
   "es": "¡Advertencia!",
@@ -1795,9 +1975,25 @@
   "es": "Me gustaría comerciar con usted.",
   "en": "would like to trade with you."
  },
+ "WouldYouLikeToMoveToTheSantaSVillage": {
+  "es": "¿Te gustaría mudarte al Pueblo de Papá Noel?",
+  "en": "Would you like to move to the Santa's Village?"
+ },
  "WouldYouLikeToRelease": {
   "es": "¿Quieres liberar?",
   "en": "Would you like to release?"
+ },
+ "WouldYouLikeToRepairFenrirSHorn": {
+  "es": "¿Te gustaría reparar el cuerno de Fenrir?",
+  "en": "Would you like to repair Fenrir's horn?"
+ },
+ "WouldYouLikeToReset": {
+  "es": "¿Quieres restablecer?",
+  "en": "Would you like to reset?"
+ },
+ "WouldYouLikeToSaveTheLocation": {
+  "es": "¿Quieres guardar la ubicación?",
+  "en": "Would you like to save the location?"
  },
  "Wow": {
   "es": "Guau",
@@ -1830,6 +2026,10 @@
  "YouCannotSendALetterToYourself": {
   "es": "No puedes enviarte una carta a ti mismo.",
   "en": "You cannot send a letter to yourself."
+ },
+ "YouCannotUseYourItemsWhileUsingTheVaultOrWhileTrading": {
+  "es": "No puede usar sus artículos mientras usa la bóveda o mientras realiza transacciones.",
+  "en": "You cannot use your items while using the vault or while trading."
  },
  "YouHaveFailedFromTheGuild": {
   "es": "Has fracasado en el gremio.",
@@ -1886,6 +2086,10 @@
  "YourTradeHasBeenCanceledBecauseYourInventoryIsFull": {
   "es": "Su operación ha sido cancelada porque su inventario está lleno.",
   "en": "Your trade has been canceled because your inventory is full."
+ },
+ "Zen": {
+  "es": "zen",
+  "en": "Zen"
  },
  "_2dServer": {
   "es": "Servidor %2d",

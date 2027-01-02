@@ -1,7 +1,7 @@
 //! Dibuja las pantallas originales que interpreta `mu-rml`: convierte sus cajas en nodos del motor.
 
 use crate::{figuras::Figuras, guion::{Orden, decir}, ventanas::Tapa};
-use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{EditableText, TextLayoutInfo, Justify, LineHeight, LineBreak}};
+use bevy::{input::mouse::{MouseScrollUnit, MouseWheel}, picking::hover::{HoverMap, Hovered}, prelude::*, text::{EditableText, EditableTextFilter, TextLayoutInfo, Justify, LineHeight, LineBreak}};
 use mu_rml::{Caja, Contenido, Estilo, Pantalla, Recorte, Valor, evaluar};
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
@@ -438,6 +438,8 @@ struct Pintor<'a> {
     /// El plano de la ventana entera.
     plano: i32,
     campos: u8,
+    /// Lo que cabe en sus cuadros de texto, si son de una clave y si solo admiten cifras.
+    escribir: (usize, bool, bool),
     listas: u8,
     /// Hasta donde se habia bajado en cada lista.
     bajadas: &'a HashMap<(&'static str, u8), f32>,
@@ -570,9 +572,12 @@ impl Pintor<'_> {
             nuevo.insert(Pieza { pantalla: self.nombre, id: c.id.clone(), numero: 0 });
         }
         if c.etiqueta == "input" && matches!(c.atributo("type"), Some("text" | "password")) {
-            let secreto = c.atributo("type") == Some("password");
+            let secreto = c.atributo("type") == Some("password") || self.escribir.1;
             let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
-            crate::ventanas::campo(&mut nuevo, self.campos, 80, secreto, c.atributo("value").unwrap_or_default(), LETRA, color);
+            crate::ventanas::campo(&mut nuevo, self.campos, self.escribir.0, secreto, c.atributo("value").unwrap_or_default(), LETRA, color);
+            if self.escribir.2 {
+                nuevo.insert(EditableTextFilter::new(|c| c.is_ascii_digit()));
+            }
             self.campos += 1;
             return;
         }
@@ -728,7 +733,11 @@ fn montar(
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
-        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, plano: plano.map_or(0, |z| z.0), celdas: 0, campos: 0, listas: 0, bajadas };
+        let escribir = match a.datos.campo("input_max") {
+            Valor::Numero(n) => (n as usize, a.datos.campo("input_secret").es_cierto(), a.datos.campo("input_digits").es_cierto()),
+            _ => (80, false, false),
+        };
+        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, plano: plano.map_or(0, |z| z.0), celdas: 0, campos: 0, escribir, listas: 0, bajadas };
         commands.entity(e).with_children(|h| if caja.id.is_empty() { caja.cajas().for_each(|c| pintor.caja(h, c)) } else { pintor.caja(h, &caja) });
     }
 }
@@ -751,7 +760,8 @@ struct Carril(bool);
 
 /// Lo que se puede bajar en una lista, en puntos.
 fn recorrido(n: &ComputedNode) -> f32 {
-    ((n.content_size.y - n.size.y) * n.inverse_scale_factor).max(0.0)
+    // El mando tambien cuenta como contenido: en una lista mas baja que el, no sobra nada.
+    if n.content_size.y * n.inverse_scale_factor <= PULGAR + 2.0 * TAPA + 0.5 { 0.0 } else { ((n.content_size.y - n.size.y) * n.inverse_scale_factor).max(0.0) }
 }
 
 /// La rueda baja la lista que hay debajo del raton; si no hay ninguna, es de la camara.
@@ -772,13 +782,18 @@ fn tirar(tiron: On<PointerDrag>, pulgares: Query<&ChildOf, With<Pulgar>>, mut li
 }
 
 /// Coloca cada mando y recuerda hasta donde se bajo, porque una ventana se vuelve a montar cuando cambian sus datos.
-fn seguir_listas(listas: Query<(&Lista, Ref<ComputedNode>, Ref<ScrollPosition>, &Children)>, mut piezas: Query<(&mut Node, &mut Visibility, &Carril, Has<Pulgar>)>, mut pantallas: ResMut<Pantallas>) {
-    for (l, n, p, hijos) in &listas {
+fn seguir_listas(listas: Query<(Entity, &Lista, Ref<ComputedNode>, Ref<ScrollPosition>, &Children)>, mut cajas: Query<&mut Node, Without<Carril>>, mut piezas: Query<(&mut Node, &mut Visibility, &Carril, Has<Pulgar>)>, mut pantallas: ResMut<Pantallas>) {
+    for (e, l, n, p, hijos) in &listas {
         if !(n.is_changed() || p.is_changed()) {
             continue;
         }
         pantallas.bypass_change_detection().bajadas.insert(l.0, p.y);
         let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR - 2.0 * TAPA);
+        // Cuando sale la barra, el contenido se queda con lo que ella deja.
+        if hay > 0.5 && l.0.0 != "chat_log" && let Ok(mut c) = cajas.get_mut(e) && c.box_sizing != BoxSizing::BorderBox {
+            c.box_sizing = BoxSizing::BorderBox;
+            c.padding.right = if let Val::Px(r) = c.padding.right { px(r + BARRA) } else { px(BARRA) };
+        }
         for h in hijos {
             if let Ok((mut nodo, mut v, carril, es_pulgar)) = piezas.get_mut(*h) {
                 v.set_if_neq(if hay > 0.5 || carril.0 { Visibility::Inherited } else { Visibility::Hidden });

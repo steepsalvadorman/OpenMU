@@ -101,7 +101,7 @@ impl FormulaMascota {
 pub struct Objeto {
     pub number: u16,
     #[serde(rename = "name")]
-    nombres: BTreeMap<String, String>,
+    pub(crate) nombres: BTreeMap<String, String>,
     pub width: u8,
     pub height: u8,
     pub slot: String,
@@ -144,6 +144,12 @@ pub struct Objeto {
     pub sell_value: u32,
     pub sellable: Option<bool>,
     pub repairable: Option<bool>,
+    pub tradable: Option<bool>,
+    pub storable: Option<bool>,
+    pub droppable: Option<bool>,
+    pub droppable_while_rented: Option<bool>,
+    pub personal_shop_sellable: Option<bool>,
+    pub personal_shop_sellable_while_rented: Option<bool>,
     pub sellable_when_rental_expired: bool,
     /// Las cuentas de las dos mascotas del senor oscuro.
     pub pet_stats: BTreeMap<String, FormulaMascota>,

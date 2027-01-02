@@ -158,7 +158,7 @@ fn teclas(
     mut sucesos: MessageReader<Suceso>,
     mut encima: Local<Option<usize>>,
     raton: Res<HoverMap>,
-    huecos: Query<&Hueco>,
+    (huecos, padres): (Query<&Hueco>, Query<&ChildOf>),
     (bolsa, catalogos, saberes, red): (Res<Bolsa>, Res<Catalogos>, Res<Saberes>, Res<Red>),
     mut mias: ResMut<MisHabilidades>,
     mut a: ResMut<Atajos>,
@@ -203,7 +203,7 @@ fn teclas(
     }
     if let Some(i) = TECLAS.iter().position(|t| teclas.just_pressed(*t)) {
         if asigna {
-            let hueco = raton.values().flat_map(|m| m.keys()).find_map(|e| huecos.get(*e).ok()).filter(|h| h.0 == Almacen::Mochila && h.1 >= PUESTOS);
+            let hueco = raton.values().flat_map(|m| m.keys()).flat_map(|e| std::iter::once(*e).chain(padres.iter_ancestors(*e))).find_map(|e| huecos.get(e).ok()).filter(|h| h.0 == Almacen::Mochila && h.1 >= PUESTOS);
             let o = hueco.and_then(|h| bolsa.mochila.get(&objeto_en(&bolsa, *h, &catalogos)?)).filter(|o| se_bebe(o.grupo, o.numero));
             if let (Some(o), Some(p)) = (o, a.bypass_change_detection().pociones.get_mut(i)) {
                 let nuevo = Some((o.numero, o.nivel));

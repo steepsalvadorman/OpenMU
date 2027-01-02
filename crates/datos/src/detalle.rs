@@ -10,10 +10,12 @@ mod calculo;
 mod mascota;
 mod etiqueta;
 mod precio;
+mod trabas;
 pub use calculo::{Calculo, Equipo};
 pub use etiqueta::Etiqueta;
 pub use mascota::Mascota;
 pub use precio::{Trato, con_comas};
+pub use trabas::{Manejo, arregla_fenrir, cuantos, impide, joya_vale, se_juntan, se_usa, tinte, valioso};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};

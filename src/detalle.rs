@@ -110,7 +110,7 @@ pub struct Contador<'w, 's> {
     heroe: Query<'w, 's, &'static Jugador, With<Heroe>>,
 }
 
-fn ejemplar(o: &Objeto) -> Ejemplar {
+pub fn ejemplar(o: &Objeto) -> Ejemplar {
     Ejemplar {
         grupo: o.grupo,
         numero: o.numero,
@@ -193,6 +193,11 @@ impl Contador<'_, '_> {
             Some(o) => self.con_consulta(false, |c| self.tablas.0.etiqueta(&ejemplar(o), c)),
             None => Some(self.tablas.0.etiqueta_de_zen(s.zen)),
         }
+    }
+
+    /// Lo que vale un objeto.
+    pub fn valor(&self, o: &Objeto, para: Trato) -> i64 {
+        self.catalogos.objetos.objeto(o.grupo, o.numero).map_or(0, |t| self.con_consulta(false, |c| self.tablas.0.precio(&ejemplar(o), t, para, c)))
     }
 
     /// Lo que costaria repararlo todo, lo puesto y lo guardado.
@@ -333,7 +338,8 @@ fn mirar(
     mut detalle: Cuadro,
 ) {
     let (Ok((h, ..)), Ok((e, mut d, mut n, mut v))) = (huecos.get(sobre.entity), detalle.single_mut()) else { return };
-    let Some(lineas) = contador.de_hueco(*h) else {
+    // Con algo en la mano solo se cuenta lo que se lleva puesto.
+    let Some(lineas) = contador.de_hueco(*h).filter(|_| !contador.bolsa.lleva() || (h.0 == Almacen::Mochila && h.1 < PUESTOS)) else {
         n.display = Display::None;
         return;
     };

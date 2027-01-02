@@ -52,8 +52,14 @@ def apodo(n):
 
 def del_juego():
     """Cada nombre entre comillas dentro de un txt(...) o un con(...)."""
-    for f in (AQUI.parent / "src").glob("*.rs"):
+    for f in (AQUI.parent / "src").rglob("*.rs"):
         yield from re.findall(r'\b(?:txt|con)\(\s*"(\w+)"', f.read_text())
+
+
+def sueltos(conocidos):
+    """Los nombres de frases que se eligen de una lista o de una condicion antes de llegar a txt()."""
+    for f in (AQUI.parent / "src").rglob("*.rs"):
+        yield from (n for n in re.findall(r'"([A-Z]\w{2,})"', f.read_text()) if n in conocidos)
 
 
 def leer(idioma):
@@ -63,7 +69,7 @@ def leer(idioma):
 
 if __name__ == "__main__":
     en, es = leer("en"), leer("es")
-    NOMBRES = sorted({*NOMBRES, *del_juego()})
+    NOMBRES = sorted({*NOMBRES, *del_juego(), *sueltos(en)})
     faltan = [n for n in NOMBRES if n not in en]
     if faltan:
         raise SystemExit(f"no estan: {faltan}")

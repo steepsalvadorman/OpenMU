@@ -9,7 +9,7 @@ use bevy::{
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     ecs::system::SystemParam,
     prelude::*,
-    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat, TextureUsages},
+    render::render_resource::{AsBindGroup, BlendState, Extent3d, RenderPipelineDescriptor, TextureDimension, TextureFormat, TextureUsages},
     shader::ShaderRef,
 };
 use std::collections::{HashMap, VecDeque};
@@ -43,6 +43,13 @@ pub struct Dibujo {
 impl UiMaterial for Dibujo {
     fn fragment_shader() -> ShaderRef {
         "embedded://mu_rust/icono.wesl".into()
+    }
+
+    /// Lo opaco tapa y lo que es solo luz se suma.
+    fn specialize(descriptor: &mut RenderPipelineDescriptor, _: UiMaterialKey<Self>) {
+        for t in descriptor.fragment.iter_mut().flat_map(|f| f.targets.iter_mut().flatten()) {
+            t.blend = Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+        }
     }
 }
 
