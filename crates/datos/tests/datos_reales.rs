@@ -35,7 +35,8 @@ fn modelo(carpeta: u16, tipo: u8) -> Option<PathBuf> {
 #[test]
 fn todos_los_mapas_se_cargan() {
     let lugares = catalogo::lugares(&datos(), "es").unwrap();
-    assert_eq!(lugares.len(), 44);
+    // Los 44 de la lista, la entrada y la eleccion de personaje.
+    assert_eq!(lugares.len(), 46);
     let falta = lugares.iter().find(|l| l.carpeta == SIN_CARPETA).unwrap();
     assert!(matches!(Mapa::cargar(&datos(), SIN_CARPETA, falta.tipos_objeto), Err(Error::Falta(_))));
     for (l, m) in mapas() {

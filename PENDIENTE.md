@@ -24,8 +24,11 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [x] Los tejados desaparecen al entrar en una casa
 - [x] Baúl con su clave, su tarifa y su zen; comercio, con el aviso de que algo ha empeorado; y la mezcla del Duende del caos, con la receta calculada aquí. Comparados con el original
 - [x] Manejo de los objetos: se cogen por donde se pulsa, las casillas se colorean, y el botón derecho guarda, vende, ofrece, usa, pone o tira según la ventana, con lo que el original no deja hacer
-- [x] Menús del Entrenador y del Duende, y los iconos de lo que se está rompiendo, comparados. Sin comparar: los de Elpis, las semillas, Lahap y los puntos, las barras del cuervo y de la invocación, y la cuenta de flechas
-- [ ] Ventanas que faltan por comparar: tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
+- [x] Menús del Entrenador y del Duende, y los iconos de lo que se está rompiendo, comparados. Sin comparar: los de Elpis y los puntos, las barras del cuervo y de la invocación, y la cuenta de flechas
+- [x] La entrada: el paseo de la cámara por la fortaleza, el logotipo, los grupos y servidores con su barra, la cuenta, los avisos y el menú de Esc. La selección: la puerta oscura, los globos, la luz y la aurora del elegido, crear con las siete caras animadas y borrar con clave. Comparadas con el original
+- [x] También comparadas: tienda personal, crear gremio, amigos, menú del sistema, Lahap, semillas y Osbourne
+- [ ] De la entrada faltan los créditos y la pantalla de carga con su barra. La sombra de los personajes en la selección es algo más corta que la del original
+- [ ] Ventanas que faltan por comparar: cartas, chat y opciones (la del original tiene muchas más)
 - [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
 - [x] Comparados con el original 25 puntos de 18 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra (2), Atlans (3), Torre perdida (2), Arena, Tarkán (2), Ícaro, Aída (2), Kanturu (3), Ruinas de Kanturu, Elveland (2), Pantano, Raklion y Karutan
 - [x] Cómo se dibuja cada objeto (reflejos, mallas que suman luz, las que corren y las que laten) y lo que sueltan 241 monstruos también salen del código traducido; los rayos y estelas (`CreateJoint`), igual
@@ -60,11 +63,11 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [ ] Árbol maestro: 289 habilidades (`master_level`)
 - [x] El gesto de cada habilidad, y el Nova que se carga con el botón apretado
 - [ ] El tiempo de espera de cada habilidad
-- [ ] Borrar personaje, y selección de servidor
+- [x] Borrar personaje, y selección de servidor
 
 ## 2. Pantallas (fase 4): 36 de 113 conectadas
 
-- [ ] Uso diario: `item_explanation`, `pet_info`, `command_window`, `quick_command`, `help_window`, `server_select`, `map_name`
+- [ ] Uso diario: `item_explanation`, `pet_info`, `command_window`, `quick_command`, `help_window`, `map_name`
 - [ ] Eventos: `blood_castle_*`, `devil_square_enter`, `chaos_castle_time`, `cursed_temple_*`, `doppelganger_*`, `empire_guardian_*`, `kanturu_*`, `crywolf`
 - [ ] Asedio y duelos: `siege_warfare`, `castle_window`, `guard_window`, `gate_switch`, `gateman`, `catapult`, `duel_*`
 - [ ] Tienda del juego: `in_game_shop`, `igs_*`. Gens: `gens_ranking`. MU Helper: `mu_helper_*`
@@ -78,7 +81,7 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [x] El cuervo oscuro: vuela, se posa en la ciudad, embiste, dispara y obedece sus cuatro órdenes (en la barra, o con Alt y de 1 a 4). Sin comparar: el ataque a varios y las plumas de los niveles 20 y 40
 - [x] Capas de tela con movimiento, y la melena del señor oscuro
 - [ ] Adornos del +15 y el brillo de pantalla del original
-- [ ] La escena de selección de personaje
+- [x] La escena de selección de personaje
 
 ## 4. Mapas y eventos (fase 6)
 

@@ -31,6 +31,10 @@ pub enum Disposicion {
     AlphaTileFirst,
 }
 
+/// La carpeta de la escena donde se escribe la cuenta, y la de elegir personaje.
+pub const ENTRADA: u16 = 74;
+pub const PERSONAJES: u16 = 75;
+
 /// Una carpeta `World<n>` con sus archivos.
 #[derive(Clone, Debug)]
 pub struct Lugar {
@@ -66,6 +70,10 @@ pub fn lugares(datos: &Path, idioma: &str) -> Result<Vec<Lugar>, Error> {
                 .mapas
                 .push(m);
         }
+    }
+    // Las escenas de antes del mundo no estan en la lista, pero tienen su carpeta como cualquier mapa.
+    for (carpeta, mapa) in [(ENTRADA, 73), (PERSONAJES, 74)] {
+        lugares.entry(carpeta).or_insert_with(|| Lugar { carpeta, mapas: vec![mapa], nombre: String::new(), tipos_objeto: 160, ext_tiles: 16, disposicion: Disposicion::Classic });
     }
     Ok(lugares.into_values().collect())
 }

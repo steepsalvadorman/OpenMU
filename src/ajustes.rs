@@ -23,11 +23,14 @@ pub struct Ajustes {
     pub calidad: Calidad,
     pub completa: bool,
     pub idioma: Idioma,
+    /// Si se guarda la cuenta entre una vez y otra, y la que es.
+    pub recordar: bool,
+    pub cuenta: String,
 }
 
 impl Default for Ajustes {
     fn default() -> Self {
-        Self { sonido: 6, musica: 4, calidad: Calidad::Alta, completa: false, idioma: Idioma::default() }
+        Self { sonido: 6, musica: 4, calidad: Calidad::Alta, completa: false, idioma: Idioma::default(), recordar: false, cuenta: String::new() }
     }
 }
 
@@ -37,6 +40,39 @@ pub fn carpeta() -> Option<PathBuf> {
     // En Windows, `%APPDATA%`; en Linux, `~/.config` si no se dice otra.
     let base = if cfg!(windows) { de("APPDATA") } else { de("XDG_CONFIG_HOME").or_else(|| Some(de("HOME")?.join(".config"))) };
     Some(base?.join("mu-rust"))
+}
+
+/// Donde va la clave de la cuenta, si el jugador pide que se recuerde. Aparte de los ajustes, y solo la puede leer el.
+fn archivo_clave() -> Option<PathBuf> {
+    Some(carpeta()?.join("clave.txt"))
+}
+
+pub fn leer_clave() -> Option<String> {
+    std::fs::read_to_string(archivo_clave()?).ok().filter(|c| !c.is_empty())
+}
+
+/// Sin clave, olvida la que hubiera.
+pub fn guardar_clave(clave: Option<&str>) {
+    let Some(a) = archivo_clave() else { return };
+    let Some(clave) = clave else {
+        // Si no habia ninguna, no hay nada que borrar.
+        let _ = std::fs::remove_file(a);
+        return;
+    };
+    let escribir = || -> std::io::Result<()> {
+        use std::io::Write;
+        if let Some(d) = a.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        let mut como = std::fs::OpenOptions::new();
+        como.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut como, 0o600);
+        como.open(&a)?.write_all(clave.as_bytes())
+    };
+    if let Err(e) = escribir() {
+        warn!("No se pudo guardar la clave: {e}");
+    }
 }
 
 fn archivo() -> Option<PathBuf> {
@@ -159,7 +195,7 @@ mod pruebas {
 
     #[test]
     fn cada_ajuste_da_la_vuelta() {
-        let inicio = Ajustes { sonido: 6, musica: 0, calidad: Calidad::Alta, completa: false, idioma: Idioma::Espanol };
+        let inicio = Ajustes { sonido: 6, musica: 0, calidad: Calidad::Alta, completa: false, idioma: Idioma::Espanol, ..Ajustes::default() };
         for (n, vueltas) in [(0, 6), (1, 6), (2, 3), (3, 2), (4, 2)] {
             let mut a = inicio.clone();
             (0..vueltas).for_each(|_| a.girar(n));

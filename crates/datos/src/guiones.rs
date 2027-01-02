@@ -1426,6 +1426,9 @@ pub struct Tipos {
     pub golpe_oscuro: i32,
     /// El brillo de lo que hay en el suelo.
     pub destello: i32,
+    /// Lo que flota y lo que gira bajo el personaje elegido, antes de entrar.
+    pub elegido: i32,
+    pub aurora: i32,
 }
 
 #[derive(Deserialize)]

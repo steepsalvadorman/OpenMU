@@ -77,6 +77,11 @@ pub fn escala(c: Clase) -> f32 {
     }
 }
 
+/// Lo que mide una clase mientras se elige personaje.
+pub fn escala_en_fila(c: Clase) -> f32 {
+    if c == Clase::Luchador { 1.35 } else { 1.2 }
+}
+
 /// El cuerpo sin ropa de una clase.
 fn cuerpo(parte: &str, c: Clase, grado: u8) -> String {
     let n = c as u8 + 1;

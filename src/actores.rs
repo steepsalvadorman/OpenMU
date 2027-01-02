@@ -29,7 +29,7 @@ pub struct Actor {
     pub giro: f32,
     /// Segundos que lleva andando fuera de la ciudad.
     andando: f32,
-    /// Esta en la seleccion de personaje: se ve con su montura aunque el lugar sea seguro.
+    /// Espera en el escenario de elegir personaje: siempre a la misma altura, y su montura es mas grande.
     pub posa: bool,
     pub estado: Estado,
 }
@@ -278,7 +278,7 @@ fn caminar(
             a.camino.pop_front();
         }
         let monstruo = criatura.and_then(|c| catalogos.monstruos.de(c.numero));
-        let mut lugar = pos(a.pos.x, a.pos.y, mapa.altura(a.pos.x, a.pos.y) + monstruo.map_or(0.0, |m| m.altura));
+        let mut lugar = pos(a.pos.x, a.pos.y, if a.posa { crate::escenas::PISO } else { mapa.altura(a.pos.x, a.pos.y) + monstruo.map_or(0.0, |m| m.altura) });
         if jugador.is_some_and(|j| vestuario::vuela(&j.aspecto, estado)) {
             lugar.y += 0.3;
         }
@@ -338,12 +338,13 @@ fn cabalgar(
         }
         if let Some(m) = quiere {
             // El jinete tiene la escala de su clase, que aqui no cuenta.
-            let clase = vestuario::escala(vestuario::clase(j.aspecto.clase).0);
+            let clase = if a.posa { vestuario::escala_en_fila(vestuario::clase(j.aspecto.clase).0) } else { vestuario::escala(vestuario::clase(j.aspecto.clase).0) };
+            let suya = if a.posa { 1.2 } else { m.escala };
             commands.spawn((
                 Bestia,
                 Figurante { esqueleto: m.archivo.to_owned(), ..default() },
                 m.gesto,
-                Transform { translation: Vec3::NEG_Y * m.baja / clase, scale: Vec3::splat(m.escala / clase), ..default() },
+                Transform { translation: Vec3::NEG_Y * m.baja / clase, scale: Vec3::splat(suya / clase), ..default() },
                 Visibility::default(),
                 ChildOf(e),
             ));

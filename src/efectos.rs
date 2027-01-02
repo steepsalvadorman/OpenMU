@@ -15,7 +15,7 @@ use bevy::{
     render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, CompareFunction, Face, RenderPipelineDescriptor, SpecializedMeshPipelineError},
     shader::ShaderRef,
 };
-use mu_datos::{objetos::Arma, Figura, Mapa, Textura, guiones::{Aro, Brillo, Calca, De, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEfecto, NaceEstela, NaceRastro, Pasada, TRAMO, guiones, matriz, rotar}, mapa::CASILLA, textura::Marcas};
+use mu_datos::{catalogo::{ENTRADA, PERSONAJES}, objetos::Arma, Figura, Mapa, Textura, guiones::{Aro, Brillo, Calca, De, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEfecto, NaceEstela, NaceRastro, Pasada, TRAMO, guiones, matriz, rotar}, mapa::CASILLA, textura::Marcas};
 use mu_red::{Aspecto, Puesto};
 use std::{collections::{HashMap, HashSet, VecDeque}, path::{Path, PathBuf}, sync::Arc};
 
@@ -51,6 +51,8 @@ pub struct Sueltos {
     pub cargas: Vec<(Entity, u8)>,
     /// Las mejoras y los males que se ponen y se quitan.
     pub mejoras: Vec<(Entity, u8, bool)>,
+    /// Lo que se pinta en el suelo durante este fotograma, sumando su luz.
+    pub calcas: Vec<Calca>,
 }
 
 /// Las ordenes `efecto`, `particula` y `junta`, con el tipo y la variante: nacen en el heroe, como `spawn-effect`.
@@ -1080,7 +1082,10 @@ fn vivir(
     // Dos horas caben sin perder milesimas.
     e.reloj = (e.reloj + tiempo.delta_secs()) % 7200.0;
     let (camara, ojo) = *camara;
-    let centro = heroe.iter().next().map_or(ojo.translation() - crate::camara::MIRA.normalize() * 13.0, |h| h.translation);
+    // En los escenarios de antes del mundo no hay heroe, y se ve hasta el cielo del fondo.
+    let escenario = [ENTRADA, PERSONAJES].contains(&terreno.lugar.carpeta);
+    let lejos = if escenario { 120.0 } else { LEJOS };
+    let centro = heroe.iter().next().map_or(ojo.translation() - if escenario { Vec3::ZERO } else { crate::camara::MIRA.normalize() * 13.0 }, |h| h.translation);
     let yo = en_mu(centro);
     let [hx, hy, _] = yo;
     let casilla = Vec2::new(hx, hy) / CASILLA;
@@ -1141,7 +1146,7 @@ fn vivir(
 
     // Los objetos: lo que hacen siempre y lo que sueltan cuando se ven.
     for (i, (cosa, suyo)) in e.cosas.iter().zip(&mut e.suyas).enumerate() {
-        if cosa.casilla.distance_squared(casilla) > LEJOS * LEJOS {
+        if cosa.casilla.distance_squared(casilla) > lejos * lejos {
             poner(suyo, o.se_ve, [0.0]);
             continue;
         }
@@ -1673,6 +1678,7 @@ fn vivir(
     }
     let Escena { calcas, aros, .. } = escena;
     (e.calcas, e.aros) = (calcas, aros);
+    e.calcas.extend(sueltos.calcas.drain(..).map(|c| (c, SUMA)));
     let mut numeradas = vec![];
     e.retratos.clear();
     for (forma, lugar, momento, hechas) in pedidos {

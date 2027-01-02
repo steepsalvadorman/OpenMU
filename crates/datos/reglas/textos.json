@@ -71,9 +71,17 @@
   "es": "De nuevo",
   "en": "Again"
  },
+ "Agility": {
+  "es": "Agilidad",
+  "en": "Agility"
+ },
  "AllItemTrading": {
   "es": "Todo el comercio de artículos",
   "en": "All item trading"
+ },
+ "AllRightsReserved": {
+  "es": "Reservados todos los derechos.",
+  "en": " All Rights Reserved."
  },
  "Alliance": {
   "es": "Alianza",
@@ -263,6 +271,10 @@
   "es": "adiós",
   "en": "bye"
  },
+ "CCopyright2001Webzen": {
+  "es": "(c) Copyright 2001 Webzen",
+  "en": "(c) Copyright 2001 Webzen"
+ },
  "CanBeEquippedByS": {
   "es": "Puede ser equipado con %s",
   "en": "Can be equipped by %s"
@@ -363,9 +375,17 @@
   "es": "Personaje (C)",
   "en": "Character (C)"
  },
+ "CharacterWasDeletedSuccessfully": {
+  "es": "El personaje fue eliminado exitosamente.",
+  "en": "Character was deleted successfully."
+ },
  "CharismaRequirementD": {
   "es": "Requisito de carisma: %d",
   "en": "Charisma Requirement: %d"
+ },
+ "CharismaticCharacterThatCanCommandThe": {
+  "es": "Personaje carismático que puede comandar las tropas y manejar el espíritu oscuro y el caballo oscuro.",
+  "en": "Charismatic character that can command the troops and handle the Dark spirit and Dark horse."
  },
  "Chat": {
   "es": "Charlar",
@@ -479,13 +499,25 @@
   "es": "Dominio",
   "en": "Command"
  },
+ "Commoner": {
+  "es": "Plebeyo",
+  "en": "Commoner"
+ },
  "CompleteSecromicon": {
   "es": "Secromicón completo",
   "en": "Complete Secromicon"
  },
+ "ComplexCharacterThatHasACharacteristics": {
+  "es": "Personaje complejo que tiene características del Caballero Oscuro y del Mago Oscuro. Domina el combate a corta distancia y puede comandar hechizos libremente.",
+  "en": "Complex character that has a characteristics of the Dark knight and Dark wizard. Master in a close-range combat and can command spells freely."
+ },
  "CondorSFeather": {
   "es": "pluma de cóndor",
   "en": "Condor's feather"
+ },
+ "Connect": {
+  "es": "Conectar",
+  "en": "Connect"
  },
  "ConnectingToTheServer": {
   "es": "Conexión al servidor",
@@ -827,13 +859,13 @@
   "es": "Elpis",
   "en": "Elpis"
  },
+ "Energy": {
+  "es": "Energía",
+  "en": "Energy"
+ },
  "EnjoyTheGame": {
   "es": "disfruta el juego",
   "en": "enjoy the game"
- },
- "Enter": {
-  "es": "Ingresar",
-  "en": "Enter"
  },
  "EnterAllianceOrGuildAlliance": {
   "es": "Ingrese /alliance o alianza de gremio",
@@ -862,6 +894,14 @@
  "EnterTheIDOfTheFriendYouDLikeToAdd": {
   "es": "Ingresa el ID del amigo que deseas agregar",
   "en": "Enter the ID of the friend you'd like to add"
+ },
+ "EnterYourAccount": {
+  "es": "Ingresa tu cuenta",
+  "en": "Enter your account"
+ },
+ "EnterYourPassword": {
+  "es": "Introduce tu contraseña",
+  "en": "Enter your password"
  },
  "EnterYourWEBZENCOMPassword": {
   "es": "Ingrese su contraseña de WEBZEN.COM.",
@@ -902,6 +942,10 @@
  "ExclusiveEditionOnlyGivenToMUHeroes": {
   "es": "Edición exclusiva solo para MU Heroes",
   "en": "Exclusive edition only given to MU Heroes"
+ },
+ "Exit": {
+  "es": "Salida",
+  "en": "Exit"
  },
  "ExitGame": {
   "es": "Salir del juego",
@@ -1203,6 +1247,10 @@
   "es": "en caso de que falles",
   "en": "in case you fail on"
  },
+ "IncorrectCharacterNameWasEnteredOrSameCharacterNameExists": {
+  "es": "Se ingresó un nombre de personaje incorrecto o existe el mismo nombre de personaje.",
+  "en": "Incorrect character name was entered or same character name exists."
+ },
  "IncorrectItem": {
   "es": "Artículo incorrecto",
   "en": "Incorrect item"
@@ -1323,10 +1371,6 @@
   "es": "Aumentar daño mágico +%d%%",
   "en": "Increase Wizardry Dmg +%d%%"
  },
- "InvalidCharacterName": {
-  "es": "Nombre de personaje no válido",
-  "en": "Invalid character name"
- },
  "Inventory": {
   "es": "Inventario",
   "en": "Inventory"
@@ -1427,6 +1471,18 @@
   "es": "Golpe mortal (Maná: %d)",
   "en": "Killing Blow (Mana: %d)"
  },
+ "KingdomOfElvesDescendantsOfNoria": {
+  "es": "Reino de los elfos, descendientes de Noria. Un maestro de las flechas y los arcos y dirige varios hechizos.",
+  "en": "Kingdom of elves, descendants of Noria. A master of arrows and bows and commands various spells."
+ },
+ "KingdomOfKnightsDescendantOfLorencia": {
+  "es": "Reino de los caballeros, descendiente de Lorencia. Con una fuerza poderosa y un manejo de la espada, puede manejar la mayoría de las armas de corto alcance.",
+  "en": "Kingdom of knights, descendant of Lorencia. With a powerful strength and swordsmanship he can handle most of the close-range weapons."
+ },
+ "KingdomOfWizardsDescendantOfArka": {
+  "es": "Reino de los magos, descendiente de Arka. Tiene una condición física inferior pero tiene un poder enorme y puede ordenar hechizos de ataque libremente.",
+  "en": "Kingdom of wizards, descendant of Arka. He has a inferior physical condition but has a enormous power and can command attacking spells freely."
+ },
  "KnightSpecificSkill": {
   "es": "Habilidad específica del caballero",
   "en": "Knight specific skill"
@@ -1438,6 +1494,10 @@
  "Leave": {
   "es": "Dejar",
   "en": "Leave"
+ },
+ "LegitimateBearersOfTheKarutanRoyal": {
+  "es": "Portadores legítimos de los Caballeros Reales Karutan y artistas marciales de gran fuerza física. También ayudan a otros miembros del grupo emitiendo beneficios subsidiarios.",
+  "en": "Legitimate bearers of the Karutan Royal Knights and martial artists of great physical strength. They also help other party memgers by casting subsidiary buffs."
  },
  "LessThan1Minutes": {
   "es": "Menos de 1 minutos",
@@ -1490,6 +1550,10 @@
  "LoginRememberUsername": {
   "es": "Remember Username",
   "en": "Remember Username"
+ },
+ "LoginTrustWarning": {
+  "es": "Only save the password on a PC you trust.",
+  "en": "Only save the password on a PC you trust."
  },
  "LongSpearSkillManaD": {
   "es": "Habilidad de lanza larga (mana:%d)",
@@ -1570,6 +1634,10 @@
  "Members": {
   "es": "Miembros",
   "en": "Members"
+ },
+ "Menu": {
+  "es": "Menu",
+  "en": "Menu"
  },
  "MenuU": {
   "es": "Menú (U)",
@@ -1883,6 +1951,10 @@
   "es": "Habilidad Tormenta de plasma (Mana:%d)",
   "en": "Plasma storm skill (Mana:%d)"
  },
+ "PleaseCheckOnHttpMuonlineWebzenComSite": {
+  "es": "Consulte el sitio http://muonline.webzen.com",
+  "en": "Please check on http://muonline.webzen.com site"
+ },
  "PleaseCheckWhetherTheItemIs": {
   "es": "Por favor verifique si el artículo es",
   "en": "Please check whether the item is"
@@ -1906,6 +1978,10 @@
  "PleaseVerify": {
   "es": "Por favor verifique.",
   "en": "Please verify."
+ },
+ "PleaseWait": {
+  "es": "Espere por favor",
+  "en": "Please wait"
  },
  "PointD": {
   "es": "Punto: %d",
@@ -1986,6 +2062,10 @@
  "Receiver": {
   "es": "Receptor:",
   "en": "Receiver:"
+ },
+ "Reconnect": {
+  "es": "Reconnect",
+  "en": "Reconnect"
  },
  "Refine": {
   "es": "Refinar",
@@ -2399,6 +2479,14 @@
   "es": "Almacenar",
   "en": "Store"
  },
+ "Strength": {
+  "es": "Fortaleza",
+  "en": "Strength"
+ },
+ "StrongMentalityAndExcellentInsightCreates": {
+  "es": "Una mentalidad fuerte y una visión excelente crean el hechizo de maldición más poderoso. Además, este objeto atrae a los invocadores de otro mundo y utiliza la hechicería perjudicial contra ellos.",
+  "en": "Strong mentality and excellent insight creates the most powerful curse spell. Also this item pulls out another world summoners and use the detrimental sorcery against them."
+ },
  "SummonedMonsterHP": {
   "es": "HP del monstruo invocado",
   "en": "Summoned Monster HP"
@@ -2414,6 +2502,10 @@
  "SystemEsc": {
   "es": "Sistema (Esc)",
   "en": "System (Esc)"
+ },
+ "SystemMenu": {
+  "es": "Menú del sistema",
+  "en": "System Menu"
  },
  "TaxRateDChangedInRealTime": {
   "es": "Tasa impositiva: %d%% (cambiada en tiempo real)",
@@ -2434,6 +2526,10 @@
  "TheAppliedEquipmentsCannotBeReset": {
   "es": "Los equipos aplicados no se pueden restablecer.",
   "en": "The applied equipments cannot be reset."
+ },
+ "TheCharacterIsItemBlocked": {
+  "es": "El personaje está bloqueado.",
+  "en": "The character is item blocked"
  },
  "TheFriendSStatusWillBe": {
   "es": "El estado del amigo se mostrará como [Sin conexión] hasta que ambas partes estén registradas como amigos.",
@@ -2551,6 +2647,14 @@
   "es": "Esta cuenta está bloqueada",
   "en": "This account is blocked"
  },
+ "ThisAccountIsItemBlocked": {
+  "es": "Esta cuenta está bloqueada.",
+  "en": "This account is item blocked."
+ },
+ "ThisIsABlockedCharacter": {
+  "es": "Este es un personaje bloqueado.",
+  "en": "This is a blocked character"
+ },
  "ThisIsMoreThanTheValueOfYourResettablePoints": {
   "es": "Esto es más que el valor de sus puntos reajustables.",
   "en": "This is more than the value of your resettable points."
@@ -2635,6 +2739,10 @@
   "es": "varias joyas.",
   "en": "various jewels."
  },
+ "VerS": {
+  "es": "Ver %s",
+  "en": "Ver %s"
+ },
  "VerifyNewPassword": {
   "es": "Verificar nueva contraseña",
   "en": "Verify new password"
@@ -2646,6 +2754,10 @@
  "Victory": {
   "es": "Victoria",
   "en": "Victory"
+ },
+ "Vitality": {
+  "es": "Vitalidad",
+  "en": "Vitality"
  },
  "WarehouseLockUnlock": {
   "es": "Bloqueo/desbloqueo del almacén",
@@ -2735,6 +2847,10 @@
   "es": "Me gustaría comerciar con usted.",
   "en": "would like to trade with you."
  },
+ "WouldYouLikeToDeleteSCharacter": {
+  "es": "¿Le gustaría eliminar el carácter %s?",
+  "en": "Would you like to delete %s character?"
+ },
  "WouldYouLikeToMoveToTheSantaSVillage": {
   "es": "¿Te gustaría mudarte al Pueblo de Papá Noel?",
   "en": "Would you like to move to the Santa's Village?"
@@ -2767,6 +2883,10 @@
   "es": "Ya estás en un gremio.",
   "en": "You are already in a guild."
  },
+ "YouAreDisconnectedFromTheServer": {
+  "es": "Estás desconectado del servidor.",
+  "en": "You are disconnected from the server."
+ },
  "YouAreLackOfSItems": {
   "es": "Te faltan artículos %s.",
   "en": "You are lack of %s items."
@@ -2790,6 +2910,10 @@
  "YouCanShareMoreExpWith": {
   "es": "Puedes compartir más Exp con",
   "en": "You can share more Exp with"
+ },
+ "YouCanTDeleteTheCharacterThatBelongsToTheGuild": {
+  "es": "No puedes eliminar el personaje que pertenece al gremio.",
+  "en": "You can't delete the character that belongs to the guild"
  },
  "YouCannotApplyTheSameTypeOfSphere": {
   "es": "No se puede aplicar el mismo tipo de Esfera.",

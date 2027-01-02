@@ -26,6 +26,7 @@ mod efectos;
 mod fauna;
 mod ejes;
 mod entrada;
+mod escenas;
 mod estados;
 mod figuras;
 mod gremio;
@@ -101,7 +102,7 @@ fn leer_servidor(texto: &str) -> Option<mundo::Servidor> {
         Some((d, p)) => (d, p.trim().parse().ok()?),
         None => (l, mu_red::sesion::PUERTO),
     };
-    Some(mundo::Servidor { direccion: direccion.trim().to_owned(), puerto })
+    Some(mundo::Servidor { direccion: direccion.trim().to_owned(), puerto, numero: None })
 }
 
 /// Lo que pasa en el juego tambien queda en un archivo: sin consola, es lo unico que puede mandar un jugador.
@@ -153,11 +154,13 @@ fn main() -> AppExit {
     let servidor = mundo::Servidor {
         direccion: valor("--servidor").cloned().or_else(|| Some(escrito.as_ref()?.direccion.clone())).unwrap_or_else(|| "localhost".into()),
         puerto: valor("--puerto").and_then(|p| p.parse().ok()).or_else(|| Some(escrito?.puerto)).unwrap_or(mu_red::sesion::PUERTO),
+        numero: None,
     };
     let automatico = mundo::Automatico {
         // La clave no va en la linea de ordenes, donde la veria cualquier programa.
         cuenta: valor("--cuenta").map(|c| (c.clone(), std::env::var("MU_CLAVE").unwrap_or_else(|_| c.clone()))),
         personaje: valor("--personaje").cloned(),
+        directo: valor("--cuenta").is_some() && valor("--personaje").is_some(),
     };
     let vsync = !argumentos.iter().any(|a| a == "--sin-vsync");
 
@@ -171,7 +174,7 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
-    let elegido = todos.iter().position(|l| l.mapas.iter().any(|&m| usize::from(m) == mapa)).unwrap_or(0);
+    let elegido = if sin_red || automatico.directo { todos.iter().position(|l| l.mapas.iter().any(|&m| usize::from(m) == mapa)) } else { todos.iter().position(|l| l.carpeta == mu_datos::catalogo::ENTRADA) };
 
     let mut app = App::new();
     if let Some(g) = valor("--guion") {
@@ -198,10 +201,10 @@ fn main() -> AppExit {
         .insert_resource(Interiores(interiores(&datos)))
         .insert_resource(Datos(datos))
         .insert_resource(opciones)
-        .insert_resource(mapas::Lugares { todos, elegido })
+        .insert_resource(mapas::Lugares { todos, elegido: elegido.unwrap_or(0) })
         .add_plugins((
             mundo::MundoPlugin,
-            entrada::EntradaPlugin,
+            (entrada::EntradaPlugin, escenas::EscenasPlugin),
             ventanas::VentanasPlugin,
             efectos::EfectosPlugin,
             fauna::FaunaPlugin,

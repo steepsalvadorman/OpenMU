@@ -33,8 +33,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fragmen
             // La suya ya lo llena: ni el suelo ni hacia donde mira cambian nada.
             color = vec4(color.rgb, color.a);
         } else {
-            let t = unpack4x8unorm(tinte).rgb;
-            color = vec4(color.rgb * (iluminar(t, in.world_normal) + select(vec3<f32>(0.0), t, tinte >= 0x1000000u)), color.a);
+            // Algunos reciben mas luz de la que cabe: la mitad va en la marca.
+            let t = unpack4x8unorm(tinte).rgb * select(1.0, 2.0, (tinte & 0x10000000u) != 0u);
+            color = vec4(color.rgb * (iluminar(t, in.world_normal) + select(vec3<f32>(0.0), t, (tinte & 0x1000000u) != 0u)), color.a);
         }
     }
     var out: FragmentOutput;

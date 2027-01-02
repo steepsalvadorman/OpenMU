@@ -214,7 +214,7 @@ fn partir(
 
 /// Los materiales del MU no conocen el sol: su luz es la que esta pintada en el suelo.
 pub fn mate() -> StandardMaterial {
-    StandardMaterial { unlit: true, fog_enabled: false, cull_mode: None, double_sided: true, ..default() }
+    StandardMaterial { unlit: true, cull_mode: None, double_sided: true, ..default() }
 }
 
 /// `DisableAlphaBlend` quita las caras de atras; lo que se recorta o se mezcla se ve por los dos lados.
@@ -225,6 +225,7 @@ pub fn caras(mezcla: AlphaMode) -> Option<bevy::render::render_resource::Face> {
 pub fn sumar_luz(m: &mut StandardMaterial) {
     m.alpha_mode = AlphaMode::Add;
     m.unlit = true;
+    m.fog_enabled = false;
 }
 
 fn llegar(

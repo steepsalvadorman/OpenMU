@@ -47,11 +47,13 @@ carpetas = {}
 for m in json.loads((RAIZ / "MuMain/src/bin/Data/Maps/Maps.json").read_text(encoding="utf-8"))["maps"]:
     for k in m["maps"]:
         carpetas[k] = m.get("filesFolder", k + 1)
+# La entrada y la eleccion de personaje, que no estan en la lista.
+carpetas |= {73: 74, 74: 75}
 
 ARCHIVOS = {
     "GMAida": [33], "GMBattleCastle": [30], "GMCryingWolf2nd": [35], "GMCrywolf1st": [34], "GMDoppelGanger1": [65],
     "GMDoppelGanger2": [66], "GMDoppelGanger3": [67], "GMDoppelGanger4": [68], "GMDuelArena": [64],
-    "GMEmpireGuardian1": [69], "GMEmpireGuardian2": [70], "GMEmpireGuardian3": [71], "GMEmpireGuardian4": [72],
+    "GMEmpireGuardian1": [69], "GMEmpireGuardian2": [70], "GMEmpireGuardian3": [71], "GMEmpireGuardian4": [72, 73, 74],
     "GMHellas": [24], "GMHuntingGround": [31], "GMKarutan1": [80, 81], "GMNewTown": [51], "GMSantaTown": [62],
     "GMSwampOfQuiet": [56], "GMUnitedMarketPlace": [79], "GM_Kanturu_1st": [37, 40], "GM_Kanturu_2nd": [38],
     "GM_Kanturu_3rd": [39], "GM_PK_Field": [63], "GM_Raklion": [57, 58],
@@ -130,7 +132,7 @@ def mundos_de(cond):
 PREDICADOS = {
     "IsNewMap73_74()": {73, 74}, "IsPKField()": {63}, "IsDoppelGanger1()": {65}, "IsDoppelGanger2()": {66},
     "IsDoppelGanger3()": {67}, "IsDoppelGanger4()": {68}, "IsEmpireGuardian1()": {69}, "IsEmpireGuardian2()": {70},
-    "IsEmpireGuardian3()": {71}, "IsEmpireGuardian4()": {72},
+    "IsEmpireGuardian3()": {71}, "IsEmpireGuardian4()": {72, 73, 74},
 }
 
 

@@ -162,7 +162,7 @@ fn textura_suelo(datos: &Path, l: &Lugar, t: u8) -> Option<(PathBuf, bool)> {
         (52, 2) => Some("AlphaTileGround01"),
         (40, 3) => Some("AlphaTileGround02"),
         (47, 4) => Some("AlphaTileGround03"),
-        (70..=73, 10) | (81 | 82, 12) => Some("AlphaTile01"),
+        (70..=75, 10) | (81 | 82, 12) => Some("AlphaTile01"),
         _ if l.disposicion == Disposicion::AlphaTileFirst && t == 14 => Some("AlphaTile01"),
         _ => None,
     };

@@ -8,8 +8,10 @@ use std::{collections::HashMap, path::{Path, PathBuf}};
 /// El tamano de letra normal, en unidades de la pantalla de 640x480.
 const LETRA: f32 = 8.125;
 
-/// Lo que vale un `rem` en las ventanas de la entrada, pensadas en pixeles de una pantalla de 1024x768.
-pub const PIXEL: f32 = 0.72;
+/// Lo que vale un pixel de una ventana de 1024x768: en ellos se miden las ventanas de la entrada.
+pub const PIXEL: f32 = 0.625;
+/// El de la barra de elegir personaje, que es de una de 800x600.
+const PIXEL_BARRA: f32 = 0.8;
 
 /// Una pieza con nombre de una pantalla, para que el juego ponga algo suyo en ella.
 #[derive(Component, Clone, Debug)]
@@ -63,12 +65,17 @@ struct Apretable {
 #[derive(Component)]
 pub struct HuecoIcono(pub &'static str, pub usize);
 
-/// Los dos aspectos de algo que cambia con el raton.
+/// Los aspectos de algo que cambia con el raton encima y al apretarlo.
 #[derive(Component)]
 struct Cambia {
     normal: Aspecto,
     encima: Aspecto,
+    pulsado: Aspecto,
 }
+
+/// El boton del raton esta apretado sobre el.
+#[derive(Component, Default, PartialEq)]
+struct Apretado(bool);
 
 /// Lo que puede cambiar sin volver a montar.
 #[derive(Clone, PartialEq, Default)]
@@ -77,6 +84,8 @@ struct Aspecto {
     imagen: Option<(Handle<Image>, Rect, Color)>,
     /// Los bordes que no se estiran: izquierda, derecha, arriba y abajo.
     bordes: Option<[f32; 4]>,
+    /// El color de sus letras.
+    letra: Option<Color>,
 }
 
 #[derive(Resource)]
@@ -139,6 +148,33 @@ fn unidades(c: &mut Caja, rem: f32, letra: f32, heredada: &str) {
     for h in &mut c.hijos {
         if let Contenido::Caja(h) = h {
             unidades(h, rem, letra, &propia);
+        }
+    }
+}
+
+/// Las pantallas que miden en pixeles de la ventana, y no en los de la pantalla de 640x480.
+fn encoger_pixeles(c: &mut Caja, pixel: f32) {
+    for v in c.estilo.values_mut().filter(|v| v.contains("px")) {
+        *v = sustituir(v, "px", pixel);
+    }
+    for h in &mut c.hijos {
+        if let Contenido::Caja(h) = h {
+            encoger_pixeles(h, pixel);
+        }
+    }
+}
+
+fn llenar(c: &mut Caja) {
+    if c.id == "panel" {
+        c.estilo.extend([("left", "0"), ("top", "0"), ("width", "100%"), ("height", "100%")].map(|(k, v)| (k.to_owned(), v.to_owned())));
+    }
+    // El retrato del que se crea esta escondido hasta que tiene su primera imagen, que aqui la pone el juego.
+    if c.id == "preview" {
+        c.estilo.remove("visibility");
+    }
+    for h in &mut c.hijos {
+        if let Contenido::Caja(h) = h {
+            llenar(h);
         }
     }
 }
@@ -291,7 +327,7 @@ fn largo(e: &Estilo, k: &str) -> Val {
 
 /// `1px 2px 3px 4px`, con sus formas cortas, y cada lado por separado.
 fn lados(e: &Estilo, k: &str, sufijo: &str) -> UiRect {
-    let corto: Vec<Val> = e.get(&format!("{k}{sufijo}")).map(|v| palabras(v).into_iter().filter_map(medida).collect()).unwrap_or_default();
+    let corto: Vec<Val> = e.get(&format!("{k}{sufijo}")).map(|v| palabras(v).into_iter().filter_map(|p| if p == "auto" { Some(Val::Auto) } else { medida(p) }).collect()).unwrap_or_default();
     let cero = Val::Px(0.0);
     let (t, r, b, l) = match *corto.as_slice() {
         [a] => (a, a, a, a),
@@ -491,6 +527,8 @@ struct Pintor<'a> {
     campos: u8,
     /// Lo que cabe en sus cuadros de texto, si son de una clave y si solo admiten cifras.
     escribir: (usize, bool, bool),
+    /// Los de la pantalla, para lo que ya llevan escrito sus cuadros.
+    datos: &'a Valor,
     listas: u8,
     /// Hasta donde se habia bajado en cada lista.
     bajadas: &'a HashMap<(&'static str, u8), f32>,
@@ -537,7 +575,14 @@ impl Pintor<'_> {
             bordes = Some([cx - tx, tx + tw - cx - cw, cy - ty, ty + ta - cy - ca]);
             imagen = self.recorte(&t).map(|(h, r)| (h, r, tinte));
         }
-        Aspecto { fondo, imagen, bordes }
+        // `tiled-box`: las nueve piezas de un marco, seguidas en la misma imagen.
+        let piezas: Vec<Recorte> = e.get("decorator").and_then(|d| d.split_once("tiled-box(")?.1.split_once(')')).map(|d| d.0.split(',').filter_map(|n| self.pantalla.hoja.recortes.get(n.trim()).cloned()).collect()).unwrap_or_default();
+        if let [primera, .., ultima] = piezas.as_slice() {
+            let ([ax, ay, aw, ah], [bx, by, bw, bh]) = (primera.caja, ultima.caja);
+            bordes = Some([aw, bw, ah, bh]);
+            imagen = self.recorte(&Recorte { caja: [ax, ay, bx + bw - ax, by + bh - ay], ..primera.clone() }).map(|(h, r)| (h, r, tinte));
+        }
+        Aspecto { fondo, imagen, bordes, letra: e.get("color").and_then(|c| color(c)) }
     }
 
     fn caja(&mut self, p: &mut ChildSpawnerCommands, c: &Caja) {
@@ -558,6 +603,10 @@ impl Pintor<'_> {
             Contenido::Caja(c) => en_linea(c),
         });
         let mut n = nodo(e, solo_texto);
+        // Un trozo de un renglon que solo dice donde va a lo ancho se queda en su renglon.
+        if c.etiqueta == "span" && n.position_type == PositionType::Absolute && (n.top, n.bottom) == (Val::Auto, Val::Auto) {
+            n.top = px(0);
+        }
         // Un texto solo se centra con sus margenes: ver `texto`.
         if solo_texto && c.hijos.len() == 1 && ["text-align", "white-space"].iter().zip(["center", "nowrap"]).all(|(k, v)| e.get(*k).is_some_and(|x| x == v)) && matches!(c.hijos.first(), Some(Contenido::Texto(_))) {
             n.justify_content = JustifyContent::default();
@@ -608,6 +657,21 @@ impl Pintor<'_> {
             });
             nuevo.insert(ImageNode { image: image.clone(), rect: Some(*rect), color: *color, image_mode, visual_box: VisualBox::BorderBox, flip_x, flip_y, ..default() });
         }
+        // `tiled-horizontal(izquierda, centro, derecha)`: los extremos guardan su forma y el centro llena lo demas.
+        if let Some(t) = e.get("decorator").and_then(|d| d.split_once("tiled-horizontal(")?.1.split_once(')')).map(|t| t.0.to_owned()) {
+            let trozos: Vec<_> = t.split(',').filter_map(|n| self.pantalla.hoja.recortes.get(n.trim()).cloned()).filter_map(|r| self.recorte(&r)).collect();
+            if let ([(ih, ir), (mh, mr), (dh, dr)], Val::Px(alto)) = (trozos.as_slice(), alto) {
+                let ancho = |r: &Rect| px(r.width() * alto / r.height().max(1.0));
+                let parte = |h: &Handle<Image>, r: &Rect, n: Node| {
+                    (ImageNode { image_mode: NodeImageMode::Stretch, ..ImageNode::new(h.clone()).with_rect(*r) }, Node { position_type: PositionType::Absolute, top: px(0), height: percent(100), ..n }, Pickable::IGNORE)
+                };
+                nuevo.with_children(|p| {
+                    p.spawn(parte(ih, ir, Node { left: px(0), width: ancho(ir), ..default() }));
+                    p.spawn(parte(mh, mr, Node { left: ancho(ir), right: ancho(dr), ..default() }));
+                    p.spawn(parte(dh, dr, Node { right: px(0), width: ancho(dr), ..default() }));
+                });
+            }
+        }
         if c.etiqueta == "img"
             && let Some(h) = c.atributo("src").filter(|s| !s.is_empty()).and_then(|s| archivo(&self.carpeta.join(s))).and_then(|r| self.figuras.textura(&r, self.imagenes))
         {
@@ -625,7 +689,15 @@ impl Pintor<'_> {
         if c.etiqueta == "input" && matches!(c.atributo("type"), Some("text" | "password")) {
             let secreto = c.atributo("type") == Some("password") || self.escribir.1;
             let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
-            crate::ventanas::campo(&mut nuevo, self.campos, self.escribir.0, secreto, c.atributo("value").unwrap_or_default(), LETRA, color);
+            // Lo que ya tenia escrito, y cuanto cabe: `username` y `max_username`.
+            let suyo = c.atributo("data-value").unwrap_or_default();
+            let escrito = match (c.atributo("value"), self.datos.campo(suyo)) {
+                (Some(v), _) => v.to_owned(),
+                (_, Valor::Texto(t)) => t.to_string(),
+                _ => String::new(),
+            };
+            let caben = if let Valor::Numero(n) = self.datos.campo(&format!("max_{suyo}")) { n as usize } else { self.escribir.0 };
+            crate::ventanas::campo(&mut nuevo, self.campos, caben, secreto, &escrito, LETRA, color);
             if self.escribir.2 {
                 nuevo.insert(EditableTextFilter::new(|c| c.is_ascii_digit()));
             }
@@ -655,6 +727,10 @@ impl Pintor<'_> {
         let (mut clic, sucesos) = (de("click"), de("mousedown"));
         // El unico que espera a soltar sin ser un clic es quitarse una mejora.
         clic.extend(de("mouseup"));
+        // A los de la barra de la entrada les pone el clic el propio juego.
+        if self.nombre == "login_main" && matches!(c.id.as_str(), "btn_menu" | "btn_credit") {
+            clic.push((c.id.clone(), vec![]));
+        }
         let (entra, sale) = (de("mouseover"), de("mouseout"));
         if sucesos.is_empty() && !(entra.is_empty() && sale.is_empty()) {
             nuevo.insert(Sobre { entra, sale, pantalla: self.nombre });
@@ -666,7 +742,9 @@ impl Pintor<'_> {
             nuevo.insert((Apretable { sucesos, pantalla: self.nombre, arrastra: c.sucesos.iter().any(|(n, _)| n == "mouseover") }, Tapa));
         }
         let apretable = c.sucesos.iter().any(|(n, _)| n == "mousedown");
-        let pulsable = !clic.is_empty();
+        // Lo que no se puede usar no responde.
+        let apagado = c.clases.iter().any(|x| x == "disabled") && e.get("pointer-events").is_some_and(|p| p == "none");
+        let pulsable = !clic.is_empty() && !apagado;
         if pulsable {
             nuevo.insert((Pulsable(clic, self.nombre), Tapa));
         } else if !apretable && e.get("pointer-events").is_some_and(|p| p == "none") {
@@ -674,11 +752,10 @@ impl Pintor<'_> {
         } else {
             nuevo.insert(Tapa);
         }
-        if let Some(x) = &c.encima {
-            let encima = self.aspecto(x);
-            if encima != normal {
-                nuevo.insert((Cambia { normal, encima }, Hovered::default()));
-            }
+        let encima = c.encima.as_ref().map_or_else(|| normal.clone(), |x| self.aspecto(x));
+        let pulsado = c.pulsado.as_ref().map_or_else(|| encima.clone(), |x| self.aspecto(x));
+        if encima != normal || pulsado != normal {
+            nuevo.insert((Cambia { normal, encima, pulsado }, Hovered::default(), Apretado::default()));
         }
         if let Some(l) = lista {
             nuevo.insert((Lista(l), ScrollPosition(Vec2::new(0.0, self.bajadas.get(&l).copied().unwrap_or(0.0)))));
@@ -779,8 +856,15 @@ fn montar(
         commands.entity(e).despawn_related::<Children>();
         let Some(p) = p else { continue };
         let (mut caja, avisos) = p.montar(&a.datos);
-        let rem = if caja.clases.iter().any(|c| c.starts_with("scene-")) { PIXEL } else { LETRA };
+        let rem = if caja.clases.iter().any(|c| c == "scene-bar-scale") { PIXEL_BARRA } else if caja.clases.iter().any(|c| c.starts_with("scene-")) { PIXEL } else { LETRA };
+        if a.nombre == "char_info_balloon" {
+            encoger_pixeles(&mut caja, PIXEL);
+        }
         unidades(&mut caja, rem, LETRA, "");
+        // El juego dice cuanto mide el marco de algunas: aqui lo dice el nodo en el que se abren.
+        if a.datos.campo("llena").es_cierto() {
+            llenar(&mut caja);
+        }
         flotar(&mut caja);
         for x in avisos {
             warn!("{}: {x}", a.nombre);
@@ -789,7 +873,7 @@ fn montar(
             Valor::Numero(n) => (n as usize, a.datos.campo("input_secret").es_cierto(), a.datos.campo("input_digits").es_cierto()),
             _ => (80, false, false),
         };
-        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, plano: plano.map_or(0, |z| z.0), celdas: 0, campos: 0, escribir, listas: 0, bajadas };
+        let mut pintor = Pintor { pantalla: p, carpeta: carpeta.join("themes").join(&*tema), nombre: a.nombre, figuras: figuras.bypass_change_detection(), imagenes: &mut imagenes, plano: plano.map_or(0, |z| z.0), celdas: 0, campos: 0, escribir, datos: &a.datos, listas: 0, bajadas };
         commands.entity(e).with_children(|h| if caja.id.is_empty() { caja.cajas().for_each(|c| pintor.caja(h, c)) } else { pintor.caja(h, &caja) });
     }
 }
@@ -882,9 +966,29 @@ fn encoger(mut commands: Commands, mut textos: Query<(Entity, &TextLayoutInfo, &
 #[derive(Resource, Default)]
 pub struct RuedaTomada(pub bool);
 
-fn resaltar(mut cambian: Query<(&Hovered, &Cambia, &mut BackgroundColor, Option<&mut ImageNode>), Changed<Hovered>>) {
-    for (h, c, mut f, i) in &mut cambian {
-        let a = if h.0 { &c.encima } else { &c.normal };
+fn resaltar(
+    botones: Res<ButtonInput<MouseButton>>,
+    mut cambian: Query<(Entity, Ref<Hovered>, &mut Apretado, &Cambia, &mut BackgroundColor, Option<&mut ImageNode>)>,
+    hijos: Query<&Children>,
+    mut letras: Query<&mut TextColor>,
+) {
+    for (e, h, mut apretado, c, mut f, i) in &mut cambian {
+        // Sigue apretado mientras no se suelte el boton, aunque se salga y vuelva a entrar.
+        let ahora = h.0 && botones.pressed(MouseButton::Left) && (apretado.0 || botones.just_pressed(MouseButton::Left));
+        if !h.is_changed() && !apretado.set_if_neq(Apretado(ahora)) {
+            continue;
+        }
+        apretado.set_if_neq(Apretado(ahora));
+        let a = if ahora { &c.pulsado } else if h.0 { &c.encima } else { &c.normal };
+        let suyos = [c.normal.letra, c.encima.letra, c.pulsado.letra];
+        if let Some(nueva) = a.letra.filter(|n| suyos.iter().flatten().any(|s| s != n)) {
+            // Solo las que toman su color de el.
+            for x in hijos.iter_descendants(e) {
+                if let Ok(mut l) = letras.get_mut(x) && suyos.contains(&Some(l.0)) {
+                    l.0 = nueva;
+                }
+            }
+        }
         f.0 = a.fondo;
         if let (Some(mut i), Some((imagen, rect, tinte))) = (i, &a.imagen) {
             (i.image, i.rect, i.color) = (imagen.clone(), Some(*rect), *tinte);

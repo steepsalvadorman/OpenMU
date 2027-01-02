@@ -45,6 +45,11 @@ impl Dibujo {
     pub fn luz(imagen: Handle<Image>, color: [f32; 3]) -> Self {
         Self { imagen, tinte: Vec3::from(color).extend(0.0) }
     }
+
+    /// Cambia el color de su luz.
+    pub fn iluminar(&mut self, color: [f32; 3]) {
+        self.tinte = Vec3::from(color).extend(self.tinte.w);
+    }
 }
 
 impl UiMaterial for Dibujo {

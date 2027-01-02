@@ -238,6 +238,11 @@ impl Dialogos {
     pub fn hay(&self) -> bool {
         !self.0.is_empty()
     }
+
+    /// Quita el de delante sin contestarlo.
+    pub fn cerrar(&mut self) {
+        self.0.pop_front();
+    }
 }
 
 #[derive(Component)]
@@ -251,7 +256,7 @@ impl Plugin for DialogosPlugin {
             // Antes que las demas ventanas, que tambien se cierran con Escape en este fotograma.
             .add_systems(PreUpdate, escape.after(bevy::input::InputSystems).run_if(in_state(Fase::Mundo)))
             .add_systems(OnExit(Fase::Mundo), |mut d: ResMut<Dialogos>| d.0.clear())
-            .add_systems(Update, (atender.run_if(resource_exists::<Red>), pintar.run_if(resource_changed::<Dialogos>), dibujar, enfocar).chain());
+            .add_systems(Update, (atender, pintar.run_if(resource_changed::<Dialogos>), dibujar, enfocar).chain());
     }
 }
 
@@ -302,7 +307,7 @@ enum Pulsado {
     Fila(usize),
 }
 
-fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Res<Red>, mut salidas: Salidas, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>, mut ajustes: ResMut<Ajustes>) {
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Option<Res<Red>>, mut salidas: Salidas, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>, mut ajustes: ResMut<Ajustes>) {
     let numero = |s: &Suceso| s.argumentos.first().map_or(0, |a| a.numero() as usize);
     let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
         "gcd_primary_click" => Some(Pulsado::Opcion(0)),
@@ -317,7 +322,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
         _ => None,
     });
     for p in pulsados.collect::<Vec<_>>() {
-        contestar(p, None, &mut dialogos, &red, &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
+        contestar(p, None, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
     }
     // `responder n`: 0 es la primera respuesta; sin numero, cancelar. `responder = texto` escribe y acepta.
     for o in ordenes.read().filter(|o| o.nombre == "responder") {
@@ -326,12 +331,12 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
             Some(t) => (Pulsado::Opcion(0), Some(t.trim())),
             None => (r.parse().map_or(Pulsado::Cancelar, Pulsado::Opcion), None),
         };
-        contestar(p, t, &mut dialogos, &red, &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
+        contestar(p, t, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
     }
 }
 
 #[expect(clippy::too_many_arguments, reason = "son los de su sistema")]
-fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, red: &Red, salidas: &mut Salidas, campos: &Query<(Entity, &EditableText), With<Cuadro>>, padres: &Query<&ChildOf>, ventanas: &Query<(), With<Ventana>>, foco: &mut InputFocus, ajustes: &mut ResMut<Ajustes>) {
+fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, red: Option<&Red>, salidas: &mut Salidas, campos: &Query<(Entity, &EditableText), With<Cuadro>>, padres: &Query<&ChildOf>, ventanas: &Query<(), With<Ventana>>, foco: &mut InputFocus, ajustes: &mut ResMut<Ajustes>) {
     match (dialogos.bypass_change_detection().0.front_mut(), p) {
         (Some(Dialogo::Ajustes), Pulsado::Opcion(n @ 0..=4)) => {
             ajustes.girar(n);
@@ -398,17 +403,17 @@ fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, re
     hacer(accion, dialogos, red, salidas);
 }
 
-fn hacer(accion: Accion, dialogos: &mut Dialogos, red: &Red, salidas: &mut Salidas) {
+fn hacer(accion: Accion, dialogos: &mut Dialogos, red: Option<&Red>, salidas: &mut Salidas) {
     match accion {
         Accion::Nada => {}
         Accion::Ajustes => dialogos.0.push_front(Dialogo::Ajustes),
         Accion::Preguntar(p) => dialogos.0.push_front(Dialogo::Pregunta(*p)),
         Accion::Menu(m) => dialogos.0.push_front(Dialogo::Menu(*m)),
         Accion::Encargo(e) => _ = salidas.encargos.write(e),
-        Accion::Enviar(m) => red.enviar(m),
-        Accion::Varios(l) => l.into_iter().for_each(|m| red.enviar(m)),
+        Accion::Enviar(m) => red.into_iter().for_each(|r| r.enviar(m.clone())),
+        Accion::Varios(l) => l.into_iter().for_each(|m| red.into_iter().for_each(|r| r.enviar(m.clone()))),
         Accion::Salir => {
-            red.enviar(envio::log_out(0));
+            red.into_iter().for_each(|r| r.enviar(envio::log_out(0)));
             salidas.salir.write(AppExit::Success);
         }
     }

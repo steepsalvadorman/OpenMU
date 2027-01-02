@@ -122,6 +122,9 @@ fn seguir(
         // Hasta estar en el mundo con el mapa cargado.
         "mundo" if *fase.get() != Fase::Mundo || terreno.is_none() => g.ordenes.push_front(orden),
         "mundo" => {}
+        // Hasta que una fase de antes tenga su escenario: `hasta Entrada` o `hasta Personajes`.
+        "hasta" if format!("{:?}", fase.get()) != resto || terreno.is_none() => g.ordenes.push_front(orden),
+        "hasta" => {}
         "andar" => {
             let destino = resto.split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
             if let (Some(d), Ok(mut h), Some(t)) = (destino, heroe.single_mut(), &terreno) {

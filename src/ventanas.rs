@@ -1,6 +1,6 @@
-//! Piezas comunes de las ventanas: botones, paneles y cuadros de texto.
+//! Piezas comunes de las ventanas: letras y cuadros de texto.
 
-use bevy::{input_focus::{InputFocus, tab_navigation::TabIndex}, picking::hover::Hovered, prelude::*, ui_widgets::TextInput, text::{EditableText, EditableTextFilter}};
+use bevy::{input_focus::{InputFocus, tab_navigation::TabIndex}, prelude::*, ui_widgets::TextInput, text::{EditableText, EditableTextFilter}};
 
 /// Una ventana que tapa el mapa: un clic sobre ella no hace caminar.
 #[derive(Component)]
@@ -10,12 +10,7 @@ pub struct Tapa;
 #[derive(Component)]
 pub struct ConEscape;
 
-pub const ORO: Color = Color::srgb(0.93, 0.78, 0.45);
 pub const CLARO: Color = Color::srgb(0.9, 0.88, 0.82);
-const FONDO: Color = Color::srgba(0.04, 0.035, 0.03, 0.88);
-const BORDE: Color = Color::srgb(0.42, 0.33, 0.18);
-const BOTON: Color = Color::srgb(0.16, 0.12, 0.08);
-const BOTON_ENCIMA: Color = Color::srgb(0.3, 0.22, 0.12);
 
 /// El tamano de la letra normal del original: 13 pixeles con la ventana a 1024.
 pub const NATIVA: f64 = 8.125;
@@ -30,36 +25,6 @@ pub fn fuente(tamano: f32, negrita: bool) -> TextFont {
 
 pub fn letra(t: impl Into<String>, tamano: f32, color: Color) -> impl Bundle {
     (Text::new(t), TextFont::from_font_size(FontSize::Px(tamano)), TextColor(color))
-}
-
-pub fn panel(n: Node) -> impl Bundle {
-    (
-        Tapa,
-        Node { flex_direction: FlexDirection::Column, border: UiRect::all(px(1)), padding: UiRect::all(px(12)), row_gap: px(6), ..n },
-        BackgroundColor(FONDO),
-        BorderColor::all(BORDE),
-    )
-}
-
-/// Un boton que cambia de color al pasar por encima.
-#[derive(Component)]
-pub struct Boton;
-
-pub fn boton(ancho: f32) -> impl Bundle {
-    (
-        Boton,
-        Tapa,
-        Hovered::default(),
-        Node {
-            width: px(ancho),
-            padding: UiRect::axes(px(8), px(4)),
-            border: UiRect::all(px(1)),
-            justify_content: JustifyContent::Center,
-            ..default()
-        },
-        BackgroundColor(BOTON),
-        BorderColor::all(BORDE),
-    )
 }
 
 /// Un cuadro para escribir.
@@ -91,28 +56,11 @@ pub fn campo(e: &mut EntityCommands, orden: u8, maximo: usize, secreto: bool, te
     }
 }
 
-pub fn cuadro(padre: &mut ChildSpawnerCommands, orden: u8, maximo: usize, secreto: bool, texto: &str) -> Entity {
-    let mut dentro = Entity::PLACEHOLDER;
-    padre
-        .spawn((
-            Tapa,
-            Node { width: px(170), height: px(20), border: UiRect::all(px(1)), padding: UiRect::axes(px(5), px(2)), ..default() },
-            BackgroundColor(Color::srgb(0.02, 0.02, 0.02)),
-            BorderColor::all(BORDE),
-        ))
-        .with_children(|c| {
-            let mut e = c.spawn(Node { width: percent(100), height: percent(100), ..default() });
-            campo(&mut e, orden, maximo, secreto, texto, 10.0, CLARO);
-            dentro = e.id();
-        });
-    dentro
-}
-
 pub struct VentanasPlugin;
 
 impl Plugin for VentanasPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (resaltar, tapar_clave, pasar_de_cuadro)).add_observer(enfocar);
+        app.add_systems(Update, (tapar_clave, pasar_de_cuadro)).add_observer(enfocar);
     }
 }
 
@@ -122,12 +70,6 @@ fn enfocar(clic: On<PointerPress>, cuadros: Query<(), With<Cuadro>>, hijos: Quer
     let campo = if cuadros.contains(clic.entity) { Some(clic.entity) } else { suyo };
     if let Some(c) = campo {
         foco.set(c, bevy::input_focus::FocusCause::Navigated);
-    }
-}
-
-fn resaltar(mut botones: Query<(&Hovered, &mut BackgroundColor), (Changed<Hovered>, With<Boton>)>) {
-    for (h, mut f) in &mut botones {
-        f.0 = if h.0 { BOTON_ENCIMA } else { BOTON };
     }
 }
 

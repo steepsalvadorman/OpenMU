@@ -80,24 +80,55 @@ impl Red {
 
 #[derive(Clone, Debug)]
 pub struct Ficha {
+    /// Su sitio entre los de la cuenta.
+    pub puesto: u8,
     pub nombre: String,
     pub nivel: u16,
     pub aspecto: Aspecto,
+    /// Su rango en el gremio (`G_NONE` si no tiene).
+    pub rango: u8,
+    /// Si el servidor lo tiene bloqueado, y si tiene bloqueados los objetos.
+    pub bloqueado: bool,
+    pub sin_objetos: bool,
 }
+
+/// Sin gremio.
+pub const SIN_GREMIO: u8 = 255;
 
 /// Los personajes de la cuenta.
 #[derive(Resource, Default)]
 pub struct Personajes(pub Vec<Ficha>);
 
-/// Lo que se le cuenta al jugador en la pantalla de entrada.
+/// Las clases que la cuenta ya puede crear, ademas de las de siempre: un bit para cada una.
+#[derive(Resource, Default)]
+pub struct Permitidas(pub u8);
+
+/// Lo que se le cuenta al jugador mientras se vuelve a conectar.
 #[derive(Resource, Default)]
 pub struct Aviso(pub String);
+
+/// Lo que sale bien o mal antes de entrar en el mundo, para que lo cuenten sus ventanas.
+#[derive(Message, Clone, PartialEq, Debug)]
+pub enum Noticia {
+    /// No se ha llegado a ningun servidor de juego.
+    SinServidor,
+    /// La cuenta no vale; con la respuesta del servidor.
+    Cuenta(u8),
+    /// Se corto la conexion.
+    Corte,
+    Creado,
+    NoCreado,
+    /// Lo que respondio el servidor al borrar un personaje.
+    Borrado(u8),
+}
 
 /// A que servidor se conecta.
 #[derive(Resource, Clone)]
 pub struct Servidor {
     pub direccion: String,
     pub puerto: u16,
+    /// El de juego, de los de la lista; si no se ha elegido, el primero.
+    pub numero: Option<u16>,
 }
 
 #[derive(Message)]
@@ -108,6 +139,12 @@ pub struct PedirEntrada {
 
 #[derive(Message)]
 pub struct ElegirPersonaje(pub String);
+
+#[derive(Message)]
+pub struct BorrarPersonaje {
+    pub nombre: String,
+    pub clave: String,
+}
 
 #[derive(Message)]
 pub struct CrearPersonaje {
@@ -124,6 +161,8 @@ pub struct Recibido(pub Vec<u8>);
 pub struct Automatico {
     pub cuenta: Option<(String, String)>,
     pub personaje: Option<String>,
+    /// Se va a entrar sin parar en los escenarios de antes: no hace falta ni cargarlos.
+    pub directo: bool,
 }
 
 /// Abandona la entrada que este a medias.
@@ -141,7 +180,7 @@ pub struct Conectando {
 
 /// La posicion con la que se entra en un mapa que aun se esta cargando.
 #[derive(Resource)]
-struct Aterrizaje {
+pub struct Aterrizaje {
     x: u8,
     y: u8,
     direccion: u8,
@@ -153,10 +192,13 @@ impl Plugin for MundoPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<Fase>()
             .init_resource::<Personajes>()
+            .init_resource::<Permitidas>()
             .init_resource::<Aviso>()
             .add_message::<PedirEntrada>()
             .add_message::<ElegirPersonaje>()
             .add_message::<CrearPersonaje>()
+            .add_message::<BorrarPersonaje>()
+            .add_message::<Noticia>()
             .add_message::<Recibido>()
             .add_systems(PreUpdate, atender.run_if(resource_exists::<Red>).after(bevy::input::InputSystems))
             .add_systems(
@@ -165,7 +207,7 @@ impl Plugin for MundoPlugin {
                     automatico,
                     pedir,
                     conectar.run_if(resource_exists::<Conectando>),
-                    (elegir, crear, aterrizar, andar, latir).run_if(resource_exists::<Red>),
+                    (elegir, crear, borrar, aterrizar, andar, latir).run_if(resource_exists::<Red>),
                 ),
             );
     }
@@ -201,7 +243,7 @@ fn pedir(mut commands: Commands, mut pedidos: MessageReader<PedirEntrada>, servi
     // Conectar espera a la red: va en su propio hilo y no ocupa los del motor.
     let (envia, recibe) = std::sync::mpsc::channel();
     let hilo = std::thread::Builder::new().name("red: conectar".into()).spawn(move || {
-        let _ = envia.send(sesion::conectar(&s.direccion, s.puerto, None));
+        let _ = envia.send(sesion::conectar(&s.direccion, s.puerto, s.numero));
     });
     if let Err(e) = hilo {
         aviso.0 = frase!("No se pudo conectar: {e}", "Could not connect: {e}");
@@ -219,17 +261,20 @@ fn pedir(mut commands: Commands, mut pedidos: MessageReader<PedirEntrada>, servi
     commands.insert_resource(Conectando { tarea, usuario: p.usuario.clone(), clave: p.clave.clone() });
 }
 
-fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut<Aviso>, tiempo: Res<Time<Real>>) {
+fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut<Aviso>, tiempo: Res<Time<Real>>, mut noticias: MessageWriter<Noticia>) {
     let Some(r) = block_on(poll_once(&mut c.tarea)) else { return };
     commands.remove_resource::<Conectando>();
     let b = match r {
         Ok(b) => b,
         Err(e) => {
+            warn!("No se pudo conectar: {e}");
             aviso.0 = frase!("No se pudo conectar: {e}", "Could not connect: {e}");
+            noticias.write(Noticia::SinServidor);
             return;
         }
     };
     let Some(m) = sesion::entrar(&c.usuario, &c.clave, tiempo.elapsed().as_millis() as u32) else {
+        noticias.write(Noticia::Cuenta(CUENTA_IMPOSIBLE));
         aviso.0 = di("La cuenta admite 10 letras, y la clave, 20", "The account allows 10 letters, and the password, 20").into();
         return;
     };
@@ -250,8 +295,11 @@ fn conectar(mut commands: Commands, mut c: ResMut<Conectando>, mut aviso: ResMut
     commands.insert_resource(red);
 }
 
+/// La respuesta a una cuenta que ni siquiera cabe en el mensaje: la misma que si no existiera.
+const CUENTA_IMPOSIBLE: u8 = 2;
+
 /// Lo que responde el servidor a la cuenta, en palabras.
-fn motivo(r: u8) -> &'static str {
+pub fn motivo(r: u8) -> &'static str {
     match r {
         0 => txt("PasswordIsIncorrect"),
         2 => txt("YourAccountIsInvalid"),
@@ -278,6 +326,12 @@ fn elegir(mut pedidos: MessageReader<ElegirPersonaje>, personajes: Res<Personaje
 fn crear(mut pedidos: MessageReader<CrearPersonaje>, red: Res<Red>) {
     for p in pedidos.read() {
         red.enviar(envio::create_character(&p.nombre, p.clase));
+    }
+}
+
+fn borrar(mut pedidos: MessageReader<BorrarPersonaje>, red: Res<Red>) {
+    for p in pedidos.read() {
+        red.enviar(envio::delete_character(&p.nombre, &p.clave));
     }
 }
 
@@ -322,7 +376,7 @@ fn andar(mut pedidos: MessageReader<Andar>, mut red: ResMut<Red>, heroe: Query<&
 fn aterrizar(
     mut commands: Commands,
     mut llegadas: MessageReader<Llegada>,
-    a: Option<Res<Aterrizaje>>,
+    (a, terreno): (Option<Res<Aterrizaje>>, Option<Res<Terreno>>),
     mut red: ResMut<Red>,
     mut heroe: Query<(Entity, &mut Actor), With<Heroe>>,
     mut fase: ResMut<NextState<Fase>>,
@@ -331,6 +385,10 @@ fn aterrizar(
         return;
     }
     let Some(a) = a else { return };
+    // El escenario de los personajes puede acabar de cargarse cuando ya se ha pedido entrar.
+    if terreno.is_none_or(|t| [mu_datos::catalogo::ENTRADA, mu_datos::catalogo::PERSONAJES].contains(&t.lugar.carpeta)) {
+        return;
+    }
     commands.remove_resource::<Aterrizaje>();
     let yo = red.yo;
     let nuevo = Actor::en(yo, a.x, a.y, a.direccion);
@@ -354,7 +412,7 @@ fn escalado(e: f32) -> Transform {
 fn atender(
     mut commands: Commands,
     mut red: ResMut<Red>,
-    mut personajes: ResMut<Personajes>,
+    (mut personajes, mut permitidas): (ResMut<Personajes>, ResMut<Permitidas>),
     mut aviso: ResMut<Aviso>,
     mut fase: ResMut<NextState<Fase>>,
     lugares: Res<Lugares>,
@@ -362,7 +420,7 @@ fn atender(
     catalogos: Res<crate::actores::Catalogos>,
     mut actores: Query<(Entity, &mut Actor, Option<&mut Jugador>)>,
     mut viajar: MessageWriter<Viajar>,
-    mut otros: MessageWriter<Recibido>,
+    (mut otros, mut noticias): (MessageWriter<Recibido>, MessageWriter<Noticia>),
 ) {
     // Un tope por fotograma: una avalancha de mensajes no congela la imagen.
     for _ in 0..512 {
@@ -380,8 +438,11 @@ fn atender(
                 if let Some(f) = red.elegido.as_ref().filter(|_| !fuera && red.actores.contains_key(&red.yo)) {
                     commands.insert_resource(crate::volver::Volver::nuevo(red.acceso.clone(), f.nombre.clone()));
                 }
+                if !fuera {
+                    noticias.write(Noticia::Corte);
+                }
                 commands.remove_resource::<Red>();
-                fase.set(Fase::Entrada);
+                fase.set_if_different(Fase::Entrada);
                 return;
             }
         };
@@ -406,9 +467,11 @@ fn atender(
 
         if let Some(r) = juego::LoginResponse::leer(&m) {
             if r.success() == 1 {
+                permitidas.0 = 0;
                 red.enviar(envio::request_character_list(0));
             } else {
                 aviso.0 = motivo(r.success()).into();
+                noticias.write(Noticia::Cuenta(r.success()));
                 commands.remove_resource::<Red>();
                 return;
             }
@@ -416,7 +479,7 @@ fn atender(
             personajes.0 = l
                 .characters()
                 .filter_map(|c| {
-                    Some(Ficha { nombre: c.name(), nivel: c.level(), aspecto: Aspecto::leer(c.appearance())? })
+                    Some(Ficha { puesto: c.slot_index(), nombre: c.name(), nivel: c.level(), aspecto: Aspecto::leer(c.appearance())?, rango: c.guild_position(), bloqueado: c.status() & 1 != 0, sin_objetos: c.is_item_block_active() || c.status() & 2 != 0 })
                 })
                 .collect();
             aviso.0.clear();
@@ -424,10 +487,14 @@ fn atender(
         } else if let Some(c) = juego::CharacterCreationSuccessful::leer(&m).filter(|c| c.success()) {
             // El servidor no vuelve a mandar la lista: lo nuevo se anade aqui, sin la ropa con la que empieza.
             let aspecto = Aspecto { clase: c.class(), ..Aspecto::default() };
-            personajes.0.push(Ficha { nombre: c.character_name(), nivel: c.level(), aspecto });
-            aviso.0.clear();
+            personajes.0.push(Ficha { puesto: c.character_slot(), nombre: c.character_name(), nivel: c.level(), aspecto, rango: SIN_GREMIO, bloqueado: false, sin_objetos: false });
+            noticias.write(Noticia::Creado);
+        } else if let Some(u) = juego::CharacterClassCreationUnlock::leer(&m) {
+            permitidas.0 = u.unlock_flags();
         } else if juego::CharacterCreationFailed::leer(&m).is_some() {
-            aviso.0 = txt("InvalidCharacterName").into();
+            noticias.write(Noticia::NoCreado);
+        } else if let Some(r) = juego::CharacterDeleteResponse::leer(&m) {
+            noticias.write(Noticia::Borrado(r.result()));
         } else if let Some(i) = juego::CharacterInformationExtended::leer(&m) {
             red.velocidad = (i.attack_speed(), i.magic_speed());
             let (x, y) = (i.x(), i.y());
