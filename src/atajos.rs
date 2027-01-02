@@ -225,10 +225,15 @@ pub fn disponible(n: u16, b: &Bolsa, c: &Catalogos) -> bool {
     let puesto = |h: u8| b.mochila.get(&h).filter(|o| o.durabilidad > 0);
     let montura = puesto(8).is_some_and(|o| c.objetos.objeto(o.grupo, o.numero).is_some_and(|t| t.es("hornMount")));
     let arma = || [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo <= 3);
+    let guantes = || [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo == 0 && (32..=35).contains(&o.numero));
     match n {
         18..=23 | 56 => !montura,
         47 => montura && [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo == 3),
         41..=43 | 55 => arma(),
+        // Los golpes del luchador: a pie, y los mas fuertes con sus guantes (`CMonkSystem`).
+        260 | 261 | 269 => !montura,
+        262 | 265 => !montura && guantes(),
+        264 => guantes(),
         62 => puesto(8).is_some_and(|o| (o.grupo, o.numero) == (13, 4)),
         _ => true,
     }

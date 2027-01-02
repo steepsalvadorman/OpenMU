@@ -5,6 +5,7 @@ use crate::{
     actores::{Actor, Catalogos, Heroe, RatonEnVentana, Una, casilla_del_raton},
     combate::{Ficha, Objetivo, bajo_el_raton},
     guion::{Orden, decir},
+    hechizos::{Hechizo, Parte},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
     ventanas::{Cuadro, Tapa},
@@ -461,18 +462,18 @@ fn lanzar(
     ventana: Single<&Window, With<PrimaryWindow>>,
     camara: Single<(&Camera, &GlobalTransform), With<crate::camara::CamaraMapa>>,
     terreno: Res<Terreno>,
-    saberes: Res<Saberes>,
+    (saberes, bolsa, catalogos): (Res<Saberes>, Res<crate::bolsa::Bolsa>, Res<Catalogos>),
     ficha: Res<Ficha>,
     mut mias: ResMut<MisHabilidades>,
     red: Res<Red>,
-    otros: Query<(&Actor, &GlobalTransform), (Without<Heroe>, Without<crate::combate::Muerto>)>,
+    otros: Query<(&Actor, &GlobalTransform, Has<crate::actores::Jugador>), (Without<Heroe>, Without<crate::combate::Muerto>)>,
     mut heroe: Query<(Entity, &mut Actor, Has<Una>), With<Heroe>>,
 ) {
     mias.bypass_change_detection().espera -= tiempo.delta_secs();
     if mias.carga && !botones.pressed(MouseButton::Right) {
         mias.bypass_change_detection().carga = false;
         if let Ok((e, mut yo, _)) = heroe.single_mut() {
-            let objetivo = bajo_el_raton(&ventana, *camara, otros.iter());
+            let objetivo = bajo_el_raton(&ventana, *camara, otros.iter().map(|o| (o.0, o.1)));
             reventar(&mut commands, NOVA, objetivo, &red, (e, &mut yo));
         }
         return;
@@ -492,9 +493,12 @@ fn lanzar(
         }
         return;
     }
-    let objetivo = bajo_el_raton(&ventana, *camara, otros.iter());
+    if !crate::atajos::disponible(saberes.0.base(n), &bolsa, &catalogos) {
+        return;
+    }
+    let objetivo = bajo_el_raton(&ventana, *camara, otros.iter().map(|o| (o.0, o.1)));
     let lugar = casilla_del_raton(&ventana, *camara, &terreno);
-    if let Some(t) = usar(&mut commands, n, objetivo, lugar, &saberes, &ficha, &red, (e, &mut yo), &otros.iter().map(|o| o.0).collect::<Vec<_>>()) {
+    if let Some(t) = usar(&mut commands, n, objetivo, lugar, &saberes, &ficha, &red, (e, &mut yo), &otros.iter().map(|o| (o.0, o.2)).collect::<Vec<_>>()) {
         mias.bypass_change_detection().espera = t;
     }
 }
@@ -502,13 +506,18 @@ fn lanzar(
 type Yo<'a> = (Entity, &'a mut Actor);
 
 const NOVA: u16 = 40;
+/// El Disparo del Fenix: se lanza a un lugar, pero vuela hacia su blanco.
+const FENIX: u16 = 270;
+const DRENAR: u16 = 214;
+/// El Reflejo de la invocadora: con un monstruo senalado, se lo pone ella.
+const REFLEJO: u16 = 217;
 const CARGA_NOVA: u16 = 58;
 
 /// Empieza a cargar el Nova o lo suelta, sobre alguien o sobre uno mismo.
 fn reventar(commands: &mut Commands, n: u16, objetivo: Option<u16>, red: &Red, (e, yo): Yo) {
     red.enviar(envio::targeted_skill(n, objetivo.unwrap_or(red.yo())));
     let blanco = objetivo.map_or(Some(e), |id| red.actor(id));
-    commands.write_message(crate::hechizos::Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a: yo.pos, exito: true });
+    commands.write_message(Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a: yo.pos, exito: true, parte: Parte::Entera });
     yo.camino.clear();
 }
 
@@ -522,33 +531,53 @@ fn usar(
     ficha: &Ficha,
     red: &Red,
     (e, yo): Yo,
-    otros: &[&Actor],
+    otros: &[(&Actor, bool)],
 ) -> Option<f32> {
     if matches!(n, NOVA | CARGA_NOVA) {
         reventar(commands, n, None, red, (e, yo));
         return Some(0.1);
     }
     let s = saberes.0.de(n)?;
-    let uso = s.uso.unwrap_or(Uso::Objetivo);
+    let (uso, base) = (s.uso.unwrap_or(Uso::Objetivo), saberes.0.base(n));
     if yo.estado.segura || ficha.mana.0 < s.mana || ficha.energia.0 < s.ability_gauge || uso == Uso::Pasiva {
         return None;
     }
-    let otro = objetivo.and_then(|id| otros.iter().find(|a| a.id == id));
-    let hacia = otro.map(|a| a.pos).or_else(|| lugar.map(crate::actores::centro)).unwrap_or(yo.pos);
-    let d = hacia - yo.pos;
-    let alcance = (s.distance.max(2) as f32 + 0.8) * mu_datos::mapa::CASILLA;
-    if uso == Uso::Objetivo && (otro.is_none() || d.length() > alcance) {
+    let otro = objetivo.and_then(|id| otros.iter().find(|a| a.0.id == id)).copied();
+    let amigo = otro.filter(|o| o.1).map(|o| o.0.id);
+    if uso == Uso::Amigo && otro.is_some() && amigo.is_none() && base != REFLEJO {
         return None;
     }
-    if d.length() > 1.0 {
+    let otro = otro.map(|o| o.0).filter(|_| uso != Uso::Amigo || amigo.is_some());
+    // La Debilidad y la Merma salen de uno mismo.
+    let (alrededor, objetivo) = (matches!(base, 221 | 222), if matches!(base, 221 | 222) { None } else { objetivo });
+    let hacia = if alrededor { yo.pos } else { otro.map(|a| a.pos).or_else(|| lugar.map(crate::actores::centro)).unwrap_or(yo.pos) };
+    let d = hacia - yo.pos;
+    let alcance = (s.distance.max(2) as f32 + 0.8) * mu_datos::mapa::CASILLA;
+    if uso == Uso::Objetivo && otro.is_none() || (uso == Uso::Objetivo || amigo.is_some() && uso == Uso::Amigo) && d.length() > alcance {
+        return None;
+    }
+    // El Rugido del Dragon golpea alrededor: no se vuelve hacia nadie.
+    if d.length() > 1.0 && base != 264 {
         yo.giro = d.x.atan2(-d.y).to_degrees();
+    }
+    let hechizo = |parte, blanco, a| Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a, exito: true, parte };
+    if let Some(partes) = crate::combate::enfurecer(commands, base, n, (e, red.yo()), objetivo, red) {
+        let blanco = if uso == Uso::Propio { Some(e) } else { objetivo.and_then(|id| red.actor(id)) };
+        for p in partes {
+            commands.write_message(hechizo(*p, blanco, hacia));
+        }
+        if base != FENIX {
+            yo.camino.clear();
+            return Some(0.1);
+        }
     }
     let (x, y) = yo.casilla();
     match uso {
         Uso::Objetivo => red.enviar(envio::targeted_skill(n, objetivo?)),
         Uso::Propio => red.enviar(envio::targeted_skill(n, red.yo())),
+        Uso::Amigo => red.enviar(envio::targeted_skill(n, amigo.unwrap_or(red.yo()))),
         Uso::Lugar => {
-            let (tx, ty) = otro.map(|a| a.casilla()).or(lugar).unwrap_or((x, y));
+            let (tx, ty) = if alrededor { (x, y) } else { otro.map(|a| a.casilla()).or(lugar).unwrap_or((x, y)) };
             let giro = (yo.giro.rem_euclid(360.0) / 360.0 * 255.0) as u8;
             red.enviar(envio::area_skill(n, tx.clamp(0, 255) as u8, ty.clamp(0, 255) as u8, giro, objetivo.unwrap_or(0xFFFF), 0));
         }
@@ -556,10 +585,15 @@ fn usar(
     }
     let (blanco, a) = match uso {
         Uso::Propio => (Some(e), yo.pos),
+        Uso::Amigo => (amigo.map_or(Some(e), |id| red.actor(id)), hacia),
+        // La que drena vida necesita saber a quien.
+        Uso::Lugar if base == DRENAR => (objetivo.and_then(|id| red.actor(id)), hacia),
         Uso::Lugar => (None, hacia),
         _ => (objetivo.and_then(|id| red.actor(id)), hacia),
     };
-    commands.write_message(crate::hechizos::Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a, exito: true });
+    if base != FENIX {
+        commands.write_message(hechizo(if base == crate::hechizos::CADENA { Parte::Gesto } else { Parte::Entera }, blanco, a));
+    }
     yo.camino.clear();
     // El gesto lo pone su programa; hasta que acabe no hay otra.
     Some(0.1)
@@ -605,9 +639,11 @@ fn ordenes(
             "lanzar" => {
                 // `lanzar n cerca` apunta al monstruo mas proximo.
                 let (n, donde) = o.resto.trim().split_once(' ').unwrap_or((o.resto.trim(), ""));
-                if let (Ok(n), Ok((e, mut yo, _))) = (n.parse(), heroe.single_mut()) {
-                    let todos: Vec<&Actor> = otros.iter().map(|o| o.0).collect();
-                    let cerca = todos.iter().min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
+                if let (Ok(n), Ok((e, mut yo, _))) = (n.parse(), heroe.single_mut())
+                    && crate::atajos::disponible(saberes.0.base(n), &bolsa, &catalogos)
+                {
+                    let todos: Vec<(&Actor, bool)> = otros.iter().map(|o| (o.0, false)).collect();
+                    let cerca = todos.iter().map(|a| a.0).min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
                     usar(&mut commands, n, cerca, None, &saberes, &ficha, &red, (e, &mut yo), &todos);
                 }
             }
@@ -681,13 +717,13 @@ fn ordenes(
         objetivo.0 = None;
         return;
     }
-    let habilidad = mias.elegida.filter(|n| saberes.0.de(*n).is_some_and(|s| ficha.mana.0 >= s.mana && ficha.energia.0 >= s.ability_gauge));
+    let habilidad = mias.elegida.filter(|n| crate::atajos::disponible(saberes.0.base(*n), &bolsa, &catalogos)).filter(|n| saberes.0.de(*n).is_some_and(|s| ficha.mana.0 >= s.mana && ficha.energia.0 >= s.ability_gauge));
     if let Some(n) = habilidad {
         if ocupado || caza.espera > 0.0 {
             return;
         }
         let (id, lugar) = (otro.id, otro.casilla());
-        if let Some(t) = usar(&mut commands, n, Some(id), Some(lugar), &saberes, &ficha, &red, (e, &mut yo), &[otro]) {
+        if let Some(t) = usar(&mut commands, n, Some(id), Some(lugar), &saberes, &ficha, &red, (e, &mut yo), &[(otro, false)]) {
             caza.espera = t;
             return;
         }

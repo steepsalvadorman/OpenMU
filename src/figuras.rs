@@ -7,7 +7,7 @@ use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::{primitives::Aabb, visibility::{NoAutoAabb, NoFrustumCulling, RenderLayers, VisibilitySystems}},
     light::NotShadowCaster,
-    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
+    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues, skinning::{SkinnedMesh, SkinnedMeshInverseBindposes}},
     pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
     render::render_resource::{AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError},
@@ -202,6 +202,83 @@ impl Default for Gesto {
     }
 }
 
+/// Un cuerpo que no se dibuja como siempre: con toda su luz y sin los brillos de su nivel.
+#[derive(Component, Clone, Copy, PartialEq, Debug)]
+pub enum Velo {
+    /// Deja ver lo de detras.
+    Alfa(f32),
+    /// Solo suma su luz a lo de detras.
+    Suma(f32),
+}
+
+impl Velo {
+    /// Como lo lee `cuerpo.wesl`.
+    fn tinte(self) -> u32 {
+        let (v, marca) = match self {
+            Self::Alfa(v) => (v, 1 << 26),
+            Self::Suma(v) => (v, 3 << 26),
+        };
+        (v.clamp(0.0, 1.0) * 255.0) as u32 | marca
+    }
+}
+
+/// El material que tenia una malla antes de ponerle un velo.
+#[derive(Component)]
+struct Debajo(Handle<MaterialCuerpo>);
+
+/// Cambia los materiales de quien lleva un velo, tambien los de lo que se monta despues, y los devuelve al quitarselo.
+fn velar(
+    mut commands: Commands,
+    velados: Query<(&Velo, &Children)>,
+    mut quitados: RemovedComponents<Velo>,
+    hijos: Query<&Children, Without<Velo>>,
+    mut mallas: Query<(&MeshMaterial3d<MaterialCuerpo>, Option<&Debajo>, Option<&mut MeshTag>)>,
+    mut reflejos: Query<&mut Visibility, With<MeshMaterial3d<MaterialReflejo>>>,
+    mut cuerpos: ResMut<Assets<MaterialCuerpo>>,
+    mut hechos: Local<HashMap<(AssetId<MaterialCuerpo>, bool), Handle<MaterialCuerpo>>>,
+) {
+    for (velo, hijos) in &velados {
+        let suma = matches!(velo, Velo::Suma(_));
+        for h in hijos {
+            if let Ok(mut v) = reflejos.get_mut(*h) {
+                v.set_if_neq(Visibility::Hidden);
+            }
+            let Ok((material, debajo, tinte)) = mallas.get_mut(*h) else { continue };
+            let t = MeshTag::new(velo.tinte());
+            if debajo.is_some() {
+                if let Some(mut viejo) = tinte.filter(|v| v.value != t.value) {
+                    *viejo = t;
+                }
+                continue;
+            }
+            let clave = (material.0.id(), suma);
+            if !hechos.contains_key(&clave) {
+                let Some(mut m) = cuerpos.get(&material.0).cloned() else { continue };
+                // Lo que ya sumaba luz sigue sumandola.
+                m.base.alpha_mode = if suma || m.base.alpha_mode == AlphaMode::Add { AlphaMode::Add } else { AlphaMode::Blend };
+                m.base.base_color = Color::WHITE;
+                m.extension.datos.y = 3.0;
+                al_final(&mut m.base);
+                hechos.insert(clave, cuerpos.add(m));
+            }
+            let Some(nuevo) = hechos.get(&clave) else { continue };
+            commands.entity(*h).try_insert((Debajo(material.0.clone()), MeshMaterial3d(nuevo.clone()), t));
+        }
+    }
+    for e in quitados.read() {
+        for h in hijos.get(e).into_iter().flatten() {
+            if let Ok(mut v) = reflejos.get_mut(*h) {
+                v.set_if_neq(Visibility::Inherited);
+            }
+            if let Ok((_, Some(Debajo(m)), _)) = mallas.get(*h) {
+                commands.entity(*h).try_insert((MeshMaterial3d(m.clone()), MeshTag::new(0))).try_remove::<Debajo>();
+            }
+        }
+    }
+    // Los materiales de antes pueden haberse soltado.
+    hechos.retain(|(viejo, _), _| cuerpos.contains(*viejo));
+}
+
 /// El esqueleto ya montado.
 #[derive(Component)]
 pub struct Huesos {
@@ -240,6 +317,21 @@ impl Huesos {
 
     pub fn cuadro(&self) -> f32 {
         self.cuadro
+    }
+
+    /// El fotograma de una accion que puede estar a punto de empezar.
+    pub fn cuadro_de(&self, accion: usize) -> f32 {
+        if self.accion == accion { self.cuadro } else { 0.0 }
+    }
+
+    /// Lo pone en un fotograma de su accion.
+    pub fn poner(&mut self, cuadro: f32) {
+        self.cuadro = cuadro;
+    }
+
+    /// Los fotogramas de su accion.
+    pub fn claves(&self) -> usize {
+        self.fuente.figura.acciones.get(self.accion).map_or(0, |a| a.claves)
     }
 
     /// La accion llego a su ultimo fotograma.
@@ -1127,7 +1219,7 @@ impl Plugin for FigurasPlugin {
             .add_systems(PreUpdate, terminar)
             .add_systems(Update, latir)
             .add_systems(PostUpdate, mirar.after(TransformSystems::Propagate).before(VisibilitySystems::CheckVisibility))
-            .add_systems(PostUpdate, (montar, animar).chain().before(TransformSystems::Propagate));
+            .add_systems(PostUpdate, (montar, velar, animar).chain().before(TransformSystems::Propagate));
     }
 }
 

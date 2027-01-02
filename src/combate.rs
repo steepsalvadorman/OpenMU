@@ -1,7 +1,7 @@
 //! Pelear: elegir un objetivo, acercarse, golpear, y ver los danos y las muertes.
 
 use crate::{
-    hechizos::Hechizo,
+    hechizos::{Hechizo, Parte},
     acciones::*,
     actores::{Actor, Andar, Catalogos, Criatura, Heroe, Jugador, RatonEnVentana, Una, centro},
     ejes::*,
@@ -59,7 +59,7 @@ impl Plugin for CombatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Ficha>().init_resource::<Objetivo>().init_resource::<Hablado>().add_systems(
             Update,
-            (recibir, atacar, gesticular, retirar, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
+            (recibir, atacar, gesticular, rematar, retirar, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
         );
         app.add_systems(Update, apuntar.before(crate::actores::elegir_destino).run_if(resource_exists::<Red>));
         app.add_systems(Update, estadisticas.before(recibir).run_if(resource_exists::<Red>));
@@ -128,7 +128,7 @@ fn alcance(a: &Aspecto, objetos: &Objetos) -> f32 {
 }
 
 /// Los gestos que piden los programas de cada ataque.
-fn gesticular(mut commands: Commands, mut sueltos: ResMut<crate::efectos::Sueltos>, mut actores: Query<(&mut Gesto, Option<&mut Huesos>), Without<Muerto>>) {
+pub fn gesticular(mut commands: Commands, mut sueltos: ResMut<crate::efectos::Sueltos>, mut actores: Query<(&mut Gesto, Option<&mut Huesos>), Without<Muerto>>) {
     for (e, accion, velocidad) in sueltos.gestos.drain(..) {
         if let Ok((mut g, h)) = actores.get_mut(e) {
             // `SetAction` no hace nada si ya esta en ella: algunos ataques la piden en cada fotograma.
@@ -136,6 +136,79 @@ fn gesticular(mut commands: Commands, mut sueltos: ResMut<crate::efectos::Suelto
                 continue;
             }
             golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad);
+        }
+    }
+}
+
+/// Un golpe del luchador a medio dar: los suyos llegan en mitad del gesto (`UseSkillRagePosition`).
+#[derive(Component)]
+pub struct Furia {
+    habilidad: u16,
+    objetivo: u16,
+    gesto: usize,
+    /// En que fotograma crea sus efectos, si no lo hizo al empezar.
+    crea: Option<f32>,
+    /// En que fotogramas da.
+    da: &'static [f32],
+    /// Lo que se espera a que empiece el gesto.
+    espera: f32,
+}
+
+/// Empieza una habilidad del luchador: avisa al servidor y dice que se ve ya. `None` si es de otra clase de habilidad.
+pub fn enfurecer(commands: &mut Commands, base: u16, n: u16, (e, yo): (Entity, u16), objetivo: Option<u16>, red: &Red) -> Option<&'static [Parte]> {
+    let (todo, a): (&'static [Parte], u16) = (&[Parte::Gesto, Parte::Efecto], objetivo.unwrap_or(0));
+    let mut furia = |gesto, crea, da| {
+        commands.entity(e).insert(Furia { habilidad: n, objetivo: a, gesto, crea, da, espera: 0.5 });
+    };
+    match base {
+        261 => furia(SKILL_STAMP, Some(2.0), &[3.0, 7.0]),
+        262 => furia(SKILL_GIANTSWING, None, &[3.0, 12.0]),
+        265 => furia(SKILL_DRAGONKICK, None, &[3.0]),
+        263 => {
+            red.enviar(envio::rage_attack_range_request(n, a));
+            red.enviar(envio::rage_attack_request(n, a));
+            return Some(todo);
+        }
+        // El gesto de la Carga lo pone la respuesta.
+        269 => {
+            red.enviar(envio::targeted_skill(n, a));
+            return Some(&[Parte::Efecto]);
+        }
+        266..=268 => {
+            red.enviar(envio::targeted_skill(n, yo));
+            return Some(todo);
+        }
+        270 => return Some(todo),
+        _ => return None,
+    }
+    red.enviar(envio::rage_attack_request(n, a));
+    Some(if base == 261 { &[Parte::Gesto] } else { todo })
+}
+
+fn rematar(mut commands: Commands, tiempo: Res<Time>, red: Res<Red>, mut furias: Query<(Entity, &mut Furia, &mut Actor, &Gesto, &Huesos)>, otros: Query<&Actor, Without<Furia>>) {
+    for (e, mut f, mut yo, gesto, huesos) in &mut furias {
+        if gesto.accion != f.gesto {
+            f.espera -= tiempo.delta_secs();
+            if f.espera <= 0.0 {
+                commands.entity(e).try_remove::<Furia>();
+            }
+            continue;
+        }
+        f.espera = 0.0;
+        let (blanco, cuadro) = (red.actor(f.objetivo), huesos.cuadro());
+        let Some(a) = blanco.and_then(|b| otros.get(b).ok()).map(|a| a.pos) else { continue };
+        if f.crea.is_some_and(|c| cuadro >= c) {
+            f.crea = None;
+            commands.write_message(Hechizo { habilidad: f.habilidad, quien: e, blanco, de: yo.pos, a, exito: true, parte: Parte::Efecto });
+        }
+        if let Some((c, quedan)) = f.da.split_first().filter(|(c, _)| cuadro >= **c) {
+            // Con el segundo golpe del Giro el blanco ya sale despedido: no se vuelve a mirar.
+            let d = a - yo.pos;
+            if !(f.gesto == SKILL_GIANTSWING && *c > 3.0) && d.length() > 1.0 {
+                yo.giro = d.x.atan2(-d.y).to_degrees();
+            }
+            f.da = quedan;
+            red.enviar(envio::targeted_skill(f.habilidad, f.objetivo));
         }
     }
 }
@@ -200,7 +273,7 @@ fn atacar(
     *espera = 0.1;
     let direccion = ((yo.giro + 22.5).rem_euclid(360.0) / 45.0 + 1.0) as u8 % 8;
     red.enviar(envio::hit_request(id, GOLPE, direccion));
-    commands.write_message(Hechizo { habilidad: 0, quien: e, blanco: red.actor(id), de: yo.pos, a: otro.pos, exito: true });
+    commands.write_message(Hechizo { habilidad: 0, quien: e, blanco: red.actor(id), de: yo.pos, a: otro.pos, exito: true, parte: Parte::Entera });
 }
 
 fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: ResMut<Ficha>) {
@@ -327,7 +400,7 @@ fn recibir(
             // El gesto, las flechas, la sangre y lo que suelta cada monstruo al pegar.
             let (de, blanco) = (a.pos, red.actor(s.target_id() & 0x7FFF));
             let a = blanco.and_then(|b| actores.get(b).ok()).map_or(de, |b| b.0.pos);
-            commands.write_message(Hechizo { habilidad: 0, quien: e, blanco, de, a, exito: true });
+            commands.write_message(Hechizo { habilidad: 0, quien: e, blanco, de, a, exito: true, parte: Parte::Entera });
         }
     }
 }

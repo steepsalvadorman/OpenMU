@@ -13,6 +13,8 @@ pub enum Uso {
     Lugar,
     /// A uno mismo.
     Propio,
+    /// A otro jugador si se le senala; si no, a uno mismo.
+    Amigo,
     /// Actua sola.
     Pasiva,
 }
@@ -66,6 +68,13 @@ impl Habilidades {
         let reglas: HashMap<u16, Regla> = serde_json::from_str(include_str!("../reglas/habilidades.json")).unwrap_or_default();
         let a: Archivo = tabla(&datos.join("Skills/Skills.json"))?;
         let uso = |n: u16| {
+            // Lo que decide el cliente (`ClassAttack.cpp`), que el servidor llama igual.
+            match n {
+                16 | 26..=28 | 217 => return Some(Uso::Amigo),
+                219 | 220 => return Some(Uso::Objetivo),
+                221 | 222 => return Some(Uso::Lugar),
+                _ => {}
+            }
             let r = reglas.get(&n)?;
             Some(match (r.tipo.as_str(), r.a.as_str()) {
                 ("PassiveBoost", _) => Uso::Pasiva,
@@ -74,7 +83,15 @@ impl Habilidades {
                 _ => Uso::Objetivo,
             })
         };
-        Ok(Self(a.skills.into_iter().map(|h| (h.number, Habilidad { uso: uso(h.number), ..h })).collect()))
+        let mut todas = Self(a.skills.into_iter().map(|h| (h.number, Habilidad { uso: uso(h.number), ..h })).collect());
+        // Las de maestro que mejoran otra se usan como ella.
+        let iguales: Vec<_> = todas.0.values().filter(|h| h.uso.is_none()).map(|h| (h.number, todas.base(h.number))).filter(|(n, b)| n != b).filter_map(|(n, b)| Some((n, todas.de(b)?.uso?))).collect();
+        for (n, u) in iguales {
+            if let Some(h) = todas.0.get_mut(&n) {
+                h.uso = Some(u);
+            }
+        }
+        Ok(todas)
     }
 
     pub fn de(&self, numero: u16) -> Option<&Habilidad> {

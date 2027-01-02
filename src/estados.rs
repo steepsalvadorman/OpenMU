@@ -2,7 +2,7 @@
 
 use crate::{
     actores::{Criatura, Estados, Heroe},
-    figuras::Colgante,
+    figuras::{Colgante, Velo},
     ayuda::Ayuda,
     guion::{Orden, decir},
     dialogos::{Accion, Dialogos},
@@ -90,7 +90,7 @@ const ROJO: u32 = 255 | 26 << 8 | 26 << 16;
 fn tenir(
     mut commands: Commands,
     (catalogos, ficha): (Res<crate::actores::Catalogos>, Res<crate::combate::Ficha>),
-    actores: Query<(Entity, &Estados, Option<&Criatura>, Option<&crate::nombres::Fama>, Has<Heroe>)>,
+    actores: Query<(Entity, &Estados, Option<&Criatura>, Option<&crate::nombres::Fama>, Has<Heroe>), Without<Velo>>,
     hijos: Query<&Children>,
     (cuelgan, padres): (Query<(), With<Colgante>>, Query<&ChildOf>),
     mallas: Query<Option<&MeshTag>, With<Mesh3d>>,

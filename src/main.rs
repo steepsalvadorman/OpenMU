@@ -45,6 +45,7 @@ mod pasadas;
 mod preparar;
 mod rotulos;
 mod puestos;
+mod sombras;
 mod sonido;
 mod ventanas;
 mod vestuario;
@@ -201,7 +202,7 @@ fn main() -> AppExit {
             fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
-            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin),
+            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin),
             figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,

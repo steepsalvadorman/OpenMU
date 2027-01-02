@@ -21,6 +21,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fragmen
         let tinte = mesh_functions::get_tag(in.instance_index);
         if tinte == 0u {
             color = vec4(color.rgb * iluminar(luz_del_suelo(in.world_position.xyz), in.world_normal), color.a);
+        } else if (tinte & 0x4000000u) != 0u {
+            // Se desvanece (`Velo::Alfa`) o solo suma su luz (`Velo::Suma`).
+            let t = unpack4x8unorm(tinte).r;
+            color = select(vec4(color.rgb, color.a * t), vec4(color.rgb * t, color.a), (tinte & 0x8000000u) != 0u);
         } else if (tinte & 0x2000000u) != 0u {
             // La suya ya lo llena: ni el suelo ni hacia donde mira cambian nada.
             color = vec4(color.rgb, color.a);

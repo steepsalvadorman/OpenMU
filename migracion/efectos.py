@@ -43,12 +43,13 @@ for _a, _b in (("const auto lights = LightsOf(debuff);", "const int sub = debuff
                ("for (const eBuffState debuff : {eDeBuff_AttackDown, eDeBuff_DefenseDown})", "for (int debuff = eDeBuff_AttackDown; debuff <= eDeBuff_DefenseDown; debuff++)")):
     assert _a in TEXTOS[_m], "han cambiado las luces de los males"
     TEXTOS[_m] = TEXTOS[_m].replace(_a, _b)
+TEXTOS = {n: s.replace("[[nodiscard]] ", "") for n, s in TEXTOS.items()}
 FUNCIONES = cpp.indice(TEXTOS)
 ARBOLES = {}
 
 # Ambitos de las variables: las del programa, las de quien lo ejecuta, las de su dueno, las del heroe y las globales.
-LOCAL, YO, DUENO, HEROE, GLOBAL, QUIEN = range(6)
-ENTEROS = {"int", "bool", "BYTE", "WORD", "DWORD", "BOOL", "short", "long", "char", "unsigned", "wchar_t", "uint32_t", "std::uint32_t", "int32_t", "std::int32_t", "std::uint8_t", "std::uint16_t", "eBuffState"}
+LOCAL, YO, DUENO, HEROE, GLOBAL, QUIEN, BLANCO = range(7)
+ENTEROS = {"int", "bool", "BYTE", "WORD", "DWORD", "BOOL", "short", "long", "char", "unsigned", "wchar_t", "uint32_t", "std::uint32_t", "int32_t", "std::int32_t", "std::uint8_t", "std::uint16_t", "eBuffState", "ActionSkillType", "CastStyle", "CastLayer"}
 
 
 # --- Constantes -------------------------------------------------------------------------------------------------------
@@ -231,7 +232,10 @@ class Obj:
 
 
 class Modelo:
-    pass
+    """De quien es: 1 de uno mismo, 2 de su dueno y 4 de a quien apunta."""
+
+    def __init__(self, de=1):
+        self.de = de
 
 
 class Aspecto:
@@ -373,7 +377,7 @@ class Traductor:
             return Atributos()
         if self.golpe and corto == "ItemAttribute":
             return Atributo()
-        if self.golpe and corto == "CharactersClient":
+        if (self.golpe or self.efecto or self.capa == "JOINT") and corto == "CharactersClient":
             return Gente()
         if self.golpe and corto in PERSONA:
             return Lugar(QUIEN, *PERSONA[corto])
@@ -386,9 +390,11 @@ class Traductor:
                     INICIALES[g[0]:g[0] + 3] = [float(x) for x in v]
                 return Lugar(GLOBAL, *GLOBALES[corto])
         # Una lista de numeros del archivo.
-        for archivo in reversed(self.archivo):
+        # O de la cabecera de un espacio de nombres: `StatDownDebuffLights::DefenseDownColor`.
+        espacio = next((f for f in TEXTOS if f.endswith(f"/{nombre.split('::')[-2]}.h")), None) if "::" in nombre else None
+        for archivo in [*([espacio] if espacio else []), *reversed(self.archivo)]:
             if (archivo, corto, 1) not in SUELTAS:
-                SUELTAS[archivo, corto, 1] = re.search(r"^[ \t]*(?:static\s+)?(?:constexpr\s+|const\s+)?(float|int|char|BYTE|wchar_t|unsigned char|short)\s+" + re.escape(corto) + r"\s*\[[^\]]*\]\s*=\s*\{([^{}]*)\}\s*;", TEXTOS[archivo], re.M)
+                SUELTAS[archivo, corto, 1] = re.search(r"^[ \t]*(?:inline\s+)?(?:static\s+)?(?:constexpr\s+|const\s+)?(float|int|char|BYTE|wchar_t|unsigned char|short)\s+" + re.escape(corto) + r"\s*\[[^\]]*\]\s*=\s*\{([^{}]*)\}\s*;", TEXTOS[archivo], re.M)
             if m := SUELTAS[archivo, corto, 1]:
                 v = [cte(cpp.Analizador(x).expresion()) for x in m[2].split(",") if x.strip()]
                 if corto not in GLOBALES:
@@ -416,9 +422,12 @@ class Traductor:
         k = e[0]
         if k == "id":
             if e[1] == "Hero":
-                return Obj(HEROE, "CHARACTER")
+                return self.sabidas.get("Hero", Obj(HEROE, "CHARACTER"))
             return self.busca(e[1])
         if k == "un" and e[1] in "&*":
+            return self.cosa(e[2])
+        # `quien != NULL ? quien->Owner : NULL`
+        if k == "?:" and e[3] in (["id", "NULL"], ["id", "nullptr"], ["n", 0]):
             return self.cosa(e[2])
         if k == "molde":
             return self.cosa(e[2])
@@ -433,7 +442,8 @@ class Traductor:
             if isinstance(a, Ropa):
                 return Ropa(self.val(e[2]))
             if isinstance(a, Gente):
-                return Obj(DUENO, "CHARACTER")
+                # A quien apunta un efecto no es su dueno.
+                return Obj(BLANCO if (self.efecto or self.capa == "JOINT") and "m_sTargetIndex" in str(e[2]) else DUENO, "CHARACTER")
             if isinstance(a, Armas):
                 n = self.val(e[2])
                 return Armas(int(n) if isinstance(n, (int, float)) else n)
@@ -452,6 +462,8 @@ class Traductor:
                 if a.capa == "CHARACTER":
                     if e[2] == "Object":
                         return Obj(a.ambito, "OBJECT")
+                    if a.ambito == BLANCO and e[2] == "Dead":
+                        return 0
                     if self.golpe and a.ambito == YO:
                         if e[2] == "BodyPart":
                             return Ropa()
@@ -473,6 +485,9 @@ class Traductor:
                 if e[2] in ("Target", "Owner"):
                     if a.ambito == YO:
                         return Obj(DUENO, "OBJECT")
+                    # Quien drena vida se apunta a su victima como duena.
+                    if a.ambito == DUENO and self.efecto:
+                        return Obj(BLANCO, "OBJECT")
                     raise NoSe("dueno del dueno")
                 if a.ambito == YO and e[2] == "Type" and self.tipo is not None:
                     return self.tipo
@@ -509,7 +524,7 @@ class Traductor:
                 x, y = self.personaje["armas"]
                 return (x, y)[a.cual] if isinstance(a.cual, int) else x if x == y else ["?", ["==", a.cual, 0], x, y]
             if isinstance(a, Modelo) and e[2] == "NumBones":
-                return ["nhuesos"]
+                return ["nhuesos", a.de]
             if isinstance(a, Modelo) and e[2] == "Actions":
                 return Acciones() if self.golpe else a
             if isinstance(a, Acciones) and e[2] == "PlaySpeed" and a.cual is not None:
@@ -529,6 +544,8 @@ class Traductor:
             raise NoSe(f"miembro {e[2]}")
         if k == "llama":
             n = self.nombre(e[1])
+            if n == "SkillTargetOf" and self.efecto:
+                return Obj(BLANCO, "CHARACTER")
             if n in ("GetTexture", "FindTexture"):
                 return Imagen(self.val(e[2][0]))
             v = self.val(e)
@@ -562,7 +579,7 @@ class Traductor:
             if isinstance(c, Lugar):
                 return c.leer()
             if isinstance(c, Obj):
-                return ["hay"] if c.ambito == DUENO else 1
+                return ["hay"] if c.ambito == DUENO else Lugar(BLANCO, *OBJETO["Live"]).leer() if c.ambito == BLANCO else 1
             if isinstance(c, (Modelo, Imagen)):
                 return 1
             # El numero de alguien en la lista no se usa: se sabe quien es.
@@ -602,6 +619,14 @@ class Traductor:
 
     def binaria(self, e):
         op = e[1]
+        if self.efecto and op in ("==", "!="):
+            # Quien lo lanza y a quien apunta no son el mismo.
+            try:
+                lados = [self.cosa(x) if x[0] == "id" else None for x in e[2:4]]
+            except NoSe:
+                lados = [None]
+            if all(isinstance(c, Obj) for c in lados):
+                return int((lados[0].ambito == lados[1].ambito) == (op == "=="))
         if self.golpe and op in ("==", "!="):
             # Comparar personas: quien lanza, quien recibe y el heroe.
             lados = []
@@ -848,7 +873,7 @@ class Traductor:
         if e is None or cte(e) == 0:
             return 0
         c = self.cosa(e)
-        return (1 if c.ambito == YO else 2) if isinstance(c, Obj) and c.ambito in (YO, DUENO) else 0
+        return {YO: 1, DUENO: 2, BLANCO: 4}.get(c.ambito, 0) if isinstance(c, Obj) else 0
 
     def al_ritmo(self, a, siempre, x):
         """Lo que se crea en cada fotograma, sin mas, sigue el ritmo de los de antes: mas fotogramas no son mas cosas."""
@@ -949,6 +974,10 @@ class Traductor:
 
     f_GetTickCount = f_timeGetTime
 
+    def f_CastSkillOf(self, a):
+        # Lo ultimo que lanzo, que lo dice el juego.
+        return Lugar(QUIEN, *PERSONA["CastEffectSkill"]).leer()
+
     def f_CreateAngle(self, a):
         return ["hacia", *[self.val(x) for x in a[:4]]]
 
@@ -1025,7 +1054,12 @@ class Traductor:
     def f_TransformPosition(self, a):
         if self.poses and a[0][0] == "[]" and a[0][1] == ["id", "BoneTransform"]:
             return ["huesop", self.val(a[0][2]), self.ref(a[1]), self.ref(a[2])]
-        return ["hueso", self.hueso(a[0]), self.ref(a[1]), self.ref(a[2]), self.quien(a[0])]
+        r = ["hueso", self.hueso(a[0]), self.ref(a[1]), self.ref(a[2]), self.quien(a[0])]
+        # Sin trasladar, respecto al cuerpo: quien lo pide le suma despues donde esta.
+        if len(a) > 3 and cte(a[3]) == 0 and a[0][0] == "[]" and a[0][1][0] == "." and isinstance(q := self.cosa(a[0][1][1]), Obj) and q.capa == "OBJECT":
+            campos = {"OBJECT": OBJETO}[q.capa]
+            return ["sec", r, ["sum", self.ref(a[2]), Lugar(q.ambito, *campos["Position"]).ref(), -1, self.ref(a[2])]]
+        return r
 
     def de_prenda(self, x):
         if x[0] != "id" or not self.golpe:
@@ -1043,11 +1077,15 @@ class Traductor:
         if self.de_prenda(x):
             return 2
         x = x[2][0] if x[0] == "llama" and x[2] else x[1] if x[0] == "." else None
-        return 2 if x and isinstance(c := self.cosa(x), Obj) and c.ambito == DUENO else 1
+        return self.de_quien(self.cosa(x)) if x else 1
+
+    @staticmethod
+    def de_quien(q):
+        return {DUENO: 2, BLANCO: 4}.get(q.ambito, 1) if isinstance(q, Obj) else 1
 
     def f_TransformByObjectBone(self, a):
         q = self.cosa(a[1])
-        return ["hueso", self.val(a[2]), self.ref(a[3]) if len(a) > 3 else 0, self.ref(a[0]), 2 if isinstance(q, Obj) and q.ambito == DUENO else 1]
+        return ["hueso", self.val(a[2]), self.ref(a[3]) if len(a) > 3 else 0, self.ref(a[0]), self.de_quien(q)]
 
     def f_FindBoneOrRoot(self, a):
         return self.llamado(a[0])
@@ -1055,7 +1093,7 @@ class Traductor:
     def f_GetBonePosition(self, a):
         # El modelo de quien lo pide, el nombre del hueso, a veces un desplazamiento, y donde dejarlo.
         q = self.cosa(a[0])
-        return ["hueso", self.llamado(a[1]), self.ref(a[2]) if len(a) > 3 else 0, self.ref(a[-1]), 2 if isinstance(q, Obj) and q.ambito == DUENO else 1]
+        return ["hueso", self.llamado(a[1]), self.ref(a[2]) if len(a) > 3 else 0, self.ref(a[-1]), self.de_quien(q)]
 
     def llamado(self, e):
         """Un hueso por el nombre que le da `Models.json` o por el suyo."""
@@ -1271,7 +1309,8 @@ class Traductor:
             if ini is None:
                 raise NoSe("puntero suelto")
             if t == "BMD":
-                self.ambitos[-1][nombre] = Modelo()
+                q = ini[2][2][1] if ini[0] == "un" and ini[2][0] == "[]" and ini[2][1] == ["id", "Models"] and ini[2][2][0] == "." and ini[2][2][2] == "Type" else None
+                self.ambitos[-1][nombre] = Modelo(self.de_quien(self.cosa(q)) if q else 1)
             else:
                 self.ambitos[-1][nombre] = self.cosa(ini)
             return
@@ -1294,7 +1333,11 @@ class Traductor:
             return
         if t not in ("float", "double", "vec3_t", "vec34_t", "auto") and t not in ENTEROS:
             return
-        dims = [len(ini[1]) if d is None else cte(d) for d in dims] + ([3] if t == "vec3_t" else [3, 4] if t == "vec34_t" else [])
+        # Una constante de la funcion manda sobre otra global que se llame igual.
+        def largo(d):
+            v = self.val(d)
+            return int(v) if isinstance(v, (int, float)) else cte(d)
+        dims = [len(ini[1]) if d is None else largo(d) for d in dims] + ([3] if t == "vec3_t" else [3, 4] if t == "vec34_t" else [])
         ent = int(t in ENTEROS)
         if "static" in tipo:
             v = cte(ini) if ini else 0
@@ -1441,8 +1484,85 @@ def buscar(a, f):
 
 PROGRAMAS, NUMERO = [], {}
 
+# El Disparo del Fenix reparte con listas y plantillas lo que aqui se escribe seguido. Los golpes caen en los huesos del
+# cuerpo, que son los primeros.
+DE_OTRO_MODO = {
+    "LayArmTrails": """
+        vec3_t light, inner, outer, zero; Vector(0.f, 0.f, 0.f, zero); Vector(1.f, 1.f, 1.f, light);
+        BMD* b = &Models[rig->Type];
+        for (int sample = 1; sample <= 10; ++sample) {
+            b->Animation(BoneTransform, rig->AnimationFrame - 2.f + 0.2f * sample, 0.f, 0, rig->Angle, rig->HeadAngle);
+            b->TransformPosition(BoneTransform[1], zero, inner, true); b->TransformPosition(BoneTransform[2], zero, outer, true);
+            CreateObjectBlur(rig, inner, outer, light, 14, false, 270, 30);
+            b->TransformPosition(BoneTransform[5], zero, inner, true); b->TransformPosition(BoneTransform[6], zero, outer, true);
+            CreateObjectBlur(rig, inner, outer, light, 14, false, 271, 30);
+        }""",
+    "LetGoBlades": """
+        vec3_t position, light, angle; VectorCopy(rig->Position, position); position[2] += 100.f; Vector(1.f, 1.f, 1.f, light);
+        for (int blade = 0; blade < 3; ++blade) {
+            Vector(0.f, 0.f, 45.f * blade, angle);
+            CreateEffect(MODEL_WINDSPIN03, position, angle, light, blade, rig->Owner, -1, 0, 0, 0, 0.8f, rig->m_sTargetIndex);
+        }""",
+    "LayFlashes": """
+        vec3_t light, angle; Vector(1.f, 0.7f, 0.3f, light);
+        Vector(0.f, 0.f, blade->LifeTime * 40.f + 90.f, angle); CreateEffectFpsChecked(BITMAP_TWLIGHT, blade->Position, angle, light, 5, blade);
+        Vector(0.f, 0.f, blade->LifeTime * 20.f + 90.f, angle); CreateEffectFpsChecked(BITMAP_TWLIGHT, blade->Position, angle, light, 5, blade);""",
+    "LandBlow": """
+        if (rand_fps_check(1)) {
+            OBJECT* target = &CharactersClient[blade->m_sTargetIndex].Object;
+            vec3_t at, light, angle; VectorCopy(target->Position, at); at[2] += 100.f;
+            BMD* b = &Models[target->Type];
+            b->TransformByObjectBone(at, target, Random::Rand() % 18 + 1);
+            at[0] += (float)(Random::Rand() % 40 - 20); at[1] += (float)(Random::Rand() % 40 - 20);
+            if (at[2] < target->Position[2] + 30.f) at[2] = target->Position[2] + 30.f;
+            Vector(1.f, 1.f, 1.f, light); Vector(0.f, 0.f, 0.f, angle);
+            CreateParticle(BITMAP_SBUMB, at, angle, light, 1, 2.7f + (float)(Random::Rand() % 35) * 0.02f, target);
+        }""",
+}
+for _n, _c in DE_OTRO_MODO.items():
+    FUNCIONES[_n] = [(a, b, c, "{" + _c + "}") if b.endswith("PhoenixShotMoves.cpp") else (a, b, c, d) for a, b, c, d in FUNCIONES[_n]]
+
+
+def una_vez(cond, cuerpo):
+    """Si lo de dentro hace falsa la condicion, asi que solo pasa una vez: `if (o->LifeTime > 80) { ...; o->LifeTime = 80; }`"""
+    pone = {json.dumps(x[1]): x[2] for x in cuerpo if x and x[0] == "=" and x[1][0] == "v" and x[1][1] != LOCAL and isinstance(x[2], (int, float))}
+
+    def falsa(c):
+        if c[0] == "&&":
+            return falsa(c[1]) or falsa(c[2])
+        if c[0] == "no":
+            return bool(pone.get(json.dumps(c[1]), 0))
+        if c[0] == "v":
+            return pone.get(json.dumps(c), 1) == 0
+        if c[0] not in ("<", ">", "<=", ">=", "==", "!=") or len(c) != 3:
+            return False
+        a, b = (pone.get(json.dumps(x), x) if isinstance(x, list) else x for x in c[1:])
+        if not (isinstance(a, (int, float)) and isinstance(b, (int, float))):
+            return False
+        return not {"<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b, "==": a == b, "!=": a != b}[c[0]]
+    # Tambien si se muere ahi mismo.
+    vive = json.dumps(["=", ["v", YO, OBJETO["Live"][0], 1], 0])
+    muere = any(x and (json.dumps(x) == vive or x[0] == "llama" and any(json.dumps(y) == vive for y in x[1])) for x in cuerpo)
+    return muere or bool(pone) and isinstance(cond, list) and falsa(cond)
+
+
+def seguras(x):
+    """Lo que pasa una vez no se sortea en cada fotograma: con muchos por segundo se perderia."""
+    if not isinstance(x, list):
+        return x
+    if x and x[0] == "si" and len(x) == 4 and una_vez(x[1], x[2]):
+        cuerpo = [y[2] if y and y[0] == "y" and y[1] == ["fps", 1] else [*y[:-1], 1] if y and y[0] == "part" else y for y in x[2]]
+        if cuerpo != x[2]:
+            UNA_VEZ[0] += 1
+        x = [x[0], x[1], cuerpo, x[3]]
+    return [seguras(y) for y in x]
+
+
+UNA_VEZ = [0]
+
 
 def guardar(r, tope):
+    r = seguras(r)
     """Cada programa una sola vez."""
     if not r:
         return None
@@ -1779,10 +1899,13 @@ def habilidades():
     golpe = rama("MoveCharacter", reloj(">="))[2]
     comun = cpp.analizar("SetPlayerAttack(c); c->AttackTime = 1;")
     antes = cpp.analizar("vec3_t p, Position; vec3_t Light; float Luminosity = (float)(Random::Rand() % 6 + 2) * 0.1f; Vector(0.f, 0.f, 0.f, p); Vector(1.f, 1.f, 1.f, Light);")
+    limpia = cpp.analizar("g_CMonkSystem.InitEffectOnce();")
     r = {}
     for n in sorted({v for k, v in CTES.items() if k.startswith("AT_SKILL_") and (k.upper() == k or k == "AT_SKILL_BerserkerProficiency") and isinstance(v, int) and 0 <= v < 1000}):
         ps = []
-        for cuerpo, archivo in (([dirigida], "Network/Server/WSclient.cpp"), ([suelta], "Network/Server/WSclient.cpp"), (dura, "Engine/Object/ZzzCharacter.cpp"), (antes + [golpe], "Engine/Object/ZzzCharacter.cpp")):
+        # Lo que se hace una vez por golpe del luchador se guarda en uno solo para todos.
+        nuevo = limpia if n in LUCHADOR else []
+        for cuerpo, archivo in ((nuevo + [dirigida], "Network/Server/WSclient.cpp"), (nuevo + [suelta], "Network/Server/WSclient.cpp"), (dura, "Engine/Object/ZzzCharacter.cpp"), (antes + [golpe], "Engine/Object/ZzzCharacter.cpp")):
             T = Traductor(mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
             T.golpe, T.personaje = True, {"Skill": n}
             T.archivo.append(archivo)
@@ -1794,6 +1917,43 @@ def habilidades():
             ps.append(guardar(a, T.tope))
         if any(p is not None and util(PROGRAMAS[p][1]) for p in ps):
             r[n] = ps
+    return r
+
+
+# Las del luchador, que pasan por `CMonkSystem`.
+LUCHADOR = {v for k, v in CTES.items() if re.match(r"AT_SKILL_(KILLING_BLOW|BEAST_UPPERCUT|CHAIN_DRIVE|DARKSIDE|DRAGON_ROAR|DRAGON_KICK|PHOENIX_SHOT|OCCUPY|(ATT|HP|DEF)_UP_OURFORCES)(_STR|_MASTERY)?$", k)}
+
+
+def luchador():
+    """{habilidad: [su gesto, lo que crea al lanzarla, lo que hace uno mismo cuando el servidor contesta]}"""
+    eco = buscar(cpp.analizar(next(x for x in FUNCIONES["ReceiveMagic"] if x[0] == "ReceiveMagic")[3]), lambda a: a[0] == "switch" and a[1] == ["id", "MagicNumber"])
+    gesto = cpp.analizar("g_CMonkSystem.SetRageSkillAni(MagicNumber, so); sc->AttackTime = 1;")
+    # `UseSkillRagefighter` elige uno de los dos al azar.
+    mejora = cpp.analizar("if (Random::Rand() % 2 == 0) { SetAction(so, PLAYER_SKILL_ATT_UP_OURFORCES); } else { SetAction(so, PLAYER_SKILL_HP_UP_OURFORCES); }")
+    crea = cpp.analizar("g_CMonkSystem.InitEffectOnce(); g_CMonkSystem.RageCreateEffect(so, MagicNumber);")
+    mejoras = {v for k, v in CTES.items() if k.startswith("AT_SKILL_") and "_UP_OURFORCES" in k}
+    r = {}
+    for n in sorted(LUCHADOR):
+        ps = []
+        for cuerpo, archivo in ((mejora if n in mejoras else gesto, "GameLogic/Social/MonkSystem.cpp"), (crea, "GameLogic/Social/MonkSystem.cpp"), ([eco], "Network/Server/WSclient.cpp")):
+            T = Traductor(mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+            T.golpe, T.personaje = True, {"Skill": n}
+            T.archivo.append(archivo)
+            yo = Obj(YO, "CHARACTER")
+            T.sabidas |= {"c": yo, "sc": yo, "Hero": yo, "o": Obj(YO, "OBJECT"), "so": Obj(YO, "OBJECT"), "tc": Obj(DUENO, "CHARACTER"), "to": Obj(DUENO, "OBJECT"), "b": Modelo(), "MagicNumber": n, "SceneFlag": CTES["SceneFlag"]}
+            a = []
+            T.bloque(cuerpo, a)
+            ps.append(guardar(a, T.tope))
+        r[n] = ps
+    # La cadena de rayos mueve igual a quien la lanza y a quien la ve llegar (`ReceiveChainMagic`).
+    T, a = de_jugador(), []
+    T.bloque(cpp.analizar("""switch (c->Helper.Type) {
+        case MODEL_HORN_OF_UNIRIA: SetAction(o, PLAYER_SKILL_CHAIN_LIGHTNING_UNI); break;
+        case MODEL_HORN_OF_DINORANT: SetAction(o, PLAYER_SKILL_CHAIN_LIGHTNING_DINO); break;
+        case MODEL_HORN_OF_FENRIR: SetAction(o, PLAYER_SKILL_CHAIN_LIGHTNING_FENRIR); break;
+        default: SetAction(o, PLAYER_SKILL_CHAIN_LIGHTNING); break; }"""), a)
+    for n in ("AT_SKILL_ALICE_CHAINLIGHTNING", "AT_SKILL_ALICE_CHAINLIGHTNING_STR"):
+        r[CTES[n]] = [guardar(a, T.tope), None, None]
     return r
 
 
@@ -2231,19 +2391,19 @@ if __name__ == "__main__":
     primero = len(PROGRAMAS)
     con_modelo = efectos()
     print("efectos", len(con_modelo), "programas", len(PROGRAMAS), file=sys.stderr)
-    hechizos = habilidades()
+    hechizos, de_luchador = habilidades(), luchador()
     lentas = velocidades()
     suyo, puestas, lleva = jugador(), mejoras(), prendas()
     print("mejoras", len(puestas), "prendas", len(lleva), file=sys.stderr)
-    print("habilidades", len(hechizos), "programas", len(PROGRAMAS), file=sys.stderr)
+    print("habilidades", len(hechizos), "programas", len(PROGRAMAS), "una vez", UNA_VEZ[0], file=sys.stderr)
     # Los de antes no: el juego mira en ellos si sueltan algo.
     trozos = compartir(range(primero, len(PROGRAMAS)))
     figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa or t == CTES["MODEL_WEBZEN_MARK"]}
     print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0), ("empunado", "MODEL_EFFECT_FLAME_STRIKE", 0), ("rastro", "BITMAP_BLUR", 0), ("rastro_ancho", "BITMAP_BLUR2", 0), ("lava", "BITMAP_LAVA", 0))}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0), ("empunado", "MODEL_EFFECT_FLAME_STRIKE", 0), ("rastro", "BITMAP_BLUR", 0), ("rastro_ancho", "BITMAP_BLUR2", 0), ("lava", "BITMAP_LAVA", 0), ("onda", "MODEL_SHOCKWAVE01", 0), ("impacto", "BITMAP_DAMAGE2", 0), ("cadena", "MODEL_CHAIN_LIGHTNING", 0))}
     salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}, "persona": {k: v[0] for k, v in PERSONA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values()), "persona": max(v[0] + math.prod(v[2]) for v in PERSONA.values())},
-              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "jugador": suyo, "mejoras": puestas, "prendas": lleva, "monturas": monturas(), "adornos": adornos(), "velocidades": lentas, "clases": clases(), "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
+              "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "luchador": de_luchador, "jugador": suyo, "mejoras": puestas, "prendas": lleva, "monturas": monturas(), "adornos": adornos(), "velocidades": lentas, "clases": clases(), "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
     print(SALIDA, SALIDA.stat().st_size, file=sys.stderr)
     for k, n in FALTAN.most_common(70):

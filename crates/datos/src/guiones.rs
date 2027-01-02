@@ -27,13 +27,13 @@ pub trait Juego {
         0
     }
     /// Un punto relativo a un hueso de quien ejecuta (o de su dueno), en el mundo.
-    fn hueso(&self, _n: i32, _p: [f32; 3], _del_dueno: bool) -> Option<[f32; 3]> {
+    fn hueso(&self, _n: i32, _p: [f32; 3], _de: De) -> Option<[f32; 3]> {
         None
     }
     fn hueso_llamado(&self, _nombre: &str) -> i32 {
         0
     }
-    fn cuantos_huesos(&self) -> i32 {
+    fn cuantos_huesos(&self, _de: De) -> i32 {
         1
     }
     /// El numero de la malla que lleva una textura, o -1.
@@ -56,7 +56,7 @@ pub trait Juego {
     /// Mira como estan los huesos en otro fotograma de la accion; en uno negativo, como estan ahora.
     fn pose(&mut self, _cuadro: f32, _del_dueno: bool) {}
     fn hueso_en_pose(&self, n: i32, p: [f32; 3]) -> Option<[f32; 3]> {
-        self.hueso(n, p, false)
+        self.hueso(n, p, De::Yo)
     }
     /// Los fotogramas de animacion que pasan en uno del juego.
     fn ritmo(&self) -> f32 {
@@ -99,6 +99,8 @@ pub enum De {
     Yo,
     Dueno,
     Cualquiera,
+    /// A quien apunta, que no es su dueno.
+    Blanco,
 }
 
 impl De {
@@ -107,6 +109,7 @@ impl De {
             0 => Self::Nadie,
             1 => Self::Yo,
             2 => Self::Dueno,
+            4 => Self::Blanco,
             _ => Self::Cualquiera,
         })
     }
@@ -303,7 +306,7 @@ enum E {
     Suelo(Box<E>, Box<E>),
     Atributo(Box<E>, Box<E>),
     HuesoLlamado(String),
-    CuantosHuesos,
+    CuantosHuesos(De),
     Vec(Box<[E; 3]>, Sitio),
     Copia(Sitio, Sitio),
     Escala(Sitio, Box<E>, Sitio),
@@ -313,7 +316,7 @@ enum E {
     Matriz(Sitio, Sitio),
     Rota(Sitio, Sitio, Sitio),
     Mueve(Sitio, Sitio, Sitio),
-    Hueso(Box<E>, Option<Sitio>, Sitio, bool),
+    Hueso(Box<E>, Option<Sitio>, Sitio, De),
     Particula(Box<E>, [Sitio; 3], Box<E>, Box<E>, De, bool),
     Brillo(Box<E>, Sitio, Box<E>, Sitio, Box<E>, Box<E>),
     Luz(Box<E>, Box<E>, Sitio, Box<E>),
@@ -539,7 +542,7 @@ fn expresion(v: &Value) -> Option<E> {
         "suelo" => E::Suelo(caja(arg(1)?)?, caja(arg(2)?)?),
         "atributo" => E::Atributo(caja(arg(1)?)?, caja(arg(2)?)?),
         "hnom" => E::HuesoLlamado(arg(1)?.as_str()?.to_owned()),
-        "nhuesos" => E::CuantosHuesos,
+        "nhuesos" => E::CuantosHuesos(arg(1).and_then(De::leer).unwrap_or(De::Yo)),
         "vec" => E::Vec(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?]), sitio(arg(4)?)?),
         "cp" => E::Copia(sitio(arg(1)?)?, sitio(arg(2)?)?),
         "esc" => E::Escala(sitio(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
@@ -549,7 +552,7 @@ fn expresion(v: &Value) -> Option<E> {
         "mat" => E::Matriz(sitio(arg(1)?)?, sitio(arg(2)?)?),
         "rot" => E::Rota(sitio(arg(1)?)?, sitio(arg(2)?)?, sitio(arg(3)?)?),
         "mueve" => E::Mueve(sitio(arg(1)?)?, sitio(arg(2)?)?, sitio(arg(3)?)?),
-        "hueso" => E::Hueso(caja(arg(1)?)?, arg(2).and_then(sitio), sitio(arg(3)?)?, arg(4)?.as_i64()? == 2),
+        "hueso" => E::Hueso(caja(arg(1)?)?, arg(2).and_then(sitio), sitio(arg(3)?)?, De::leer(arg(4)?)?),
         "part" => E::Particula(
             caja(arg(1)?)?,
             [sitio(arg(2)?)?, sitio(arg(3)?)?, sitio(arg(4)?)?],
@@ -687,6 +690,8 @@ pub struct Memoria {
     local: Vec<f32>,
     pub globales: Vec<f32>,
     pub heroe: Vec<f32>,
+    /// A quien apunta el efecto que se ejecuta; vacia si a nadie.
+    pub blanco: Vec<f32>,
     /// Lo que guarda de su ataque quien lanza una habilidad.
     pub persona: Vec<f32>,
     pub azar: Azar,
@@ -727,6 +732,7 @@ impl<J: Juego> Maquina<'_, J> {
             2 => self.dueno.as_deref().unwrap_or_default(),
             3 => &self.m.heroe,
             5 => &self.m.persona,
+            6 => &self.m.blanco,
             _ => &self.m.globales,
         };
         de.get(i).copied().unwrap_or(0.0)
@@ -824,7 +830,7 @@ impl<J: Juego> Maquina<'_, J> {
                 let (x, y) = (self.val(x).f(), self.val(y).f());
                 N::I(self.juego.atributo(x, y))
             }
-            E::CuantosHuesos => N::I(self.juego.cuantos_huesos().max(1)),
+            E::CuantosHuesos(de) => N::I(self.juego.cuantos_huesos(*de).max(1)),
             E::HuesoLlamado(n) => N::I(self.juego.hueso_llamado(n)),
             E::Vec(v, s) => {
                 let [x, y, z] = &**v;
@@ -876,10 +882,10 @@ impl<J: Juego> Maquina<'_, J> {
                 self.deja(pos, [x + vx * t, y + vy * t, z + vz * t]);
                 CERO
             }
-            E::Hueso(n, desde, a, del_dueno) => {
+            E::Hueso(n, desde, a, de) => {
                 let n = self.val(n).i();
                 let p = desde.as_ref().map_or([0.0; 3], |s| self.vector(s));
-                if let Some(v) = self.juego.hueso(n, p, *del_dueno) {
+                if let Some(v) = self.juego.hueso(n, p, *de) {
                     self.deja(a, v);
                 }
                 CERO
@@ -1396,6 +1402,11 @@ pub struct Tipos {
     pub rastro: i32,
     pub rastro_ancho: i32,
     pub lava: i32,
+    /// La onda y el golpe de las sombras del Lado Oscuro.
+    pub onda: i32,
+    pub impacto: i32,
+    /// La cadena de rayos de la invocadora.
+    pub cadena: i32,
 }
 
 #[derive(Deserialize)]
@@ -1420,6 +1431,7 @@ struct Crudos {
     especies: HashMap<u16, i32>,
     aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
+    luchador: HashMap<u16, [Option<usize>; 3]>,
     velocidades: Option<usize>,
     /// Lo que hace un jugador en cada fotograma.
     jugador: Option<usize>,
@@ -1486,6 +1498,8 @@ pub struct CamposObjeto {
     pub malla_oculta: usize,
     /// Lo que lleva cargado el Nova.
     pub carga: usize,
+    /// A quien apunta: menos de cero, a nadie.
+    pub apunta: usize,
     pub vida: usize,
     pub escala: usize,
     pub brillo: usize,
@@ -1537,6 +1551,8 @@ pub struct CamposPersona {
     pub completo: usize,
     pub nivel_conjunto: usize,
     pub color_conjunto: usize,
+    /// La ultima habilidad que lanzo.
+    pub lanzada: usize,
     /// La mano de la que se pregunta, y su fama.
     pub mano: usize,
     pub fama: usize,
@@ -1610,6 +1626,7 @@ pub struct Guiones {
     /// Lo que cuelga de un monstruo desde que aparece.
     aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
+    luchador: HashMap<u16, [Option<usize>; 3]>,
     velocidades: Option<usize>,
     /// Lo que hace un jugador en cada fotograma.
     jugador: Option<usize>,
@@ -1662,6 +1679,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             tipo: o("Type"),
             malla_oculta: o("HiddenMesh"),
             carga: o("m_bySkillCount"),
+            apunta: o("m_sTargetIndex"),
             vida: o("LifeTime"),
             escala: o("Scale"),
             brillo: o("BlendMeshLight"),
@@ -1721,6 +1739,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             completo: q("Completo"),
             nivel_conjunto: q("EquipmentLevelSet"),
             color_conjunto: q("ColorConjunto"),
+            lanzada: q("CastEffectSkill"),
             mano: q("Mano"),
             fama: q("PK"),
         },
@@ -1772,6 +1791,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         especies: c.especies,
         aparecen: c.aparecen,
         habilidades: c.habilidades,
+        luchador: c.luchador,
         velocidades: c.velocidades,
         jugador: c.jugador,
         mejoras: c.mejoras,
@@ -1814,6 +1834,11 @@ impl Guiones {
     /// La clase de un jugador, como la cuenta el cliente.
     pub fn clase(&self, del_servidor: u8) -> u8 {
         self.clases.get(&del_servidor).copied().unwrap_or(0)
+    }
+
+    /// Las del luchador: su gesto, lo que crea al lanzarla y lo que hace uno mismo cuando el servidor contesta.
+    pub fn luchador(&self, numero: u16) -> Option<[Option<&Guion>; 3]> {
+        self.luchador.get(&numero).map(|p| p.map(|i| self.programa(i)))
     }
 
     /// Una habilidad: al llegar con un blanco, al llegar sin el, mientras dura y cuando da el golpe.
