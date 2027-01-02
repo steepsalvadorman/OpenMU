@@ -2075,21 +2075,31 @@ def manos(modelo):
     return papel("weapon.right", 33), papel("weapon.left", 42)
 
 
+def tipo_de(modelo):
+    """El tipo del modelo de un monstruo: `MONSTER_MODEL_X` cuenta desde el primero de ellos; `MODEL_X+2`, desde cero, y
+    `mapObject 39` es un objeto del mapa."""
+    if modelo in (None, "none", "player"):
+        return None
+    if modelo.startswith("mapObject "):
+        return int(modelo.split()[1])
+    nombre, _, mas = modelo.partition("+")
+    t = CTES.get(nombre)
+    return None if t is None else t + int(mas or 0) + (CTES["MODEL_MONSTER01"] if nombre.startswith("MONSTER_MODEL_") else 0)
+
+
 def monstruos():
     """{numero: {mapa: programa}}; el mapa 255 vale para los demas."""
     cuerpo = cpp.analizar(DE_MONSTRUO)
     r = {}
     armas = {m["slot"]: manos(m) for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"] if (DATOS / m["file"].removeprefix("Data/")).exists()}
     for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
-        if m.get("model") in (None, "player"):
-            continue
-        modelo = CTES.get(m["model"])
+        modelo = tipo_de(m.get("model"))
         if modelo is None:
             continue
         sub = m.get("subType", 0)
         for n in m["numbers"]:
             for w in [*n.get("maps", []), 255]:
-                T = Traductor(tipo=CTES["MODEL_MONSTER01"] + modelo, mundo=w)
+                T = Traductor(tipo=modelo, mundo=w)
                 T.archivo.append("Engine/Object/ZzzCharacter.cpp")
                 T.sabidas |= {"o": Obj(YO, "OBJECT"), "c": Obj(YO, "CHARACTER"), "b": Modelo()}
                 T.poses, T.dudas = True, 0
@@ -2146,8 +2156,8 @@ def especies():
     """{numero: tipo} de los monstruos: algunos efectos preguntan de quien son."""
     r = {}
     for m in json.loads((DATOS / "Monsters/Monsters.json").read_text(encoding="utf-8-sig"))["monsters"]:
-        if m.get("model") and (t := CTES.get(m["model"])) is not None:
-            r |= {n["number"]: CTES["MODEL_MONSTER01"] + t for n in m["numbers"]}
+        if (t := tipo_de(m.get("model"))) is not None:
+            r |= {n["number"]: t for n in m["numbers"]}
     return r
 
 

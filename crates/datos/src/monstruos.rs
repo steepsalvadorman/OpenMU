@@ -87,6 +87,8 @@ pub struct Monstruo {
     /// El conjunto de sonidos que le toca.
     pub sonidos: Option<String>,
     pub estilo: Option<String>,
+    /// La imagen que cambia la de su primera malla: los duendes comparten modelo.
+    pub piel: Option<String>,
     /// Hacia donde mira siempre, en grados.
     pub mira: Option<f32>,
     pub altura: f32,
@@ -103,7 +105,7 @@ impl Monstruo {
     /// El nombre con que se pide su figura: la del archivo, o una propia si dibuja sus mallas de otra manera.
     pub fn figura(&self, numero: u16) -> Option<String> {
         let Cuerpo::Archivo(a) = &self.cuerpo else { return None };
-        Some(if self.brilla.is_some() || self.estilo.is_some() { format!("{a}#{numero}") } else { a.clone() })
+        Some(if self.brilla.is_some() || self.estilo.is_some() || self.piel.is_some() { format!("{a}#{numero}") } else { a.clone() })
     }
 
     pub fn nombre(&self, idioma: &str) -> &str {
@@ -155,6 +157,8 @@ struct ModeloMonstruo {
     file: String,
     #[serde(default)]
     animations: BTreeMap<String, serde_json::Value>,
+    #[serde(default, rename = "textureNames")]
+    pieles: BTreeMap<String, String>,
     #[serde(rename = "renderStyle")]
     estilo: Option<String>,
     /// Las cabezas, torsos y piernas que se le pueden poner.
@@ -248,6 +252,7 @@ impl Monstruos {
                     caja: modelo.and_then(|m| m.caja.as_ref()).map_or(if cuerpo == Cuerpo::Jugador { 120.0 } else { 150.0 }, |c| c.max[2]),
                     disfraz: texto(e.sub_type.as_ref()),
                     estilo: texto(e.render_style.as_ref()),
+                    piel: modelo.and_then(|m| m.pieles.get("0").cloned()),
                     sonidos: e.sound_set.clone(),
                     mira: numero(e.facing.as_ref()),
                     altura: e.height_offset.unwrap_or_default(),

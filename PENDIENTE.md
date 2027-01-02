@@ -1,6 +1,6 @@
 # Lo que falta migrar
 
-Estado del 1 de enero de 2027. De 5.699 elementos hay 31 terminados con una prueba, 2.983 empezados y 2.685 sin empezar. El detalle de cada
+Estado del 2 de enero de 2027. De 5.699 elementos hay 31 terminados con una prueba, 2.983 empezados y 2.685 sin empezar. El detalle de cada
 uno está en `migracion/estado.json`, y `python migracion/inventario.py --verificar` lo cuenta. «Empezado» no es «casi hecho»: muchos mensajes
 solo se leen y aún no hacen nada.
 
@@ -30,13 +30,19 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Los monstruos llevan su malla luminosa, su estilo (los dorados), su sombra y su equipo excelente
 - [x] Animales del ambiente: pájaros, murciélagos, mariposas, cuervos, ratas, bichos, peces, y las cintas y dragones de Ícaro. Aparecen creciendo, no aclarándose, y no dan la sombra tenue del original
 - [x] Los daños y «Miss» con las cifras del original, y el orbe de vida verde con veneno
-- [ ] Los efectos con modelo propio (`CreateEffect`): nube del veneno, piedras que caen, mariposas de Aída y de Kanturu, portales de Noria y Devias, y casi todas las habilidades
+- [x] Los 465 efectos con modelo propio (`CreateEffect`), las 188 habilidades y los rastros de las armas salen del código traducido. Comparadas: mago, caballero y elfa (`linux/habilidades.py`, `linux/efectos.py`)
+- [ ] Habilidades sin comparar: gladiador, señor oscuro, invocadora y luchador
+- [x] Mejoras y males (auras, hielo, calaveras), brillo de las armas y las alas, conjunto de +10 a +15, y los efectos de las monturas
+- [x] Los personajes y monstruos cuyo modelo empieza por `MODEL_` sueltan lo suyo: el herrero, el portero en llamas, los duendes con su color
+- [x] El personaje y su cabeza siguen al ratón, y el emblema de los maestros del juego
+- [ ] Telas que son una malla del propio modelo: tres pantalones de mago, caballero y Alma Oscura, el esqueleto mágico y la melena del Fénix Oscuro
+- [ ] El temblor de la cámara, los monstruos que aparecen poco a poco y las pasadas de dibujo propias de algunos personajes (la luz del suelo de los duendes)
 - [ ] El reflejo que oscurece (`RENDER_DARK`) de algunos objetos, y el clima que manda el servidor en Crywolf y en los fuertes del Imperio
-- [ ] Mapas que aún no se compararon: Plaza del Diablo, castillos, Kalima, Crywolf, Vulcanus, mercado de Loren y los de eventos
+- [x] Comparados también Vulcano, el pueblo de Santa, el mercado de Loren y el valle de Loren
+- [ ] Mapas que aún no se compararon: Plaza del Diablo, castillos, Kalima, Crywolf y los de eventos
 - [ ] Los iconos con brillo cambian de tono sin parar en el original, y aquí son una foto
 - [ ] La luz de las habilidades sobre el suelo
 - [ ] En la ficha, lo que suman las pociones y las mejoras pasajeras, y los avisos al pasar el ratón por el daño, los críticos y el mando
-- [ ] Las alas alrededor del +15 completo y las estelas de sus articulaciones
 
 ## 1. Terminar lo jugable (fase 3)
 
@@ -46,7 +52,8 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [ ] Ampliaciones de la mochila y del baúl (`inventory_extension`, `storage_ext`)
 - [ ] Misiones de cambio de clase (`npc_quest`, `Quest.bmd`) y probar la entrega de una misión normal
 - [ ] Árbol maestro: 289 habilidades (`master_level`)
-- [ ] El gesto exacto y el tiempo de espera de cada habilidad
+- [x] El gesto de cada habilidad, y el Nova que se carga con el botón apretado
+- [ ] El tiempo de espera de cada habilidad
 - [ ] Borrar personaje, y selección de servidor
 
 ## 2. Pantallas (fase 4): 36 de 113 conectadas
@@ -61,9 +68,9 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 
 ## 3. Aspecto (fase 5)
 
-- [ ] Mascotas que acompañan: ángel, diablillo, cuervo y demás
-- [ ] Capas de tela con movimiento
-- [ ] Estelas de las armas (31) y efectos (465); hoy hay una aproximación para 92 habilidades. Las 98 clases de partículas y los destellos ya se ejecutan con el código traducido: falta que los suelten los monstruos y las habilidades
+- [x] Mascotas que acompañan: ángel, diablillo, demonio, espíritu, reno, panda, unicornio y esqueleto
+- [ ] El cuervo oscuro
+- [x] Capas de tela con movimiento, y la melena del señor oscuro
 - [ ] Adornos del +15 y el brillo de pantalla del original
 - [ ] La escena de selección de personaje
 

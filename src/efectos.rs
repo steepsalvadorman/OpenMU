@@ -425,6 +425,8 @@ struct Particula {
     tipo: i32,
     yo: Vec<f32>,
     dueno: Option<Dueno>,
+    /// Aun no se ha movido.
+    nueva: bool,
 }
 
 /// Un rayo o una estela: la cola que deja algo al moverse.
@@ -1391,10 +1393,16 @@ fn vivir(
         poner(&mut p.yo, f.vida, [vida]);
         if let [_, Some(mover), _] = g.particula(p.tipo) {
             escena.turno(Quien::Nadie, Quien::Nadie, p.dueno, p.dueno);
+            // Las que nacen transparentes mueren si su primer paso es corto: dura un fotograma entero de los de antes.
+            let suyo = if std::mem::take(&mut p.nueva) { 1.0 } else { paso };
+            escena.paso = suyo;
+            poner(&mut e.memoria.globales, c.paso, [suyo]);
             let dueno = de_dueno(p.dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
             mover.correr(&mut escena, &mut e.memoria, &mut p.yo, dueno, &[]);
         }
     }
+    escena.paso = paso;
+    poner(&mut e.memoria.globales, c.paso, [paso]);
     e.particulas.retain(|p| leer(&p.yo, f.vive) != 0.0);
 
     // Las estelas que ya estaban.
@@ -1449,7 +1457,7 @@ fn vivir(
             break;
         }
         let [Some(crear), ..] = g.particula(n.tipo) else { continue };
-        let mut p = Particula { tipo: n.tipo, yo: vec![0.0; g.tamano_particula], dueno };
+        let mut p = Particula { tipo: n.tipo, yo: vec![0.0; g.tamano_particula], dueno, nueva: true };
         poner(&mut p.yo, f.tipo, [n.tipo as f32]);
         let ([x, y, z], [a, b, c], [r, v, l]) = (n.pos, n.angulo, n.luz);
         escena.turno(Quien::Nadie, Quien::Nadie, dueno, dueno);

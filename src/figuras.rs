@@ -446,6 +446,8 @@ struct Variante {
     estilo: Option<Arc<Estilo>>,
     brilla: Option<Mallas>,
     brillo: f32,
+    /// La imagen que lleva en lugar de la suya.
+    piel: Option<String>,
 }
 
 /// El archivo de una figura, sin lo que la distingue de otras que lo comparten.
@@ -488,9 +490,10 @@ impl Figuras {
                 let (datos, indice) = (self.datos.clone(), self.indice.clone());
                 let propia = self.variantes.get(archivo);
                 let estilo = propia.map_or_else(|| self.estilos.get(archivo).cloned(), |v| v.estilo.clone());
+                let piel = propia.and_then(|v| v.piel.clone());
                 let brilla = propia.and_then(|v| Some((v.brilla.clone()?, v.brillo)));
                 let nombre = propia.map_or(archivo, |v| &v.archivo).to_owned();
-                let tarea = AsyncComputeTaskPool::get().spawn(async move { preparar(&datos, &nombre, &indice, estilo).map(|c| Cruda { brilla, ..c }) });
+                let tarea = AsyncComputeTaskPool::get().spawn(async move { preparar(&datos, &nombre, &indice, estilo, piel.as_deref()).map(|c| Cruda { brilla, ..c }) });
                 self.archivos.insert(archivo.to_owned(), Estado::Cargando(tarea));
                 None
             }
@@ -619,7 +622,7 @@ fn leer_textura(ruta: &PathBuf, texturas: &mut HashMap<PathBuf, Textura>) {
     }
 }
 
-fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>, estilo: Option<Arc<Estilo>>) -> Result<Cruda, Error> {
+fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>, estilo: Option<Arc<Estilo>>, piel: Option<&str>) -> Result<Cruda, Error> {
     let ruta = datos.join(archivo);
     let mut figura = Figura::leer(&ruta)?;
     let dir = ruta.parent().unwrap_or(&ruta);
@@ -636,7 +639,7 @@ fn preparar(datos: &Path, archivo: &str, indice: &HashMap<String, Vec<PathBuf>>,
             let p: Vec3 = h.iter().zip(w).filter_map(|(h, w)| Some(matrices.get(usize::from(*h))?.transform_point3((*p).into()) * *w)).sum();
             (minimo, maximo) = (minimo.min(p), maximo.max(p));
         }
-        let junto = m.textura.and_then(|t| mu_datos::hallar(&dir.join(t)));
+        let junto = piel.filter(|_| m.numero == 0).map(str::to_owned).or(m.textura).and_then(|t| mu_datos::hallar(&dir.join(t)));
         // Algunos modelos no dicen su ruta: suele estar a su lado.
         let junto = junto.or_else(|| ["jpg", "png"].iter().find_map(|e| mu_datos::hallar(&dir.join(format!("{nombre}.{e}")))));
         let textura = junto.or_else(|| {
@@ -1060,19 +1063,22 @@ impl Plugin for FigurasPlugin {
             let figura = m.figura(n).filter(|f| f.contains('#'))?;
             let archivo = archivo_de(&figura).to_owned();
             let estilo = m.estilo.as_deref().or_else(|| catalogos.monstruos.estilo_de(&archivo)).and_then(|e| estilos.de(e, &serde_json::Map::new())).map(Arc::new);
-            Some((figura, Variante { archivo, estilo, brilla: m.brilla.clone(), brillo: m.brillo }))
+            // Los duendes se dibujan otra vez encima, con la mitad de luz.
+            let encima = || Capa { suma: true, luz: [0.5; 3].map(Numero::Fijo), ..Capa::simple(Tipo::Textura) };
+            let estilo = estilo.or_else(|| m.piel.as_ref().map(|_| Arc::new(Estilo { capas: vec![Capa::simple(Tipo::Textura), encima()] })));
+            Some((figura, Variante { archivo, estilo, brilla: m.brilla.clone(), brillo: m.brillo, piel: m.piel.clone() }))
         });
         // Los peces y las mariposas llevan toda su luz (`LightEnable` apagado), y los del fondo de Atlans suman la suya.
         let claros = |archivo: String, suma: bool| {
             let capa = Capa { de_donde: Luz::Llana, ..Capa::simple(Tipo::Textura) };
             let figura = format!("{archivo}#{}", if suma { "suma" } else { "luz" });
             let estilo = (!suma).then(|| Arc::new(Estilo { capas: vec![capa] }));
-            (figura, Variante { archivo, estilo, brilla: suma.then(|| Mallas::Solo(vec![Malla::Numero(0)])), brillo: 0.5 })
+            (figura, Variante { archivo, estilo, brilla: suma.then(|| Mallas::Solo(vec![Malla::Numero(0)])), brillo: 0.5, piel: None })
         };
         let peces = [2, 3, 8, 9].map(|n| claros(format!("Object8/Fish{n:02}.glb"), n >= 8));
         // Los dragones que vuelan por debajo de Icaro.
         let oscura = Capa { luz: [0.02, 0.05, 0.15].map(Numero::Fijo), de_donde: Luz::Propia, ..Capa::simple(Tipo::Textura) };
-        let dragon = ("Monster/Monster32.glb#icaro".to_owned(), Variante { archivo: "Monster/Monster32.glb".into(), estilo: Some(Arc::new(Estilo { capas: vec![oscura] })), brilla: None, brillo: 1.0 });
+        let dragon = ("Monster/Monster32.glb#icaro".to_owned(), Variante { archivo: "Monster/Monster32.glb".into(), estilo: Some(Arc::new(Estilo { capas: vec![oscura] })), brilla: None, brillo: 1.0, piel: None });
         let variantes = variantes.chain([dragon]).chain(peces).chain([claros("Object1/Butterfly01.glb".into(), false)]).collect();
         let de_monstruos = catalogos.monstruos.con_estilo().filter_map(|(a, n)| Some((a.to_owned(), estilos.de(n, &serde_json::Map::new())?)));
         let de_objetos = catalogos
