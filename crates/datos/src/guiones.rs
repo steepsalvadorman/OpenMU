@@ -74,6 +74,9 @@ pub trait Juego {
         [1.0; 3]
     }
     /// Cuantos fotogramas tiene una accion de quien ejecuta.
+    fn claves_de(&self, _de: De, accion: i32) -> f32 {
+        self.claves(accion)
+    }
     fn claves(&self, _accion: i32) -> f32 {
         1.0
     }
@@ -342,6 +345,8 @@ enum E {
     Accion(Box<E>, De),
     Alumbra(Box<E>, Box<E>, Sitio),
     Claves,
+    /// Los fotogramas de un gesto de otro.
+    ClavesDe(De, Box<E>),
     /// Un paso de la animacion, a una velocidad.
     Anima(Box<E>),
     Calca(Box<([E; 7], Sitio, bool)>),
@@ -601,6 +606,7 @@ fn expresion(v: &Value) -> Option<E> {
         "hacia" => E::Hacia(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?])),
         "cerca" => E::Cerca(caja(arg(1)?)?),
         "alumbra" => E::Alumbra(caja(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
+        "claves" if arg(1).is_some() => E::ClavesDe(De::leer(arg(1)?)?, caja(arg(2)?)?),
         "claves" => E::Claves,
         "anima" => E::Anima(caja(arg(1)?)?),
         "calca" => E::Calca(Box::new((
@@ -1082,6 +1088,10 @@ impl<J: Juego> Maquina<'_, J> {
                 let l = self.juego.alumbra(x, y);
                 self.deja(d, l);
                 CERO
+            }
+            E::ClavesDe(de, accion) => {
+                let a = self.val(accion).i();
+                N::I(self.juego.claves_de(*de, a) as i32)
             }
             E::Claves => {
                 let a = self.lee(1, GUIONES.de_objeto.accion) as i32;

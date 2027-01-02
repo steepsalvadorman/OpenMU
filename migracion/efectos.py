@@ -511,6 +511,9 @@ class Traductor:
                 return a
             if isinstance(a, Modelo) and e[2] == "Dummy":
                 return 0
+            # Lo rapido que va un gesto concreto de su dueno, que es un jugador.
+            if isinstance(a, Modelo) and self.efecto and e[2] == "PlaySpeed" and (de := self.gesto_ajeno(e[1])) and isinstance(de[1], int):
+                return Lugar(GLOBAL, *GLOBALES["PlaySpeed"]).indice(de[1])
             if isinstance(a, Modelo) and self.poses and e[2] in ("PlaySpeed", "CurrentAction"):
                 return ["ritmo"] if e[2] == "PlaySpeed" else Lugar(YO, *OBJETO["CurrentAction"])
             if isinstance(a, Armas) and "armas_de" in self.personaje and e[2] in ("Type", "Level") and isinstance(a.cual, int):
@@ -534,7 +537,7 @@ class Traductor:
             if isinstance(a, Atributos) and e[2] in ("AttackSpeed", "MagicSpeed"):
                 return Lugar(GLOBAL, *GLOBALES["Hero" + e[2]])
             if isinstance(a, Modelo) and e[2] == "NumAnimationKeys":
-                return ["claves"]
+                return ["claves", *(self.gesto_ajeno(e[1]) or [])]
             if isinstance(a, Modelo) and e[2] in ("BodyLight", "StreamMesh", "LightEnable"):
                 return Lugar(GLOBAL, *GLOBALES[e[2]])
             if isinstance(a, Aspecto) and e[2] in a.campos:
@@ -552,6 +555,13 @@ class Traductor:
             if isinstance(v, (int, float)):
                 return v
         raise NoSe(f"cosa {k}")
+
+    def gesto_ajeno(self, x):
+        """De quien es y cual, si es un gesto de otro: `Models[o->Owner->Type].Actions[PLAYER_...]`"""
+        if x[0] == "[]" and x[1][0] == "." and x[1][2] == "Actions" and x[1][1][0] == "[]" and x[1][1][2][0] == "." and x[1][1][2][2] == "Type":
+            de = self.de_quien(self.cosa(x[1][1][2][1]))
+            return [de, self.val(x[2])] if de != 1 else None
+        return None
 
     @staticmethod
     def nombre(f):

@@ -331,7 +331,11 @@ impl Huesos {
 
     /// Los fotogramas de su accion.
     pub fn claves(&self) -> usize {
-        self.fuente.figura.acciones.get(self.accion).map_or(0, |a| a.claves)
+        self.claves_de(self.accion)
+    }
+
+    pub fn claves_de(&self, accion: usize) -> usize {
+        self.fuente.figura.acciones.get(accion).map_or(0, |a| a.claves)
     }
 
     /// La accion llego a su ultimo fotograma.

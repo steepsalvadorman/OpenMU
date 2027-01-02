@@ -694,6 +694,12 @@ impl Juego for Escena<'_> {
         };
         [mezcla(0), mezcla(1), mezcla(2)]
     }
+    fn claves_de(&self, de: De, accion: i32) -> f32 {
+        match self.cuerpo_de(de) {
+            Quien::Criatura(h, _) => usize::try_from(accion).map_or(1.0, |a| h.claves_de(a) as f32),
+            _ => self.claves(accion),
+        }
+    }
     fn claves(&self, accion: i32) -> f32 {
         let Quien::Efecto(f, ..) = self.quien else { return 1.0 };
         usize::try_from(accion).ok().and_then(|a| f.figura.acciones.get(a)).map_or(1.0, |a| a.claves as f32)

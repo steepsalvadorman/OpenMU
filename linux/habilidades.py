@@ -5,7 +5,7 @@ este, cada una en varios instantes.
   linux/habilidades.py CUENTA PERSONAJE HABILIDAD...      la cuenta debe ser de un maestro del juego: testgm o testgm2
 
 El personaje aprende antes lo que le falte, con objetos que crea el mismo, y pone un monstruo al lado al que apuntar
-(MONSTRUO=61). A_PIE=1 le quita antes la montura. LUGAR=6:60,110 elige el sitio; TIEMPOS=0.3,0.6,1.0, los instantes.
+(MONSTRUO=61). MOVER="8,47 52,0" cambia antes cosas de hueco: la montura a la mochila, un arma a la mano. LUGAR=6:60,110 elige el sitio; TIEMPOS=0.3,0.6,1.0, los instantes.
 """
 import importlib.util
 import os
@@ -45,6 +45,10 @@ def foto(cual, i, t):
     return str(AQUI / f"capturas/habilidad_{cual}_{i}_{t}.{'jpg' if cual == 'o' else 'png'}")
 
 
+# Lo cambia este cliente y el servidor lo recuerda para los dos.
+if cambios := os.environ.get("MOVER"):
+    pasos = "".join(f"mover {c}; esperar 1.5; " for c in cambios.split())
+    subprocess.run(["bash", "linux/guion.sh", f"mundo; esperar 5; {pasos}salir", "--cuenta", cuenta, "--personaje", personaje], cwd=AQUI, env={**os.environ, "LIMITE": "40"}, capture_output=True)
 original.abrir("es")
 time.sleep(2)
 o(cmd="login", account=cuenta, password=cuenta)
@@ -62,20 +66,6 @@ for n in lista:
             time.sleep(0.8)
 sabe = estado().get("skills", [])
 print("no sabe", [n for n in lista if n not in sabe], flush=True)
-# A pie, para las que no se lanzan montado. El servidor lo recuerda, asi que vale para los dos.
-if os.environ.get("A_PIE"):
-    # El juego solo suelta la montura con el raton: se cambia su hueco por uno libre de la mochila.
-    o(cmd="hotkey", key="i")
-    time.sleep(1)
-    lleva = {i["slot"]: i for i in estado()["inventory"]}
-    llenos = {s + f * 8 + c for s, i in lleva.items() for f in range(i["height"]) for c in range(i["width"])}
-    libre = next((n for n in range(12, 67) if (n - 12) % 8 < 7 and not {n, n + 1, n + 8, n + 9} & llenos), None)
-    de, a = (o(cmd="slot-pixel", grid=g, slot=n).get("result") for g, n in (("equipment", 8), ("inventory", libre)))
-    if any(i["slot"] == 8 for i in estado()["equipment"]) and de and a:
-        print("a pie", o(cmd="drag-ui", x=de["x"], y=de["y"], to_x=a["x"], to_y=a["y"]).get("ok"), flush=True)
-        time.sleep(2)
-    print("monta", any(i["slot"] == 8 for i in estado()["equipment"]), flush=True)
-    o(cmd="hotkey", key="i")
 o(cmd="teleport", map=int(MAPA), x=X, y=Y)
 time.sleep(6)
 # Las que se lanzan sobre uno mismo.

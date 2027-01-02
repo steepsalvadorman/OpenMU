@@ -31,7 +31,9 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Animales del ambiente: pájaros, murciélagos, mariposas, cuervos, ratas, bichos, peces, y las cintas y dragones de Ícaro. Aparecen creciendo, no aclarándose, y no dan la sombra tenue del original
 - [x] Los daños y «Miss» con las cifras del original, y el orbe de vida verde con veneno
 - [x] Los 465 efectos con modelo propio (`CreateEffect`), las 188 habilidades y los rastros de las armas salen del código traducido. Comparadas: mago, caballero, elfa, gladiador y señor oscuro (`linux/habilidades.py`, `linux/efectos.py`)
-- [ ] Luchador: el Lado Oscuro (263) no deja sus sombras ni su círculo (`UpdateDarkside`), y faltan por revisar las demás. Invocadora, sin comparar
+- [x] Luchador: todas sus habilidades comparadas, con las sombras del Lado Oscuro, los golpes en mitad del gesto y lo que no puede usar montado o sin guantes. Invocadora: también todas menos las tres del libro (223 a 225). Drenar Vida se ve aquí y en el original, con este servidor, no
+- [x] Una habilidad que se apunta a alguien lejano camina hasta tenerlo a su alcance, y las de ayuda se pueden lanzar sobre otro jugador
+- [ ] Las tres invocaciones del libro (223 a 225): sin comparar
 - [x] Mejoras y males (auras, hielo, calaveras), brillo de las armas y las alas, conjunto de +10 a +15, y los efectos de las monturas
 - [x] Los personajes y monstruos cuyo modelo empieza por `MODEL_` sueltan lo suyo: el herrero, el portero en llamas, los duendes con su color
 - [x] El personaje y su cabeza siguen al ratón, y el emblema de los maestros del juego

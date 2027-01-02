@@ -66,6 +66,8 @@ pub struct MisHabilidades {
     espera: f32,
     /// Esta cargando el Nova: lo lanza al soltar el boton.
     carga: bool,
+    /// La que se lanzara al llegar cerca de alguien.
+    camina: Option<(u16, u16)>,
 }
 
 #[derive(Clone, Debug)]
@@ -478,6 +480,20 @@ fn lanzar(
         }
         return;
     }
+    // Otro paseo la olvida.
+    if botones.just_pressed(MouseButton::Left) {
+        mias.bypass_change_detection().camina = None;
+    }
+    if let Some((n, id)) = mias.camina.filter(|_| !botones.pressed(MouseButton::Right) && mias.espera <= 0.0)
+        && let Ok((e, mut yo, false)) = heroe.single_mut()
+    {
+        let todos = otros.iter().map(|o| (o.0, o.2)).collect::<Vec<_>>();
+        let hecho = usar(&mut commands, n, Some(id), None, &terreno, &saberes, &ficha, &red, (e, &mut yo), &todos);
+        let mias = mias.bypass_change_detection();
+        mias.camina = mias.camina.filter(|_| matches!(hecho, Some(Lanzada::Camina)));
+        mias.espera = hecho.map_or(0.0, |h| h.espera());
+        return;
+    }
     if mias.carga || !botones.pressed(MouseButton::Right) || encima.0 || mias.espera > 0.0 {
         return;
     }
@@ -498,9 +514,11 @@ fn lanzar(
     }
     let objetivo = bajo_el_raton(&ventana, *camara, otros.iter().map(|o| (o.0, o.1)));
     let lugar = casilla_del_raton(&ventana, *camara, &terreno);
-    if let Some(t) = usar(&mut commands, n, objetivo, lugar, &saberes, &ficha, &red, (e, &mut yo), &otros.iter().map(|o| (o.0, o.2)).collect::<Vec<_>>()) {
-        mias.bypass_change_detection().espera = t;
-    }
+    let todos = otros.iter().map(|o| (o.0, o.2)).collect::<Vec<_>>();
+    let hecho = usar(&mut commands, n, objetivo, lugar, &terreno, &saberes, &ficha, &red, (e, &mut yo), &todos);
+    let mias = mias.bypass_change_detection();
+    mias.camina = objetivo.filter(|_| matches!(hecho, Some(Lanzada::Camina))).map(|id| (n, id));
+    mias.espera = hecho.map_or(mias.espera, |h| h.espera());
 }
 
 type Yo<'a> = (Entity, &'a mut Actor);
@@ -521,21 +539,39 @@ fn reventar(commands: &mut Commands, n: u16, objetivo: Option<u16>, red: &Red, (
     yo.camino.clear();
 }
 
-/// Lanza una habilidad y dice cuanto hay que esperar para la siguiente.
+/// Lo que pasa al pedir una habilidad.
+enum Lanzada {
+    Ya,
+    /// Esta lejos: camina hacia el y habra que pedirla otra vez.
+    Camina,
+}
+
+impl Lanzada {
+    /// Lo que se espera antes de pedir otra. El gesto lo pone su programa: hasta que acabe no hay mas.
+    fn espera(&self) -> f32 {
+        match self {
+            Self::Ya => 0.1,
+            Self::Camina => 0.25,
+        }
+    }
+}
+
+/// Lanza una habilidad, o se acerca si no alcanza.
 fn usar(
     commands: &mut Commands,
     n: u16,
     objetivo: Option<u16>,
     lugar: Option<(i32, i32)>,
+    terreno: &Terreno,
     saberes: &Saberes,
     ficha: &Ficha,
     red: &Red,
     (e, yo): Yo,
     otros: &[(&Actor, bool)],
-) -> Option<f32> {
+) -> Option<Lanzada> {
     if matches!(n, NOVA | CARGA_NOVA) {
         reventar(commands, n, None, red, (e, yo));
-        return Some(0.1);
+        return Some(Lanzada::Ya);
     }
     let s = saberes.0.de(n)?;
     let (uso, base) = (s.uso.unwrap_or(Uso::Objetivo), saberes.0.base(n));
@@ -553,8 +589,20 @@ fn usar(
     let hacia = if alrededor { yo.pos } else { otro.map(|a| a.pos).or_else(|| lugar.map(crate::actores::centro)).unwrap_or(yo.pos) };
     let d = hacia - yo.pos;
     let alcance = (s.distance.max(2) as f32 + 0.8) * mu_datos::mapa::CASILLA;
-    if uso == Uso::Objetivo && otro.is_none() || (uso == Uso::Objetivo || amigo.is_some() && uso == Uso::Amigo) && d.length() > alcance {
+    if uso == Uso::Objetivo && otro.is_none() {
         return None;
+    }
+    // Las que se apuntan a alguien se acercan antes, como el original (`PathFinding2` con su distancia).
+    let apuntada = uso == Uso::Objetivo || uso == Uso::Amigo || matches!(base, 214 | 215 | 264 | 270);
+    if let Some(a) = otro.filter(|_| apuntada && d.length() > alcance) {
+        let camino = terreno.mapa.camino(yo.apoyo(), a.casilla());
+        let cerca = camino.iter().position(|c| crate::actores::centro(*c).distance(a.pos) <= alcance - 0.3 * mu_datos::mapa::CASILLA);
+        let fin = *camino.get(cerca?)?;
+        if yo.camino.back() != Some(&fin) {
+            yo.caminar_a(terreno, fin);
+            commands.write_message(crate::actores::Andar);
+        }
+        return Some(Lanzada::Camina);
     }
     // El Rugido del Dragon golpea alrededor: no se vuelve hacia nadie.
     if d.length() > 1.0 && base != 264 {
@@ -568,7 +616,7 @@ fn usar(
         }
         if base != FENIX {
             yo.camino.clear();
-            return Some(0.1);
+            return Some(Lanzada::Ya);
         }
     }
     let (x, y) = yo.casilla();
@@ -595,8 +643,7 @@ fn usar(
         commands.write_message(hechizo(if base == crate::hechizos::CADENA { Parte::Gesto } else { Parte::Entera }, blanco, a));
     }
     yo.camino.clear();
-    // El gesto lo pone su programa; hasta que acabe no hay otra.
-    Some(0.1)
+    Some(Lanzada::Ya)
 }
 
 /// Las ordenes de prueba de este modulo. `cazar` pelea sola: busca monstruos y reparte los puntos.
@@ -644,7 +691,8 @@ fn ordenes(
                 {
                     let todos: Vec<(&Actor, bool)> = otros.iter().map(|o| (o.0, false)).collect();
                     let cerca = todos.iter().map(|a| a.0).min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
-                    usar(&mut commands, n, cerca, None, &saberes, &ficha, &red, (e, &mut yo), &todos);
+                    let hecho = usar(&mut commands, n, cerca, None, &terreno, &saberes, &ficha, &red, (e, &mut yo), &todos);
+                    mias.bypass_change_detection().camina = cerca.filter(|_| matches!(hecho, Some(Lanzada::Camina))).map(|id| (n, id));
                 }
             }
             "cazar" | "subir" => {
@@ -723,8 +771,8 @@ fn ordenes(
             return;
         }
         let (id, lugar) = (otro.id, otro.casilla());
-        if let Some(t) = usar(&mut commands, n, Some(id), Some(lugar), &saberes, &ficha, &red, (e, &mut yo), &[(otro, false)]) {
-            caza.espera = t;
+        if let Some(h) = usar(&mut commands, n, Some(id), Some(lugar), &terreno, &saberes, &ficha, &red, (e, &mut yo), &[(otro, false)]) {
+            caza.espera = h.espera();
             return;
         }
     }
