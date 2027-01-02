@@ -500,10 +500,14 @@ class Traductor:
                 return ["ritmo"] if e[2] == "PlaySpeed" else Lugar(YO, *OBJETO["CurrentAction"])
             if isinstance(a, Armas) and "armas_de" in self.personaje and e[2] in ("Type", "Level") and isinstance(a.cual, int):
                 return (self.personaje["armas_de"] + [(-1, 0)] * 2)[a.cual][e[2] == "Level"]
+            if isinstance(a, Armas) and "armas_de" in self.personaje and e[2] in ("Type", "Level") and a.cual is not None:
+                x, y = ((self.personaje["armas_de"] + [(-1, 0)] * 2)[i][e[2] == "Level"] for i in (0, 1))
+                return x if x == y else ["?", ["==", a.cual, 0], x, y]
             if isinstance(a, Modelo) and e[2] == "BoneHead" and self.tipo == CTES["MODEL_PLAYER"]:
                 return 20
             if isinstance(a, Armas) and e[2] == "LinkBone" and a.cual is not None:
-                return self.personaje["armas"][a.cual]
+                x, y = self.personaje["armas"]
+                return (x, y)[a.cual] if isinstance(a.cual, int) else x if x == y else ["?", ["==", a.cual, 0], x, y]
             if isinstance(a, Modelo) and e[2] == "NumBones":
                 return ["nhuesos"]
             if isinstance(a, Modelo) and e[2] == "Actions":
@@ -652,7 +656,8 @@ class Traductor:
     # Llamadas
     def llamar(self, e):
         n, a = self.nombre(e[1]), e[2]
-        f = getattr(self, "f_" + n, None) if n != "RenderObject" or len(a) == 1 else None
+        # Hay funciones de un mapa que se llaman como otras de todos, con otros parametros.
+        f = getattr(self, "f_" + n, None) if (n != "RenderObject" or len(a) == 1) and (n != "CreateObject" or len(a) > 1) else None
         if f:
             return f(a)
         if n in MATES and (e[1][0] == "id"):
@@ -712,6 +717,9 @@ class Traductor:
         previos = []
         for i, p in enumerate(partes(params)):
             m = re.fullmatch(r"\s*(.*?)([*&\s]+)(\w+)\s*((?:\[\w*\])*)\s*(?:=\s*(.+))?", p, re.S)
+            # Uno que la funcion no usa no tiene nombre.
+            if re.fullmatch(r"\s*(?:const\s+)?[\w:]+\s*[*&]?\s*", p):
+                continue
             if not m:
                 raise NoSe(f"parametro {p}")
             tipo, pun, nombre, dims, defecto = m[1].split()[-1], m[2].strip(), m[3], m[4], m[5]
@@ -1680,6 +1688,11 @@ def modelos():
                     mira(cpp.analizar(cuerpo), {})
                 except NoSe as e:
                     FALTAN[f"modelos: {e}"] += 1
+    # Algunos efectos llevan el modelo de un objeto, como la lanza de la Punalada de la Muerte.
+    for archivo in sorted((DATOS / "Items/Models").glob("Group*.json")):
+        for m in json.loads(archivo.read_text(encoding="utf-8-sig"))["models"]:
+            if h := HAY.get(m.get("file", "").removeprefix("Data/").lower()):
+                r.setdefault(CTES["MODEL_ITEM"] + int(archivo.name[5:7]) * CTES["MAX_ITEM_INDEX"] + m["number"], h)
     # Los trozos en que se rompen algunos monstruos.
     nombres = {t["name"]: cte(cpp.Analizador(t["code"]).expresion()) for t in json.loads((DATOS / "Effects/EffectTypes.json").read_text(encoding="utf-8-sig"))["types"]}
     for m in json.loads((DATOS / "Monsters/Models.json").read_text(encoding="utf-8-sig"))["models"]:
