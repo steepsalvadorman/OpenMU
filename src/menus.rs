@@ -28,6 +28,8 @@ pub enum Encargo {
     Puntos,
     /// Estar conforme en un comercio aunque algo haya empeorado.
     Conforme,
+    /// Abrir la tienda propia: lo hace `puestos.rs`.
+    AbrirTienda,
     /// Elpis cuenta algo y sigue con su menu.
     Elpis(&'static str),
     /// Juntar joyas: cual, y cuantas decenas.
@@ -267,6 +269,7 @@ fn atender(mut encargos: MessageReader<Encargo>, mut b: ResMut<Bolsa>, c: Res<Ca
             Encargo::Abrir(clase) => b.abrir_mezcla(*clase),
             Encargo::Cerrar => _ = crate::bolsa::cerrar(&mut b, &red),
             Encargo::Mezcla { numero, hueco, veces } => b.pedir_mezcla(&red, *numero, *hueco, *veces),
+            Encargo::AbrirTienda => {}
             Encargo::Conforme => b.cambiar_conforme(&red),
             Encargo::Curar(hueco) => {
                 // El servidor cobra lo suyo y contesta si llega.

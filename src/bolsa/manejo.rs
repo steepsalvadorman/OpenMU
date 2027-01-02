@@ -460,9 +460,8 @@ pub(super) fn manejar(mut pulsaciones: MessageReader<Pulsacion>, mut dos: ParamS
             (Almacen::Ajeno, ..) | (_, _, Some(_)) | (_, None, None) => {}
             (Almacen::Escaparate, Some(h), None) => {
                 if let Some((id, quien)) = &b.vendedor {
-                    let precio = b.costes.get(&h).map_or(String::new(), |p| p.texto(&c));
-                    let lineas = vec![txt("DoYouWantToBuyAnItem").into(), nombre(&o, &c), precio];
-                    m.dialogos.preguntar(lineas, Accion::Enviar(envio::player_shop_item_buy_request(*id, quien, h)), Accion::Nada);
+                    let si = Accion::Enviar(envio::player_shop_item_buy_request(*id, quien, h));
+                    m.dialogos.poner(Dialogo::Pregunta(Pregunta { lineas: vec![txt("DoYouWantToBuyAnItem").into()], objeto: Some(o.clone()), si, ..default() }));
                 }
             }
             (Almacen::Tienda, Some(h), None) => red.enviar(envio::buy_item_from_npc_request(h)),

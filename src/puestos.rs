@@ -1,17 +1,19 @@
 //! Las tiendas personales: el rotulo sobre cada jugador que vende, y los textos de las dos ventanas. Los objetos los lleva `bolsa`.
 
 use crate::{
-    actores::Actor,
+    actores::{Actor, Catalogos, Jugador},
     bolsa::{Almacen, Bolsa, PUESTO, Precio, rejilla},
     charla::Charla,
-    actores::Catalogos,
+    dialogos::{Accion, Dialogos},
     guion::{Orden, decir},
-    idioma::{codigo, frase, txt},
+    idioma::{codigo, con, txt},
+    menus::Encargo,
     mundo::{Fase, Recibido, Red},
+    nombres::Fama,
     pantallas::{Abierta, Suceso},
-    ventanas::{Cuadro, ORO, Tapa, letra},
+    ventanas::{Cuadro, NATIVA, Tapa, fuente},
 };
-use bevy::{picking::pointer::PointerButton, prelude::*, text::EditableText};
+use bevy::{picking::pointer::PointerButton, prelude::*, text::{EditableText, LineHeight}, window::PrimaryWindow};
 use mu_red::{Objeto, paquetes::{envio, juego}};
 use mu_rml::Valor;
 use std::collections::HashMap;
@@ -26,7 +28,10 @@ struct Abriendo(Option<f32>);
 
 /// El rotulo de la tienda de un jugador.
 #[derive(Component)]
-struct Rotulo(u16);
+struct Rotulo(u16, String);
+
+/// A que altura va sobre los pies de su dueño: lo que mide, y algo mas.
+const ALTO: f32 = 180.0;
 
 pub struct PuestosPlugin;
 
@@ -52,7 +57,7 @@ fn lista(mut b: &[u8], cuantos: u8) -> Vec<(u8, Precio, Objeto)> {
     v
 }
 
-fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>, mut b: ResMut<Bolsa>, mut charla: ResMut<Charla>, c: Res<Catalogos>, red: Res<Red>) {
+fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>, mut b: ResMut<Bolsa>, mut charla: ResMut<Charla>, red: Res<Red>) {
     for Recibido(m) in recibidos.read() {
         if let Some(l) = juego::PlayerShops::leer(m) {
             for s in l.shops() {
@@ -64,8 +69,9 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
                 }
             }
         } else if let Some(s) = juego::PlayerShopOpenSuccessful::leer(m) {
-            if !s.success() {
-                charla.decir(txt("StoreIsNotOpenAtTheMoment"), "error");
+            if s.success() {
+                puestos.0.insert(red.yo(), (b.rotulo.trim().to_owned(), true));
+                b.atiende = true;
             }
         } else if let Some(s) = juego::PlayerShopClosed::leer(m) {
             let id = s.player_id() & 0x7FFF;
@@ -78,6 +84,7 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
             }
         } else if let Some(s) = juego::ClosePlayerShopDialog::leer(m) {
             if b.vendedor.as_ref().is_some_and(|v| v.0 == s.player_id() & 0x7FFF) {
+                charla.decir(txt("TheOtherCharacterHasClosedTheStore"), "error");
                 dejar(&mut b);
             }
         } else if let Some(l) = juego::PlayerShopItemListExtended::leer(m) {
@@ -95,7 +102,6 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
         } else if let Some(r) = juego::PlayerShopBuyResultExtended::leer(m) {
             if r.result() == 1 {
                 if let Some((o, _)) = Objeto::leer(r.item_data()) {
-                    charla.decir(frase!("Compraste {}", "You bought {}", crate::bolsa::nombre(&o, &c)), "system");
                     b.mochila.insert(r.item_slot(), o);
                     if let Some((id, quien)) = &b.vendedor {
                         // Para ver lo que queda.
@@ -103,19 +109,19 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut puestos: ResMut<Puestos>,
                     }
                 }
             } else {
-                charla.decir(match r.result() {
-                    2 | 6 => txt("FailedToPurchasePleaseTryAgain"),
-                    3 => txt("StoreIsNotOpenAtTheMoment"),
-                    4 => txt("FailedToPurchasePleaseTryAgain"),
-                    7 => txt("YouAreShortOfZen"),
-                    8 => txt("InventoryIsFull"),
-                    _ => txt("FailedToPurchasePleaseTryAgain"),
-                }, "error");
+                match r.result() {
+                    5 => {
+                        charla.decir(txt("FailedToPurchasePleaseTryAgain"), "error");
+                        dejar(&mut b);
+                    }
+                    7 => charla.decir(txt("YouAreShortOfZen"), "error"),
+                    8 => charla.decir(txt("InventoryIsFull"), "error"),
+                    _ => {}
+                }
             }
         } else if let Some(s) = juego::PlayerShopItemSoldToPlayer::leer(m) {
-            if let Some(o) = b.vender(s.inventory_slot()) {
-                charla.decir(frase!("Vendiste {} a {}", "You sold {} to {}", crate::bolsa::nombre(&o, &c), s.buyer_name()), "system");
-            }
+            b.vender(s.inventory_slot());
+            charla.decir(con("ItemWasSoldToS", &[&s.buyer_name()]), "system");
         }
     }
 }
@@ -129,7 +135,7 @@ fn dejar(b: &mut Bolsa) {
 
 /// Los botones de la tienda propia y el nombre que se escribe en ella.
 fn atender(
-    mut sucesos: MessageReader<Suceso>,
+    (mut sucesos, mut encargos, mut dialogos): (MessageReader<Suceso>, MessageReader<Encargo>, ResMut<Dialogos>),
     campos: Query<(Entity, &EditableText), (With<Cuadro>, Changed<EditableText>)>,
     padres: Query<&ChildOf>,
     ventanas: Query<&Abierta>,
@@ -154,59 +160,112 @@ fn atender(
         // Al volver a montar la ventana se pierde lo escrito: se guarda mientras se escribe.
         b.bypass_change_detection().rotulo = t.value().into_iter().collect::<String>().chars().take(26).collect();
     }
+    if encargos.read().any(|e| *e == Encargo::AbrirTienda) {
+        // Los precios de otro dia los recuerda el servidor, asi que decide el.
+        abriendo.0 = Some(2.0);
+        red.enviar(envio::player_shop_open(b.rotulo.trim()));
+        (b.visible, b.abierto) = (false, None);
+    }
     for s in sucesos.read().filter(|s| s.pantalla == "my_shop") {
         match s.nombre.as_str() {
-            "my_shop_open_click" if !b.atiende => {
-                if b.rotulo.trim().is_empty() {
+            "my_shop_open_click" => {
+                let rotulo = b.rotulo.trim().to_owned();
+                if rotulo.is_empty() || b.ver(Almacen::Puesto).is_empty() {
                     charla.decir(txt("ThereSNoStoreNameOrItemPrice"), "error");
-                } else if b.ver(Almacen::Puesto).is_empty() {
-                    charla.decir(txt("ThereSNoStoreNameOrItemPrice"), "error");
+                } else if b.atiende {
+                    // Ya abierta, el boton cambia el nombre.
+                    red.enviar(envio::player_shop_open(&rotulo));
+                    (b.visible, b.abierto) = (false, None);
                 } else {
-                    // Los precios de otro dia los recuerda el servidor, asi que decide el.
-                    abriendo.0 = Some(2.0);
-                    red.enviar(envio::player_shop_open(b.rotulo.trim()));
+                    dialogos.preguntar(vec![txt("DoYouWantToOpenAStore").into()], Accion::Encargo(Encargo::AbrirTienda), Accion::Nada);
                 }
             }
-            "my_shop_close_click" if b.atiende => red.enviar(envio::player_shop_close()),
+            "my_shop_close_click" if b.atiende => {
+                red.enviar(envio::player_shop_close());
+                (b.visible, b.abierto) = (false, None);
+            }
             _ => {}
         }
     }
 }
 
-/// El rotulo sigue a su dueño y se va con el.
+const CUERO: Color = Color::srgba(108.0 / 255.0, 57.0 / 255.0, 41.0 / 255.0, 0.5);
+
+/// Parte el nombre de una tienda en dos, por el espacio que haya antes de su mitad o por el primero de despues.
+fn partir(t: &str) -> (&str, &str) {
+    let medio = t.char_indices().nth(t.chars().count() / 2).map_or(0, |c| c.0);
+    let corte = t.char_indices().filter(|(i, c)| *c == ' ' && *i <= medio).last().map(|c| c.0).or_else(|| t.find(' '));
+    corte.and_then(|i| t.split_at_checked(i)).map_or((t, ""), |(a, b)| (a, b.trim_start_matches(' ')))
+}
+
+/// El rotulo sigue a su dueño y se va con el: quien vende, y debajo el nombre de su tienda.
 fn rotulos(
     mut commands: Commands,
     mut puestos: ResMut<Puestos>,
     red: Res<Red>,
-    escala: Res<UiScale>,
+    (ventana, escala): (Single<&Window, With<PrimaryWindow>>, Res<UiScale>),
     camara: Single<(&Camera, &GlobalTransform), With<crate::camara::CamaraMapa>>,
-    lugares: Query<&GlobalTransform, With<Actor>>,
-    mut carteles: Query<(Entity, &Rotulo, &ComputedNode, &mut Node, &mut Text)>,
+    lugares: Query<(&GlobalTransform, &Jugador, Option<&Fama>), With<Actor>>,
+    mut carteles: Query<(Entity, &Rotulo, &ComputedNode, &mut Node)>,
 ) {
-    let lugar = |id: u16| red.actor(id).and_then(|e| lugares.get(e).ok());
+    let de = |id: u16| red.actor(id).and_then(|e| lugares.get(e).ok());
     puestos.0.retain(|id, (_, visto)| {
-        let hay = lugar(*id).is_some();
+        let hay = de(*id).is_some();
         let sigue = hay || !*visto;
         *visto |= hay;
         sigue
     });
-    for id in puestos.0.keys().filter(|id| lugar(**id).is_some()) {
-        if !carteles.iter().any(|c| c.1.0 == *id) {
-            commands.spawn((Rotulo(*id), DespawnOnExit(Fase::Mundo), letra("", 7.5, ORO), Tapa, GlobalZIndex(-1), BackgroundColor(Color::srgba(0.05, 0.1, 0.25, 0.85)),
-                Node { position_type: PositionType::Absolute, left: px(-500), padding: UiRect::axes(px(5), px(2)), ..default() }));
+    for (id, (titulo, _)) in &puestos.0 {
+        let Some((_, j, fama)) = de(*id) else { continue };
+        if carteles.iter().any(|c| c.1.0 == *id) {
+            continue;
         }
+        // El de un asesino va de su color.
+        let (tienda, nombre) = match fama.map_or(3, |f| f.0) {
+            4 => (Color::srgb_u8(230, 180, 0), Color::srgb_u8(230, 180, 0)),
+            5 => (Color::srgb_u8(230, 110, 0), Color::srgb_u8(230, 110, 0)),
+            6 => (Color::srgb_u8(240, 20, 0), Color::srgb_u8(240, 20, 0)),
+            _ => (Color::srgb_u8(250, 150, 0), Color::srgb_u8(230, 230, 0)),
+        };
+        let linea = |t: &str, negrita: bool, color: Color| (Text::new(t), fuente(NATIVA as f32, negrita), TextColor(color), LineHeight::Px(10.0), TextLayout::linebreak(LineBreak::NoWrap), Pickable::IGNORE);
+        let (arriba, abajo) = partir(titulo);
+        commands
+            .spawn((Rotulo(*id, titulo.clone()), DespawnOnExit(Fase::Mundo), Tapa, GlobalZIndex(-1), Node { position_type: PositionType::Absolute, left: px(-500), flex_direction: FlexDirection::Column, ..default() }))
+            .with_children(|p| {
+                p.spawn((Node::default(), Pickable::IGNORE)).with_children(|p| {
+                    p.spawn((linea(txt("Store"), true, tienda), BackgroundColor(CUERO), Node { padding: UiRect::right(px(2.5)), ..default() }));
+                    p.spawn((linea(&j.nombre, true, nombre), BackgroundColor(CUERO), Node { flex_grow: 1.0, ..default() }));
+                });
+                for t in [arriba, abajo].into_iter().filter(|t| !t.is_empty()) {
+                    p.spawn((linea(t, false, Color::WHITE), BackgroundColor(CUERO.with_alpha(200.0 / 255.0))));
+                }
+            });
     }
-    for (e, r, caja, mut n, mut t) in &mut carteles {
-        let (Some((titulo, _)), Some(l)) = (puestos.0.get(&r.0), lugar(r.0)) else {
+    // Ninguno tapa a otro ni se sale de la pantalla.
+    let pantalla = ventana.size() / escala.0;
+    let mut puestas: Vec<Rect> = vec![];
+    for (e, r, caja, mut n) in &mut carteles {
+        let (Some((titulo, _)), Some((l, ..))) = (puestos.0.get(&r.0), de(r.0)) else {
             commands.entity(e).try_despawn();
             continue;
         };
-        if t.0 != *titulo {
-            t.0.clone_from(titulo);
+        if *titulo != r.1 {
+            commands.entity(e).try_despawn();
+            continue;
         }
-        if let Ok(p) = camara.0.world_to_viewport(camara.1, l.translation() + Vec3::Y * 2.9) {
-            (n.left, n.top) = (px(p.x / escala.0 - caja.size.x * caja.inverse_scale_factor / 2.0), px(p.y / escala.0 - 14.0));
+        let Ok(p) = camara.0.world_to_viewport(camara.1, l.translation() + Vec3::Y * (ALTO * crate::ejes::U)) else { continue };
+        let medida = caja.size * caja.inverse_scale_factor;
+        let mut caja = Rect::from_corners(Vec2::ZERO, medida);
+        let esquina = (p / escala.0 - Vec2::new(medida.x / 2.0, 36.0)).clamp(Vec2::ZERO, (pantalla - medida).max(Vec2::ZERO));
+        caja = Rect { min: caja.min + esquina, max: caja.max + esquina };
+        for otra in &puestas {
+            if !caja.intersect(*otra).is_empty() {
+                let y = if caja.max.y < otra.center().y { otra.min.y - medida.y } else { otra.max.y };
+                caja = Rect::from_corners(Vec2::new(caja.min.x, y), Vec2::new(caja.max.x, y + medida.y));
+            }
         }
+        puestas.push(caja);
+        (n.left, n.top) = (px(caja.min.x), px(caja.min.y));
     }
 }
 
@@ -229,9 +288,9 @@ pub fn propia(b: &Bolsa, c: &Catalogos) -> Valor {
         ("title", txt("PersonalStore").into()),
         ("shop_title", b.rotulo.as_str().into()),
         ("exit_tooltip", txt("Close388").into()),
-        ("open_tooltip", txt("Open1107").into()),
+        ("open_tooltip", txt(if b.atiende { "Apply" } else { "Open1107" }).into()),
         ("close_tooltip", txt("Closed").into()),
-        ("open_locked", b.atiende.into()),
+        ("open_locked", false.into()),
         ("close_locked", (!b.atiende).into()),
         ("show_still_opening", b.atiende.into()),
         ("still_opening_text", txt("StillOpening").into()),
@@ -250,16 +309,16 @@ pub fn propia(b: &Bolsa, c: &Catalogos) -> Valor {
 pub fn ajena(b: &Bolsa, c: &Catalogos) -> Valor {
     Valor::mapa([
         ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
-        ("title", b.vendedor.as_ref().map_or("", |v| &v.1).into()),
+        ("title", txt("PersonalStore").into()),
         ("shop_owner_text", b.rotulo_ajeno.as_str().into()),
         ("warning_label", txt("Warning").into()),
         ("selling_price_line", txt("SellingPriceWhenOpeningTheStore").into()),
         ("verify_line", txt("PleaseVerify").into()),
         ("already_in_store_line", txt("AlreadyInThePersonalStore").into()),
-        ("cancel_purchased_line", "".into()),
+        ("cancel_purchased_line", txt("CancelPurchasedItem").into()),
         ("cant_be_returned_line", txt("CanTBeReturned").into()),
-        ("all_item_trading_line", "".into()),
-        ("zen_only_line", "".into()),
+        ("all_item_trading_line", txt("AllItemTrading").into()),
+        ("zen_only_line", txt("CanOnlyBeDoneUsingZen").into()),
         ("grid_cells", rejilla(b, Almacen::Escaparate, 4, c)),
     ])
 }
@@ -286,6 +345,12 @@ fn ordenes(mut recibidas: MessageReader<Orden>, p: Res<Puestos>, mut b: ResMut<B
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn el_nombre_se_parte_por_la_mitad() {
+        assert_eq!(partir("Joyas y alas baratas"), ("Joyas y", "alas baratas"));
+        assert_eq!((partir("Joyas"), partir("ab cdefgh")), (("Joyas", ""), ("ab", "cdefgh")));
+    }
 
     #[test]
     fn lee_los_objetos_con_su_precio() {

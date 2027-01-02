@@ -559,6 +559,8 @@ fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>
     let mut quiero: Vec<(&'static str, f32, Valor)> = vec![];
     if b.visible {
         let (zen, tono) = dinero(ficha.zen);
+        let en_tienda = matches!(b.abierto, Some(Almacen::Puesto | Almacen::Escaparate));
+        let solo = b.abierto.is_none() || en_tienda;
         let letra = ("text_px".to_owned(), Valor::Numero(crate::ventanas::NATIVA));
         quiero.push(("my_inventory", 0.0, Valor::mapa([
             letra.clone(),
@@ -568,11 +570,12 @@ fn pintar(mut commands: Commands, b: Res<Bolsa>, yo: Query<&Jugador, With<Heroe>
             ("slot_states".into(), estados_de_lo_puesto(&b, &catalogos, yo.single().ok()).into()),
             ("exit_tooltip".into(), txt("CloseIV").into()),
             ("repair_tooltip".into(), txt("RepairL").into()),
-            ("myshop_tooltip".into(), txt("OpenPersonalStoreS").into()),
+            ("myshop_tooltip".into(), txt(if en_tienda { "ClosePersonalStoreS" } else { "OpenPersonalStoreS" }).into()),
             // El martillo y la tienda propia piden nivel, y no salen con otra ventana al lado.
-            ("repair_visible".into(), (b.abierto.is_none() && ficha.nivel >= 50).into()),
-            ("myshop_visible".into(), (b.abierto.is_none() && ficha.nivel >= 6).into()),
-            ("myshop_mode_open".into(), true.into()),
+            ("repair_visible".into(), (solo && ficha.nivel >= 50).into()),
+            ("repair_active".into(), (b.repara == Some(true)).into()),
+            ("myshop_visible".into(), (solo && ficha.nivel >= 6).into()),
+            ("myshop_mode_open".into(), (!en_tienda).into()),
             ("set_option_label".into(), format!("[{}]", txt("SetOption")).into()),
             ("socket_option_label".into(), format!("[{}]", txt("SocketOption")).into()),
             ("grid_cells".into(), rejilla(&b, Almacen::Mochila, FILAS, &catalogos)),
@@ -839,6 +842,7 @@ fn ordenes(mut recibidas: MessageReader<Orden>, mut pulsaciones: MessageWriter<P
                     Some("trato") => Almacen::Trato,
                     Some("mezcla") => Almacen::Mezcla,
                     Some("puesto") => Almacen::Puesto,
+                    Some("escaparate") => Almacen::Escaparate,
                     _ => Almacen::Mochila,
                 };
                 if let Some(h) = p.next().and_then(|h| h.parse().ok()) {

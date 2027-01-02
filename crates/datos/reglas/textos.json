@@ -111,6 +111,10 @@
   "es": "Solicitud",
   "en": "Application"
  },
+ "Apply": {
+  "es": "Aplicar",
+  "en": "Apply"
+ },
  "AreYouSureToCombineSXD": {
   "es": "¿Estás seguro de combinar %s x %d?",
   "en": "Are you sure to combine %s x %d?"
@@ -295,6 +299,10 @@
   "es": "Cancelar",
   "en": "Cancel"
  },
+ "CancelPurchasedItem": {
+  "es": "Cancelar artículo comprado",
+  "en": "Cancel purchased item"
+ },
  "CancelSoldItem": {
   "es": "Cancelar artículo vendido",
   "en": "Cancel sold item"
@@ -418,6 +426,10 @@
  "ClosePartyWindowP": {
   "es": "Cerrar ventana de fiesta (P)",
   "en": "Close Party Window (P)"
+ },
+ "ClosePersonalStoreS": {
+  "es": "Cerrar tienda(s) personal(es)",
+  "en": "Close personal store(S)"
  },
  "CloseS": {
   "es": "Cerrar (%s)",
@@ -738,6 +750,10 @@
  "DoYouWantToCombineYourItems": {
   "es": "¿Quieres combinar tus artículos?",
   "en": "Do you want to combine your items?"
+ },
+ "DoYouWantToOpenAStore": {
+  "es": "¿Quieres abrir una tienda?",
+  "en": "Do you want to open a store?"
  },
  "DoYouWantToSellItemAtThisPrice": {
   "es": "¿Quieres vender el artículo a este precio?",
@@ -1362,6 +1378,10 @@
  "ItemOptionInfo": {
   "es": "Información de opción de artículo",
   "en": "Item option info"
+ },
+ "ItemWasSoldToS": {
+  "es": "El artículo fue vendido a %s.",
+  "en": "Item was sold to %s."
  },
  "ItemWillDisappearWhenFailed": {
   "es": "El elemento desaparecerá cuando falle.",
@@ -2339,13 +2359,13 @@
   "es": "Tarifa de almacenamiento",
   "en": "Storage fee"
  },
+ "Store": {
+  "es": "[Almacenar]",
+  "en": "[Store]"
+ },
  "Store1640": {
   "es": "Almacenar",
   "en": "Store"
- },
- "StoreIsNotOpenAtTheMoment": {
-  "es": "La tienda no está abierta en este momento.",
-  "en": "Store is not open at the moment."
  },
  "SummonedMonsterHP": {
   "es": "HP del monstruo invocado",
@@ -2430,6 +2450,10 @@
  "TheMousePleaseDraw": {
   "es": "el ratón, por favor dibuja.",
   "en": "the mouse, please draw."
+ },
+ "TheOtherCharacterHasClosedTheStore": {
+  "es": "El otro personaje ha cerrado la tienda.",
+  "en": "The other character has closed the store."
  },
  "ThePasswordYouHaveEnteredIsIncorrect": {
   "es": "La contraseña que has introducido es incorrecta.",
