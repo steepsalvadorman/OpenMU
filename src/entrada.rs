@@ -1,5 +1,6 @@
 //! Las pantallas de antes del mundo, con sus ventanas originales: los servidores, la cuenta y los personajes.
 
+mod creditos;
 mod mensaje;
 mod personajes;
 mod retrato;
@@ -38,7 +39,7 @@ impl Plugin for EntradaPlugin {
         });
         app.insert_resource(Nombres(nombres))
             .init_resource::<Portal>()
-            .add_plugins((mensaje::MensajePlugin, personajes::PersonajesPlugin, retrato::RetratoPlugin))
+            .add_plugins((mensaje::MensajePlugin, personajes::PersonajesPlugin, retrato::RetratoPlugin, creditos::CreditosPlugin))
             .add_systems(OnEnter(Fase::Entrada), empezar)
             .add_systems(OnExit(Fase::Entrada), |mut commands: Commands| commands.remove_resource::<Pregunta>())
             .add_systems(
@@ -201,7 +202,7 @@ fn pulsar(
     mut mensaje: ResMut<Mensaje>,
     mut menu: ResMut<MenuEscena>,
     mut servidor: ResMut<Servidor>,
-    conectando: Option<Res<Conectando>>,
+    (conectando, datos): (Option<Res<Conectando>>, Res<crate::Datos>),
     mut pedir: MessageWriter<PedirEntrada>,
     mut ajustes: ResMut<Ajustes>,
 ) {
@@ -226,6 +227,7 @@ fn pulsar(
                 portal.recordar |= portal.guardar;
             }
             ("login_main", "btn_menu") => menu.0 = true,
+            ("login_main", "btn_credit") => creditos::abrir(&mut commands, &datos.0),
             ("server_select", "serversel_select_group") => {
                 portal.grupo = Some(numero(s) as u16);
                 pedir_lista(&mut commands, &servidor);
@@ -340,12 +342,12 @@ fn pintar_fondo(commands: &mut Commands, servir: &AssetServer, dibujos: &mut Ass
     commands.spawn((DespawnOnExit(Fase::Entrada), Fondo, Abierta { nombre: "login_main", datos: Valor::mapa([("llena", true)]) }, nodo, Pickable::IGNORE));
 }
 
-fn encender_logo(tiempo: Res<Time>, mut logos: Query<(&Logo, Option<&mut ImageNode>, Option<&MaterialNode<Dibujo>>)>, mut dibujos: ResMut<Assets<Dibujo>>, mut luz: Local<f32>) {
+fn encender_logo(tiempo: Res<Time>, portada: Query<(), With<crate::carga::Lamina>>, mut logos: Query<(&Logo, Option<&mut ImageNode>, Option<&MaterialNode<Dibujo>>)>, mut dibujos: ResMut<Assets<Dibujo>>, mut luz: Local<f32>) {
     if logos.is_empty() {
         *luz = 0.0;
         return;
     }
-    if *luz > 1.4 {
+    if *luz > 1.4 || !portada.is_empty() {
         return;
     }
     *luz += tiempo.delta_secs() * LOGO;

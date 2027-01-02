@@ -63,10 +63,10 @@ fn ir(fase: Res<State<Fase>>, lugares: Res<Lugares>, auto: Res<Automatico>, (vol
 }
 
 /// El paseo empieza de nuevo cada vez que se llega a la entrada.
-fn pasear(mut commands: Commands, tiempo: Res<Time>, datos: Res<crate::Datos>, terreno: Option<Res<Terreno>>, paseo: Option<ResMut<Paseo>>) {
+fn pasear(mut commands: Commands, tiempo: Res<Time>, datos: Res<crate::Datos>, terreno: Option<Res<Terreno>>, paseo: Option<ResMut<Paseo>>, portada: Query<(), With<crate::carga::Lamina>>) {
     let aqui = terreno.as_ref().is_some_and(|t| t.lugar.carpeta == ENTRADA);
     match paseo {
-        Some(mut p) if aqui => p.0.avanzar((tiempo.delta_secs() * 25.0).min(5.0)),
+        Some(mut p) if aqui => if portada.is_empty() { p.0.avanzar((tiempo.delta_secs() * 25.0).min(5.0)) },
         Some(_) => commands.remove_resource::<Paseo>(),
         None if terreno.is_some_and(|t| t.is_added() && t.lugar.carpeta == ENTRADA) => match Recorrido::cargar(&datos.0.join(format!("World{ENTRADA}/CWScript{ENTRADA}.cws"))) {
             Ok(r) => commands.insert_resource(Paseo(r)),

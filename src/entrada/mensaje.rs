@@ -182,12 +182,12 @@ fn menu(
     teclas: Res<ButtonInput<KeyCode>>,
     mut sucesos: MessageReader<Suceso>,
     (mensaje, sin_menu): (Res<Mensaje>, Res<SinMenu>),
-    red: Option<Res<Red>>,
+    (red, creditos): (Option<Res<Red>>, Option<Res<super::creditos::Creditos>>),
     mut abierto: ResMut<MenuEscena>,
     mut opciones: ResMut<crate::opciones::Opciones>,
     mut salir: MessageWriter<AppExit>,
 ) {
-    if teclas.just_pressed(KeyCode::Escape) {
+    if teclas.just_pressed(KeyCode::Escape) && creditos.is_none() {
         // El de cerrar las opciones no llega hasta aqui.
         if abierto.0 || (mensaje.0.is_none() && !sin_menu.0) {
             abierto.0 = !abierto.0;

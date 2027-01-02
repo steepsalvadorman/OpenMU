@@ -27,7 +27,8 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [x] Menús del Entrenador y del Duende, y los iconos de lo que se está rompiendo, comparados. Sin comparar: los de Elpis y los puntos, las barras del cuervo y de la invocación, y la cuenta de flechas
 - [x] La entrada: el paseo de la cámara por la fortaleza, el logotipo, los grupos y servidores con su barra, la cuenta, los avisos y el menú de Esc. La selección: la puerta oscura, los globos, la luz y la aurora del elegido, crear con las siete caras animadas y borrar con clave. Comparadas con el original
 - [x] También comparadas: tienda personal, crear gremio, amigos, menú del sistema, Lahap, semillas y Osbourne
-- [ ] De la entrada faltan los créditos y la pantalla de carga con su barra. La sombra de los personajes en la selección es algo más corta que la del original
+- [x] La portada con su barra, la lámina de los viajes y los créditos
+- [ ] La sombra de los personajes en la selección es algo más corta que la del original
 - [x] La ventana de opciones con sus seis pestañas: salen las filas de lo que aquí se puede elegir, y las teclas de 34 acciones se pueden cambiar
 - [x] El chat entero: los canales (grupo, gremio y Gens), susurros con el botón derecho, lo último que se dijo con las flechas, el marco, los tamaños y la transparencia. La ventana de órdenes a otros jugadores (D), las barras de vida (F8), recoger con Espacio, reparar con L y la tienda con S
 - [ ] Ventanas que faltan por comparar: cartas

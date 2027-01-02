@@ -17,6 +17,7 @@ mod suelo;
 mod teclas;
 mod telas;
 mod camara;
+mod carga;
 mod charla;
 mod comunidad;
 mod cuervo;
@@ -225,7 +226,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin, personaje::PersonajePlugin, rotulos::RotulosPlugin, nombres::NombresPlugin, menus::MenusPlugin, (teclas::TeclasPlugin, opciones::OpcionesPlugin, mandar::MandarPlugin, vidas::VidasPlugin)), pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin, personaje::PersonajePlugin, rotulos::RotulosPlugin, nombres::NombresPlugin, menus::MenusPlugin, (teclas::TeclasPlugin, opciones::OpcionesPlugin, mandar::MandarPlugin, vidas::VidasPlugin, carga::CargaPlugin)), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)
