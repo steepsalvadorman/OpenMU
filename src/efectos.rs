@@ -1243,6 +1243,7 @@ fn vivir(
             poner(persona, q.completo, [f32::from(u8::from(nivel.is_some()))]);
             poner(persona, q.nivel_conjunto, [f32::from(nivel.unwrap_or(0))]);
             poner(persona, q.segura, [f32::from(u8::from(actor.estado.segura))]);
+            poner(persona, q.turno, [f32::from((actor.id.wrapping_mul(37) % 256) as u8)]);
             poner(persona, q.lanzada, [e.golpes.get(&entidad).map_or(0.0, |g| f32::from(g.habilidad))]);
             if let Some(Some(b)) = j.aspecto.ropa.last() {
                 poner(persona, q.color_conjunto, catalogos.objetos.color(b.grupo, b.numero));

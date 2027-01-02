@@ -43,6 +43,13 @@ for _a, _b in (("const auto lights = LightsOf(debuff);", "const int sub = debuff
                ("for (const eBuffState debuff : {eDeBuff_AttackDown, eDeBuff_DefenseDown})", "for (int debuff = eDeBuff_AttackDown; debuff <= eDeBuff_DefenseDown; debuff++)")):
     assert _a in TEXTOS[_m], "han cambiado las luces de los males"
     TEXTOS[_m] = TEXTOS[_m].replace(_a, _b)
+# Las invocaciones del libro toman su lugar del mensaje, y cada una late a su aire segun quien la lleva.
+for _m, _a, _b in (("Network/Server/WSclient.cpp", "CastSummonSkill(MagicNumber, sc, so, Data->PositionX, Data->PositionY)", "CastSummonSkill(MagicNumber, sc, so, sc->SkillX, sc->SkillY)"),
+                   ("GameLogic/Skills/SummonSystem.cpp", "    auto iter = m_EquipEffectRandom.find(pCharacter->Key);", "    byRandom = pCharacter->Turno;\n    #if 0"),
+                   ("GameLogic/Skills/SummonSystem.cpp", "        byRandom = iter->second;\n    }", "#endif")):
+    assert _a in TEXTOS[_m], "ha cambiado el libro de la invocadora"
+    TEXTOS[_m] = TEXTOS[_m].replace(_a, _b)
+TEXTOS[_m] = re.sub(r"#if 0.*?#endif", "", TEXTOS[_m], flags=re.S)
 TEXTOS = {n: s.replace("[[nodiscard]] ", "") for n, s in TEXTOS.items()}
 FUNCIONES = cpp.indice(TEXTOS)
 ARBOLES = {}
@@ -169,7 +176,7 @@ ESTELA = campos(_s[_s.rindex("typedef struct", 0, _i):_i])
 _s = TEXTOS["Engine/Object/w_CharacterInfo.h"]
 PERSONA = campos(_s[_s.index("\nclass CHARACTER\n"):])
 # Los que no son numeros sueltos, y dos que solo sabe el juego: si quien lo lanza es el heroe y si se lo lanza a si mismo.
-for _n, _d in (("MonsterIndex", []), ("Class", []), ("EsHeroe", []), ("ASiMismo", []), ("Herido", []), ("DosManos", []), ("Arco", []), ("Ballesta", []), ("HelperType", []), ("WingType", []), ("WeaponType", [2]), ("WeaponLinkBone", [2]), ("WeaponLevel", [2]), ("PrendaType", [7]), ("PrendaLevel", [7]), ("Completo", []), ("Mano", []), ("EquipmentLevelSet", []), ("ColorConjunto", [3])):
+for _n, _d in (("MonsterIndex", []), ("Class", []), ("EsHeroe", []), ("ASiMismo", []), ("Herido", []), ("DosManos", []), ("Arco", []), ("Ballesta", []), ("HelperType", []), ("WingType", []), ("WeaponType", [2]), ("WeaponLinkBone", [2]), ("WeaponLevel", [2]), ("PrendaType", [7]), ("PrendaLevel", [7]), ("Completo", []), ("Mano", []), ("EquipmentLevelSet", []), ("ColorConjunto", [3]), ("Turno", [])):
     PERSONA[_n] = (max(v[0] + math.prod(v[2]) for v in PERSONA.values()), 1, _d)
 CAPAS = {"PARTICLE": PARTICULA, "OBJECT": OBJETO, "JOINT": ESTELA, "CHARACTER": PERSONA}
 
@@ -984,6 +991,10 @@ class Traductor:
 
     f_GetTickCount = f_timeGetTime
 
+    def f_IsSummonerBookModel(self, a):
+        n = self.val(a[0])
+        return ["&&", [">=", n, CTES["MODEL_BOOK_OF_SAHAMUTT"]], ["<=", n, CTES["MODEL_BOOK_OF_LAGLE"]]]
+
     def f_CastSkillOf(self, a):
         # Lo ultimo que lanzo, que lo dice el juego.
         return Lugar(QUIEN, *PERSONA["CastEffectSkill"]).leer()
@@ -1463,7 +1474,7 @@ MATES = {"sinf": "sin", "sin": "sin", "cosf": "cos", "cos": "cos", "powf": "pow"
          "fmod": "mod", "atan2f": "atan2", "atan2": "atan2", "Rand": "azar", "rand": "azar", "RangeFloat": "entre", "RangeInt": "entrei", "Unit": "unidad", "hypot": "hipo", "CreateAngle2D": "giro2d", "clamp": "clamp", "floorf": "suelo1"}
 PURAS = {"sinf": math.sin, "sin": math.sin, "cosf": math.cos, "cos": math.cos, "powf": lambda a, b: float(a) ** b, "pow": lambda a, b: float(a) ** b, "sqrtf": math.sqrt, "sqrt": math.sqrt, "fabs": abs, "absf": abs, "abs": abs, "min": min, "max": max}
 MEZCLAS = ["Unchanged", "Off", "AlphaTest", "AlphaTestKeepDepthMask", "Glow", "Subtract", "Blend2", "Blend3"]
-INSTANCIAS = {"gCharacterManager": "CCharacterManager", "g_CMonkSystem": "CMonkSystem", "gMapManager": "CMapManager", "g_Raklion": "CGM_Raklion", "g_SantaTown": "CGMSantaTown", "g_PKField": "CGM_PK_Field", "g_DoppelGanger1": "CGMDoppelGanger1", "g_DoppelGanger2": "CGMDoppelGanger2",
+INSTANCIAS = {"g_SummonSystem": "CSummonSystem", "gCharacterManager": "CCharacterManager", "g_CMonkSystem": "CMonkSystem", "gMapManager": "CMapManager", "g_Raklion": "CGM_Raklion", "g_SantaTown": "CGMSantaTown", "g_PKField": "CGM_PK_Field", "g_DoppelGanger1": "CGMDoppelGanger1", "g_DoppelGanger2": "CGMDoppelGanger2",
               "g_EmpireGuardian1": "GMEmpireGuardian1", "g_EmpireGuardian2": "GMEmpireGuardian2", "g_EmpireGuardian3": "GMEmpireGuardian3", "g_EmpireGuardian4": "GMEmpireGuardian4",
               "g_UnitedMarketPlace": "GMUnitedMarketPlace", "g_CursedTemple": "CursedTemple"}
 # En que mapas pregunta `MapProcess` a cada clase.
@@ -1981,7 +1992,7 @@ def jugador():
     """Lo que hace en cada fotograma un jugador que se ve."""
     T, a = de_jugador(), []
     T.dudas = 0
-    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); SpawnImpLight(c, o); UpdatePlayerEffects(c, o, b); CreateWeaponBlur(c, o, b);"), a)
+    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); SpawnImpLight(c, o); UpdatePlayerEffects(c, o, b); CreateWeaponBlur(c, o, b); if (gCharacterManager.GetBaseClass(c->Class) == CLASS_SUMMONER) { g_SummonSystem.MoveEquipEffect(c, c->Weapon[1].Type, c->Weapon[1].Level, 0); }"), a)
     return guardar(a, T.tope)
 
 

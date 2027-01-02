@@ -1563,6 +1563,8 @@ pub struct CamposPersona {
     pub color_conjunto: usize,
     /// La ultima habilidad que lanzo.
     pub lanzada: usize,
+    /// Un numero suyo, de 0 a 255, para que no hagan todos lo mismo a la vez.
+    pub turno: usize,
     /// La mano de la que se pregunta, y su fama.
     pub mano: usize,
     pub fama: usize,
@@ -1750,6 +1752,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             nivel_conjunto: q("EquipmentLevelSet"),
             color_conjunto: q("ColorConjunto"),
             lanzada: q("CastEffectSkill"),
+            turno: q("Turno"),
             mano: q("Mano"),
             fama: q("PK"),
         },
