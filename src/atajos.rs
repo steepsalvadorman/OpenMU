@@ -227,6 +227,8 @@ pub fn disponible(n: u16, b: &Bolsa, c: &Catalogos) -> bool {
     let arma = || [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo <= 3);
     let guantes = || [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo == 0 && (32..=35).contains(&o.numero));
     match n {
+        // Las del asedio, que solo se lanzan con la batalla del castillo empezada (`IsCanBCSkill`).
+        44..=46 | 57 | 73 | 74 | 269 if !b.asedio => false,
         18..=23 | 56 => !montura,
         47 => montura && [0, 1].into_iter().filter_map(puesto).any(|o| o.grupo == 3),
         41..=43 | 55 => arma(),

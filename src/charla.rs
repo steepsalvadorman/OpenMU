@@ -658,7 +658,7 @@ fn ordenes(
     catalogos: Res<Catalogos>,
     mut mias: ResMut<MisHabilidades>,
     mut objetivo: ResMut<Objetivo>,
-    otros: Query<(&Actor, &crate::actores::Criatura), (Without<Heroe>, Without<crate::combate::Muerto>)>,
+    (otros, amigos): (Query<(&Actor, &crate::actores::Criatura), (Without<Heroe>, Without<crate::combate::Muerto>)>, Query<&Actor, (With<crate::actores::Jugador>, Without<Heroe>)>),
     mut heroe: Query<(Entity, &mut Actor, Has<Una>), With<Heroe>>,
     mut caza: Local<Caza>,
     terreno: Res<Terreno>,
@@ -686,13 +686,13 @@ fn ordenes(
                 }
             }
             "lanzar" => {
-                // `lanzar n cerca` apunta al monstruo mas proximo.
+                // `lanzar n cerca` apunta al monstruo mas proximo, y `lanzar n amigo`, a otro jugador.
                 let (n, donde) = o.resto.trim().split_once(' ').unwrap_or((o.resto.trim(), ""));
                 if let (Ok(n), Ok((e, mut yo, _))) = (n.parse(), heroe.single_mut())
                     && crate::atajos::disponible(saberes.0.base(n), &bolsa, &catalogos)
                 {
-                    let todos: Vec<(&Actor, bool)> = otros.iter().map(|o| (o.0, false)).collect();
-                    let cerca = todos.iter().map(|a| a.0).min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
+                    let todos: Vec<(&Actor, bool)> = if donde == "amigo" { amigos.iter().map(|a| (a, true)).collect() } else { otros.iter().map(|o| (o.0, false)).collect() };
+                    let cerca = todos.iter().map(|a| a.0).min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| matches!(donde, "cerca" | "amigo")).map(|a| a.id);
                     let hecho = usar(&mut commands, n, cerca, None, &terreno, &saberes, &ficha, &red, (e, &mut yo), &todos);
                     mias.bypass_change_detection().camina = cerca.filter(|_| matches!(hecho, Some(Lanzada::Camina))).map(|id| (n, id));
                 }

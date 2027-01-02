@@ -74,6 +74,8 @@ pub struct Bolsa {
     /// La ventana que abrio un NPC.
     pub abierto: Option<Almacen>,
     pub visible: bool,
+    /// La batalla del castillo ha empezado.
+    pub asedio: bool,
     en_mano: Option<(Almacen, u8)>,
     /// El movimiento que espera respuesta.
     moviendo: Option<(Almacen, u8)>,
@@ -304,6 +306,9 @@ fn recibir(
         }
     };
     for Recibido(m) in recibidos.read() {
+        if let Some(a) = juego::CastleSiegeBattleStartEnd::leer(m) {
+            bolsa.asedio = a.is_started();
+        }
         if let Some(l) = juego::CharacterInventory::leer(m) {
             (bolsa.puesto, bolsa.mochila) = Objeto::lista(l.items(), l.item_count()).into_iter().partition(|(h, _)| *h >= PUESTO);
         } else if juego::InventoryMoneyUpdate::leer(m).is_some() {
