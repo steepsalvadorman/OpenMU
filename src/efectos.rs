@@ -1068,7 +1068,7 @@ fn vivir(
     todos: Query<(Entity, &Actor, Option<&Criatura>, Option<(&Gesto, &Huesos)>, &GlobalTransform)>,
     (estados, nuevos, famas): (Query<&Estados>, Query<(), With<Nuevo>>, Query<&crate::nombres::Fama>),
     luz: Option<Res<LuzSuelo>>,
-    catalogos: Res<Catalogos>,
+    (catalogos, ajustes): (Res<Catalogos>, Res<crate::ajustes::Ajustes>),
     (mut animados, mut sueltos): (ResMut<Animados>, ResMut<Sueltos>),
     (mut hechizos, ficha): (MessageReader<Hechizo>, Res<crate::combate::Ficha>),
     (jugadores, bolsa): (Query<(&Jugador, Has<Heroe>)>, Res<crate::bolsa::Bolsa>),
@@ -1572,7 +1572,7 @@ fn vivir(
     let mut i = 0;
     while let Some((n, dueno)) = escena.nacen.get(i).copied() {
         i += 1;
-        if e.particulas.len() >= MUCHAS {
+        if e.particulas.len() >= MUCHAS || ajustes.sin_particulas {
             break;
         }
         let [Some(crear), ..] = g.particula(n.tipo) else { continue };

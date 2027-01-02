@@ -61,6 +61,15 @@ struct Apretable {
     arrastra: bool,
 }
 
+/// Un mando que se corre: mientras se tenga apretado dice cuanto, de cero a uno, detras de sus argumentos.
+#[derive(Component)]
+struct Corredera {
+    sucesos: Vec<(String, Vec<Valor>)>,
+    pantalla: &'static str,
+    /// Lo ultimo que dijo, si esta apretado.
+    en: Option<f32>,
+}
+
 /// Donde va el dibujo de un objeto: la pantalla y su numero.
 #[derive(Component)]
 pub struct HuecoIcono(pub &'static str, pub usize);
@@ -122,7 +131,7 @@ impl Plugin for PantallasPlugin {
             .configure_sets(PostUpdate, (Montar, Adornar).chain().before(bevy::ui::UiSystems::Prepare))
             // Cuando las ventanas ya estan abiertas o cerradas del todo: montar una que se cierra en el mismo instante falla.
             .add_systems(PostUpdate, montar.in_set(Montar))
-            .add_systems(Update, (resaltar, ordenes));
+            .add_systems(Update, (resaltar, ordenes, correr));
     }
 }
 
@@ -160,6 +169,26 @@ fn encoger_pixeles(c: &mut Caja, pixel: f32) {
     for h in &mut c.hijos {
         if let Contenido::Caja(h) = h {
             encoger_pixeles(h, pixel);
+        }
+    }
+}
+
+/// Quita de las opciones las filas que no tienen frase: las de lo que aqui no se puede elegir.
+fn podar(c: &mut Caja) {
+    fn frase(c: &Caja) -> Option<&Caja> {
+        c.cajas().find_map(|h| if h.clases.iter().any(|x| x == "option-row-label") { Some(h) } else { frase(h) })
+    }
+    c.hijos.retain(|h| {
+        let Contenido::Caja(h) = h else { return true };
+        let es = |n: &str| h.clases.iter().any(|x| x.starts_with(n));
+        if es("option-key") {
+            return true;
+        }
+        if es("option-row") && !es("option-row-label") { frase(h).is_none_or(|f| !vacia(f)) } else { !((es("option-section") || es("option-tuning")) && vacia(h)) }
+    });
+    for h in &mut c.hijos {
+        if let Contenido::Caja(h) = h {
+            podar(h);
         }
     }
 }
@@ -433,7 +462,11 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
             if ancho == UiRect::all(Val::Px(0.0)) { corto } else { ancho }
         },
         box_sizing: if es("box-sizing", "border-box") { BoxSizing::BorderBox } else { BoxSizing::ContentBox },
-        overflow: Overflow { x: recorta("overflow-x", 0), y: recorta("overflow-y", 1) },
+        // Lo que se desplaza a lo alto tampoco se sale a lo ancho.
+        overflow: match (recorta("overflow-x", 0), recorta("overflow-y", 1)) {
+            (OverflowAxis::Visible, OverflowAxis::Scroll) => Overflow { x: OverflowAxis::Clip, y: OverflowAxis::Scroll },
+            (x, y) => Overflow { x, y },
+        },
         flex_direction: match e.get("flex-direction").map(String::as_str) {
             Some("column") => FlexDirection::Column,
             Some("column-reverse") => FlexDirection::ColumnReverse,
@@ -738,7 +771,9 @@ impl Pintor<'_> {
         if let Some(t) = c.atributo("data-hint").filter(|t| !t.trim().is_empty()) {
             nuevo.insert(Pista(t.to_owned()));
         }
-        if !sucesos.is_empty() {
+        if c.sucesos.iter().any(|(n, _)| n == "drag") {
+            nuevo.insert((Corredera { sucesos, pantalla: self.nombre, en: None }, Tapa));
+        } else if !sucesos.is_empty() {
             nuevo.insert((Apretable { sucesos, pantalla: self.nombre, arrastra: c.sucesos.iter().any(|(n, _)| n == "mouseover") }, Tapa));
         }
         let apretable = c.sucesos.iter().any(|(n, _)| n == "mousedown");
@@ -864,6 +899,9 @@ fn montar(
         // El juego dice cuanto mide el marco de algunas: aqui lo dice el nodo en el que se abren.
         if a.datos.campo("llena").es_cierto() {
             llenar(&mut caja);
+        }
+        if a.datos.campo("solo_con_frase").es_cierto() {
+            podar(&mut caja);
         }
         flotar(&mut caja);
         for x in avisos {
@@ -996,6 +1034,23 @@ fn resaltar(
     }
 }
 
+fn correr(botones: Res<ButtonInput<MouseButton>>, ventana: Single<&Window, With<bevy::window::PrimaryWindow>>, mut mandos: Query<(Entity, &mut Corredera, &ComputedNode, &UiGlobalTransform)>, raton: Res<HoverMap>, mut sucesos: MessageWriter<Suceso>) {
+    for (e, mut c, n, lugar) in &mut mandos {
+        let empieza = botones.just_pressed(MouseButton::Left) && raton.values().any(|m| m.contains_key(&e));
+        if !botones.pressed(MouseButton::Left) || !(empieza || c.en.is_some()) {
+            if c.en.is_some() {
+                c.en = None;
+            }
+            continue;
+        }
+        let Some(x) = ventana.physical_cursor_position().and_then(|p| lugar.try_inverse().map(|l| l.transform_point2(p).x)) else { continue };
+        let v = (x / n.size.x.max(1.0) + 0.5).clamp(0.0, 1.0);
+        if c.en.replace(v) != Some(v) {
+            sucesos.write_batch(c.sucesos.iter().map(|(nombre, a)| Suceso { pantalla: c.pantalla, nombre: nombre.clone(), argumentos: a.iter().cloned().chain([f64::from(v).into()]).collect() }));
+        }
+    }
+}
+
 fn avisar(que: Option<(&Vec<(String, Vec<Valor>)>, &'static str)>, mut sucesos: MessageWriter<Suceso>) {
     if let Some((l, pantalla)) = que {
         sucesos.write_batch(l.iter().map(|(nombre, argumentos)| Suceso { pantalla, nombre: nombre.clone(), argumentos: argumentos.clone() }));
@@ -1020,6 +1075,11 @@ fn arrastrar(paso: On<PointerOver>, apretables: Query<&Apretable>, botones: Res<
 fn pulsar(clic: On<PointerClick>, pulsables: Query<&Pulsable>, mut sucesos: MessageWriter<Suceso>) {
     if let Ok(p) = pulsables.get(clic.entity) {
         for (nombre, argumentos) in &p.0 {
+            // Borrar una tecla es del boton derecho, y cambiarla, del izquierdo.
+            let derecho = clic.button == PointerButton::Secondary;
+            if (nombre == "option_clear_key" && !derecho) || (nombre == "option_capture_key" && derecho) {
+                continue;
+            }
             sucesos.write(Suceso { pantalla: p.1, nombre: nombre.clone(), argumentos: argumentos.clone() });
         }
     }

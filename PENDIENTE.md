@@ -28,7 +28,8 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [x] La entrada: el paseo de la cámara por la fortaleza, el logotipo, los grupos y servidores con su barra, la cuenta, los avisos y el menú de Esc. La selección: la puerta oscura, los globos, la luz y la aurora del elegido, crear con las siete caras animadas y borrar con clave. Comparadas con el original
 - [x] También comparadas: tienda personal, crear gremio, amigos, menú del sistema, Lahap, semillas y Osbourne
 - [ ] De la entrada faltan los créditos y la pantalla de carga con su barra. La sombra de los personajes en la selección es algo más corta que la del original
-- [ ] Ventanas que faltan por comparar: cartas, chat y opciones (la del original tiene muchas más)
+- [x] La ventana de opciones con sus seis pestañas: salen las filas de lo que aquí se puede elegir, y las teclas de 23 acciones se pueden cambiar
+- [ ] Ventanas que faltan por comparar: cartas y chat
 - [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
 - [x] Comparados con el original 25 puntos de 18 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra (2), Atlans (3), Torre perdida (2), Arena, Tarkán (2), Ícaro, Aída (2), Kanturu (3), Ruinas de Kanturu, Elveland (2), Pantano, Raklion y Karutan
 - [x] Cómo se dibuja cada objeto (reflejos, mallas que suman luz, las que corren y las que laten) y lo que sueltan 241 monstruos también salen del código traducido; los rayos y estelas (`CreateJoint`), igual
@@ -73,7 +74,7 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [ ] Tienda del juego: `in_game_shop`, `igs_*`. Gens: `gens_ranking`. MU Helper: `mu_helper_*`
 - [ ] Sorteos y cambios: `gold_bowman*`, `lucky_*`, `united_market_place`
 - [ ] El resto: `python migracion/inventario.py` las lista
-- [ ] Las 80 acciones de teclado configurables
+- [ ] Las acciones de teclado que faltan: de las 80, están las 23 que ya hacen algo (`src/teclas.rs`)
 
 ## 3. Aspecto (fase 5)
 

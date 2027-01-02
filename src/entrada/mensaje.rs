@@ -184,13 +184,12 @@ fn menu(
     (mensaje, sin_menu): (Res<Mensaje>, Res<SinMenu>),
     red: Option<Res<Red>>,
     mut abierto: ResMut<MenuEscena>,
-    mut dialogos: ResMut<crate::dialogos::Dialogos>,
+    mut opciones: ResMut<crate::opciones::Opciones>,
     mut salir: MessageWriter<AppExit>,
 ) {
     if teclas.just_pressed(KeyCode::Escape) {
-        if dialogos.hay() {
-            dialogos.cerrar();
-        } else if abierto.0 || (mensaje.0.is_none() && !sin_menu.0) {
+        // El de cerrar las opciones no llega hasta aqui.
+        if abierto.0 || (mensaje.0.is_none() && !sin_menu.0) {
             abierto.0 = !abierto.0;
         }
     }
@@ -205,7 +204,7 @@ fn menu(
                     r.enviar(envio::log_out(2));
                 }
             }
-            "sysmenu_option_click" => dialogos.poner(crate::dialogos::Dialogo::Ajustes),
+            "sysmenu_option_click" => opciones.abrir(),
             _ => {}
         }
     }

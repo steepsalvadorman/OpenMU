@@ -115,6 +115,14 @@
   "es": "y puedes unirte al gremio.",
   "en": "and you can join the guild."
  },
+ "AntiAliasing": {
+  "es": "Anti-aliasing",
+  "en": "Anti-aliasing"
+ },
+ "AntiAliasingTooltip": {
+  "es": "Smooths edges in the Enhanced look; Classic always renders without it",
+  "en": "Smooths edges in the Enhanced look; Classic always renders without it"
+ },
  "Application": {
   "es": "Solicitud",
   "en": "Application"
@@ -187,6 +195,10 @@
   "es": "Ataque con dueño",
   "en": "Attack with owner"
  },
+ "Audio": {
+  "es": "Audio",
+  "en": "Audio"
+ },
  "Back": {
   "es": "Atrás",
   "en": "Back"
@@ -246,6 +258,10 @@
  "BonusSocketOption": {
   "es": "Opción de enchufe de bonificación",
   "en": "Bonus socket option"
+ },
+ "BorderlessFullscreen": {
+  "es": "Pantalla completa sin bordes",
+  "en": "Borderless fullscreen"
  },
  "BraveOne": {
   "es": "valiente,",
@@ -370,6 +386,10 @@
  "ChaosWeaponCombination": {
   "es": "Combinación de armas del caos",
   "en": "Chaos Weapon Combination"
+ },
+ "Character": {
+  "es": "Personaje",
+  "en": "Character"
  },
  "CharacterC": {
   "es": "Personaje (C)",
@@ -530,6 +550,14 @@
  "ConnectionError": {
   "es": "Error de conexión",
   "en": "Connection error"
+ },
+ "ControlsTab": {
+  "es": "Controles",
+  "en": "Controls"
+ },
+ "ControlsTabHint": {
+  "es": "Haz clic en una tecla y pulsa la nueva. Esc cancela; el clic derecho borra la tecla.",
+  "en": "Click a key, then press the new one. Esc cancels; a right-click clears the key."
  },
  "CorrespondingItemIsInappropriate": {
   "es": "El artículo correspondiente es inapropiado.",
@@ -735,6 +763,18 @@
   "es": "Dinorant, +10, +15 artículos, Capa de Invisibilidad",
   "en": "Dinorant, +10, +15 items, Cloak of Invisibility"
  },
+ "DisableAmbientWildlife": {
+  "es": "Disable Wildlife",
+  "en": "Disable Wildlife"
+ },
+ "DisableParticles": {
+  "es": "Disable Particles",
+  "en": "Disable Particles"
+ },
+ "DisableShadows": {
+  "es": "Disable Shadows",
+  "en": "Disable Shadows"
+ },
  "Disband": {
   "es": "Disolver",
   "en": "Disband"
@@ -742,6 +782,14 @@
  "DismantleJewel": {
   "es": "Desmantelar joya",
   "en": "Dismantle jewel"
+ },
+ "Display": {
+  "es": "Display",
+  "en": "Display"
+ },
+ "DisplayMode": {
+  "es": "Modo de pantalla",
+  "en": "Display mode"
  },
  "Dissolve": {
   "es": "Disolver",
@@ -838,6 +886,10 @@
  "EarthShakeSkillManaD": {
   "es": "Habilidad de sacudir la tierra (mana:%d)",
   "en": "Earth shake skill (mana:%d)"
+ },
+ "Effects": {
+  "es": "Effects",
+  "en": "Effects"
  },
  "EitherApplyTheSeedSphere": {
   "es": "O aplica la esfera de semillas.",
@@ -967,6 +1019,10 @@
   "es": "Extracción",
   "en": "Extraction"
  },
+ "FPSLimit": {
+  "es": "FPS Limit",
+  "en": "FPS Limit"
+ },
  "FaceTheGuildMaster": {
   "es": "Enfréntate al maestro del gremio",
   "en": "Face the guild master"
@@ -1043,6 +1099,10 @@
   "es": "( Fruta %ls )",
   "en": "( %ls fruit )"
  },
+ "Gameplay": {
+  "es": "Gameplay",
+  "en": "Gameplay"
+ },
  "GemstoneOfJewelOfHarmonyHas": {
   "es": "La Piedra Preciosa de la Joya de la Armonía tiene un poder sellado. La energía mágica y la habilidad especial pueden quitar el sello y se llama refinería.",
   "en": "Gemstone of Jewel of Harmony has a sealed power. Magical energy and special ability can remove the seal and it's called as the refinery."
@@ -1082,6 +1142,30 @@
  "GrandMaster": {
   "es": "Gran Maestro",
   "en": "Grand Master"
+ },
+ "Graphics": {
+  "es": "Graphics",
+  "en": "Graphics"
+ },
+ "GraphicsQuality": {
+  "es": "Graphics quality",
+  "en": "Graphics quality"
+ },
+ "GraphicsQualityHigh": {
+  "es": "High",
+  "en": "High"
+ },
+ "GraphicsQualityLow": {
+  "es": "Low",
+  "en": "Low"
+ },
+ "GraphicsQualityMedium": {
+  "es": "Medium",
+  "en": "Medium"
+ },
+ "GraphicsQualityTooltip": {
+  "es": "Sets anti-aliasing, sunlight, ambient occlusion and bloom together for your graphics card. Enhanced look only; changing one of them shows Custom",
+  "en": "Sets anti-aliasing, sunlight, ambient occlusion and bloom together for your graphics card. Enhanced look only; changing one of them shows Custom"
  },
  "Great": {
   "es": "Excelente",
@@ -1371,6 +1455,10 @@
   "es": "Aumentar daño mágico +%d%%",
   "en": "Increase Wizardry Dmg +%d%%"
  },
+ "Interface": {
+  "es": "Interface",
+  "en": "Interface"
+ },
  "Inventory": {
   "es": "Inventario",
   "en": "Inventory"
@@ -1467,6 +1555,130 @@
   "es": "Kalima",
   "en": "Kalima"
  },
+ "KeyActionCharacter": {
+  "es": "Personaje",
+  "en": "Character"
+ },
+ "KeyActionFriends": {
+  "es": "Amigos",
+  "en": "Friends"
+ },
+ "KeyActionGuild": {
+  "es": "Clan",
+  "en": "Guild"
+ },
+ "KeyActionInventory": {
+  "es": "Inventario",
+  "en": "Inventory"
+ },
+ "KeyActionItemHotkey1": {
+  "es": "Objeto rápido 1",
+  "en": "Quick item 1"
+ },
+ "KeyActionItemHotkey2": {
+  "es": "Objeto rápido 2",
+  "en": "Quick item 2"
+ },
+ "KeyActionItemHotkey3": {
+  "es": "Objeto rápido 3",
+  "en": "Quick item 3"
+ },
+ "KeyActionItemHotkey4": {
+  "es": "Objeto rápido 4",
+  "en": "Quick item 4"
+ },
+ "KeyActionMiniMap": {
+  "es": "Minimapa",
+  "en": "Mini map"
+ },
+ "KeyActionMoveMap": {
+  "es": "Mover (lista de mapas)",
+  "en": "Move (map list)"
+ },
+ "KeyActionParty": {
+  "es": "Grupo",
+  "en": "Party"
+ },
+ "KeyActionQuest": {
+  "es": "Misiones",
+  "en": "Quests"
+ },
+ "KeyActionSkillSlot1": {
+  "es": "Habilidad 1",
+  "en": "Skill slot 1"
+ },
+ "KeyActionSkillSlot10": {
+  "es": "Habilidad 10",
+  "en": "Skill slot 10"
+ },
+ "KeyActionSkillSlot2": {
+  "es": "Habilidad 2",
+  "en": "Skill slot 2"
+ },
+ "KeyActionSkillSlot3": {
+  "es": "Habilidad 3",
+  "en": "Skill slot 3"
+ },
+ "KeyActionSkillSlot4": {
+  "es": "Habilidad 4",
+  "en": "Skill slot 4"
+ },
+ "KeyActionSkillSlot5": {
+  "es": "Habilidad 5",
+  "en": "Skill slot 5"
+ },
+ "KeyActionSkillSlot6": {
+  "es": "Habilidad 6",
+  "en": "Skill slot 6"
+ },
+ "KeyActionSkillSlot7": {
+  "es": "Habilidad 7",
+  "en": "Skill slot 7"
+ },
+ "KeyActionSkillSlot8": {
+  "es": "Habilidad 8",
+  "en": "Skill slot 8"
+ },
+ "KeyActionSkillSlot9": {
+  "es": "Habilidad 9",
+  "en": "Skill slot 9"
+ },
+ "KeyActionWindowMenu": {
+  "es": "Menú de ventanas",
+  "en": "Window menu"
+ },
+ "KeyBindingActionColumn": {
+  "es": "Acción",
+  "en": "Action"
+ },
+ "KeyBindingPress": {
+  "es": "Pulsa una tecla...",
+  "en": "Press a key..."
+ },
+ "KeyBindingPrimary": {
+  "es": "Principal",
+  "en": "Primary"
+ },
+ "KeyBindingRemovedFrom": {
+  "es": "Quitada de:",
+  "en": "Removed from:"
+ },
+ "KeyBindingSecondary": {
+  "es": "Secundaria",
+  "en": "Secondary"
+ },
+ "KeyCategoryItems": {
+  "es": "Objetos",
+  "en": "Items"
+ },
+ "KeyCategorySkills": {
+  "es": "Habilidades",
+  "en": "Skills"
+ },
+ "KeyCategoryWindows": {
+  "es": "Ventanas",
+  "en": "Windows"
+ },
  "KillingBlowManaD": {
   "es": "Golpe mortal (Maná: %d)",
   "en": "Killing Blow (Mana: %d)"
@@ -1490,6 +1702,10 @@
  "LackingD": {
   "es": "(falta %d)",
   "en": "(lacking %d)"
+ },
+ "Language": {
+  "es": "Idioma",
+  "en": "Language"
  },
  "Leave": {
   "es": "Dejar",
@@ -1719,6 +1935,10 @@
   "es": "Musa elfa",
   "en": "Muse Elf"
  },
+ "MusicVolume": {
+  "es": "Volumen de la música",
+  "en": "Music volume"
+ },
  "MustBeOverLevel10ToCombineTheInvitationToDevilSquare": {
   "es": "Debe tener más del nivel 10 para combinar la invitación a Devil Square.",
   "en": "Must be over level 10 to combine the invitation to Devil Square."
@@ -1834,6 +2054,10 @@
  "OfTheWeapons": {
   "es": "de las armas.",
   "en": "of the weapons."
+ },
+ "Off": {
+  "es": "Desactivado",
+  "en": "Off"
  },
  "OfficialMUHelperSetting": {
   "es": "Configuración oficial de ayuda de MU",
@@ -2031,6 +2255,10 @@
   "es": "Precio de compra: %s(%s)",
   "en": "Purchasing price: %s(%s)"
  },
+ "Quality": {
+  "es": "Quality",
+  "en": "Quality"
+ },
  "Quest": {
   "es": "Búsqueda",
   "en": "Quest"
@@ -2174,6 +2402,10 @@
  "ResetsTheStatus": {
   "es": "Restablece el estado.",
   "en": "Resets the status."
+ },
+ "Resolution": {
+  "es": "Resolución",
+  "en": "Resolution"
  },
  "Respect": {
   "es": "Respeto",
@@ -2379,6 +2611,14 @@
   "es": "Establecer opción",
   "en": "Set option"
  },
+ "Shadows": {
+  "es": "Shadows",
+  "en": "Shadows"
+ },
+ "ShowFPSCounter": {
+  "es": "Show FPS Counter",
+  "en": "Show FPS Counter"
+ },
  "SilverBox": {
   "es": "Caja plateada",
   "en": "Silver Box"
@@ -2407,6 +2647,10 @@
   "es": "Dormir",
   "en": "Sleep"
  },
+ "SlideHelp": {
+  "es": "Ayuda de diapositiva",
+  "en": "Slide Help"
+ },
  "Socket": {
   "es": "Enchufe",
   "en": "Socket"
@@ -2430,6 +2674,10 @@
  "SoulMaster": {
   "es": "Maestro del alma",
   "en": "Soul Master"
+ },
+ "SoundVolume": {
+  "es": "Volumen del sonido",
+  "en": "Sound volume"
  },
  "Sphere": {
   "es": "Esfera",
@@ -2719,6 +2967,10 @@
   "es": "Escribe /party con el cursor del ratón",
   "en": "Type /party with the mouse cursor on"
  },
+ "Uncapped": {
+  "es": "Uncapped",
+  "en": "Uncapped"
+ },
  "Unique": {
   "es": "Único",
   "en": "Unique"
@@ -2730,6 +2982,10 @@
  "UppercutSkillManaD": {
   "es": "Habilidad de gancho (Mana:%d)",
   "en": "Uppercut skill (Mana:%d)"
+ },
+ "VSync": {
+  "es": "VSync",
+  "en": "VSync"
  },
  "Valhalla": {
   "es": "Valhalla",
@@ -2826,6 +3082,10 @@
  "WindowTitle": {
   "es": "Título de la ventana",
   "en": "Window Title"
+ },
+ "Windowed": {
+  "es": "Ventana",
+  "en": "Windowed"
  },
  "Wings7TypesFruitDevilSInvitation": {
   "es": "Alas (7 tipos), Fruta, Invitación del Diablo",

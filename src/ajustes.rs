@@ -1,9 +1,15 @@
 //! Lo que elige el jugador: volumen, calidad y pantalla completa. Se guarda en su carpeta de datos de programa.
 
-use crate::idioma::{Idioma, di, frase};
-use bevy::{prelude::*, render::view::Msaa, window::{MonitorSelection, PrimaryWindow, WindowMode}};
+use crate::idioma::Idioma;
+use bevy::{prelude::*, render::view::Msaa, window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode}};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf, time::{Duration, Instant}};
+
+/// Lo que se puede elegir en cada lista de la ventana de opciones.
+pub const MEDIDAS: [(u16, u16); 9] = [(800, 600), (1024, 768), (1280, 720), (1280, 1024), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)];
+pub const LIMITES: [u16; 6] = [24, 30, 60, 120, 144, 0];
+/// Las que valen en cualquier tarjeta.
+pub const SUAVIZADOS: [u8; 2] = [1, 4];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Calidad {
@@ -23,6 +29,21 @@ pub struct Ajustes {
     pub calidad: Calidad,
     pub completa: bool,
     pub idioma: Idioma,
+    /// La ventana, si no ocupa toda la pantalla.
+    pub medida: (u16, u16),
+    pub vsync: bool,
+    /// Imagenes por segundo como mucho; cero, sin limite.
+    pub limite: u16,
+    /// Las muestras de cada punto; con una, los bordes salen a escalones.
+    pub suavizado: u8,
+    pub sin_particulas: bool,
+    pub sin_animales: bool,
+    pub sin_sombras: bool,
+    /// Sin la tira de consejos de arriba.
+    pub sin_consejos: bool,
+    pub ver_fps: bool,
+    /// Las teclas que no son las de fabrica, por accion: la primera y la segunda.
+    pub teclas: BTreeMap<String, [String; 2]>,
     /// Si se guarda la cuenta entre una vez y otra, y la que es.
     pub recordar: bool,
     pub cuenta: String,
@@ -30,7 +51,25 @@ pub struct Ajustes {
 
 impl Default for Ajustes {
     fn default() -> Self {
-        Self { sonido: 6, musica: 4, calidad: Calidad::Alta, completa: false, idioma: Idioma::default(), recordar: false, cuenta: String::new() }
+        Self {
+            sonido: 6,
+            musica: 4,
+            calidad: Calidad::Alta,
+            completa: false,
+            idioma: Idioma::default(),
+            medida: (1024, 768),
+            vsync: true,
+            limite: 0,
+            suavizado: 4,
+            sin_particulas: false,
+            sin_animales: false,
+            sin_sombras: false,
+            sin_consejos: false,
+            ver_fps: false,
+            teclas: BTreeMap::new(),
+            recordar: false,
+            cuenta: String::new(),
+        }
     }
 }
 
@@ -97,40 +136,6 @@ impl Ajustes {
             warn!("No se pudieron guardar los ajustes en {}: {e}", a.display());
         }
     }
-
-    /// Pasa al siguiente valor del ajuste `n`, en el orden de [`Self::filas`].
-    pub fn girar(&mut self, n: usize) {
-        let subir = |v: u8| if v >= 10 { 0 } else { v + 2 - v % 2 };
-        match n {
-            0 => self.sonido = subir(self.sonido),
-            1 => self.musica = subir(self.musica),
-            2 => {
-                self.calidad = match self.calidad {
-                    Calidad::Baja => Calidad::Media,
-                    Calidad::Media => Calidad::Alta,
-                    Calidad::Alta => Calidad::Baja,
-                }
-            }
-            3 => self.completa = !self.completa,
-            4 => self.idioma = if self.idioma == Idioma::Ingles { Idioma::Espanol } else { Idioma::Ingles },
-            _ => {}
-        }
-    }
-
-    pub fn filas(&self) -> [String; 5] {
-        let volumen = |v: u8| if v == 0 { "no".to_owned() } else { v.to_string() };
-        [
-            frase!("Sonido: {}", "Sound: {}", volumen(self.sonido)),
-            frase!("Música: {}", "Music: {}", volumen(self.musica)),
-            frase!("Calidad: {}", "Quality: {}", match self.calidad {
-                Calidad::Baja => di("baja", "low"),
-                Calidad::Media => di("media", "medium"),
-                Calidad::Alta => di("alta", "high"),
-            }),
-            frase!("Pantalla completa: {}", "Full screen: {}", if self.completa { di("sí", "yes") } else { "no" }),
-            frase!("Idioma: {}", "Language: {}", di("español", "English")),
-        ]
-    }
 }
 
 /// Las sombras del sol y la hierba dependen de la calidad.
@@ -142,6 +147,7 @@ pub struct AjustesPlugin;
 impl Plugin for AjustesPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Ajustes::leer())
+            .add_systems(Last, esperar)
             .add_systems(Update, (guardar.run_if(resource_changed::<Ajustes>), aplicar, (esconder_hierba, apagar_sombras)));
     }
 }
@@ -163,12 +169,35 @@ fn aplicar(
     if puesto.as_ref() == Some(&*a) {
         return;
     }
-    *puesto = Some(a.clone());
-    commands.entity(c).insert(if a.calidad == Calidad::Alta { Msaa::Sample4 } else { Msaa::Off });
+    let antes = puesto.replace(a.clone());
+    commands.entity(c).insert(if a.calidad == Calidad::Alta && a.suavizado > 1 { Msaa::Sample4 } else { Msaa::Off });
+    // Al arrancar mandan las medidas y la sincronia con las que se abrio, que pueden venir de fuera.
+    let Some(antes) = antes else {
+        if a.completa {
+            ventana.mode = WindowMode::BorderlessFullscreen(MonitorSelection::Current);
+        }
+        return;
+    };
+    if antes.vsync != a.vsync {
+        ventana.present_mode = if a.vsync { PresentMode::AutoVsync } else { PresentMode::AutoNoVsync };
+    }
+    if antes.medida != a.medida && !a.completa {
+        let (x, y) = a.medida;
+        ventana.resolution.set(x.into(), y.into());
+    }
     let modo = if a.completa { WindowMode::BorderlessFullscreen(MonitorSelection::Current) } else { WindowMode::Windowed };
     if ventana.mode != modo {
         ventana.mode = modo;
     }
+}
+
+/// El limite de imagenes por segundo: lo que sobra de cada una se duerme.
+fn esperar(a: Res<Ajustes>, mut antes: Local<Option<Instant>>) {
+    if a.limite > 0 && let Some(t) = *antes {
+        let dura = Duration::from_secs_f64(1.0 / f64::from(a.limite));
+        std::thread::sleep(dura.saturating_sub(t.elapsed()));
+    }
+    *antes = Some(Instant::now());
 }
 
 fn esconder_hierba(a: Res<Ajustes>, nuevas: Query<(), Added<Hierba>>, mut hierba: Query<&mut Visibility, With<Hierba>>) {
@@ -184,7 +213,7 @@ fn apagar_sombras(a: Res<Ajustes>, terreno: Option<Res<crate::mapas::Terreno>>, 
     if a.is_changed() || !nuevas.is_empty() || terreno.as_ref().is_some_and(|t| t.is_changed()) {
         let sin = terreno.is_some_and(|t| t.lugar.mapas.iter().any(|m| matches!(m, 10 | 24..=29 | 36)));
         for mut v in &mut sombras {
-            v.set_if_neq(if sin || a.calidad == Calidad::Baja { Visibility::Hidden } else { Visibility::Inherited });
+            v.set_if_neq(if sin || a.sin_sombras || a.calidad == Calidad::Baja { Visibility::Hidden } else { Visibility::Inherited });
         }
     }
 }
@@ -194,13 +223,9 @@ mod pruebas {
     use super::*;
 
     #[test]
-    fn cada_ajuste_da_la_vuelta() {
-        let inicio = Ajustes { sonido: 6, musica: 0, calidad: Calidad::Alta, completa: false, idioma: Idioma::Espanol, ..Ajustes::default() };
-        for (n, vueltas) in [(0, 6), (1, 6), (2, 3), (3, 2), (4, 2)] {
-            let mut a = inicio.clone();
-            (0..vueltas).for_each(|_| a.girar(n));
-            assert_eq!(a, inicio, "{n}");
-        }
-        assert_eq!(serde_json::from_str::<Ajustes>("{\"musica\": 2}").unwrap_or_default().musica, 2);
+    fn lo_que_falta_es_lo_de_fabrica() {
+        let a: Ajustes = serde_json::from_str("{\"musica\": 2}").unwrap_or_default();
+        assert_eq!(a, Ajustes { musica: 2, ..Ajustes::default() });
+        assert!(LIMITES.contains(&a.limite) && SUAVIZADOS.contains(&a.suavizado) && MEDIDAS.contains(&a.medida));
     }
 }

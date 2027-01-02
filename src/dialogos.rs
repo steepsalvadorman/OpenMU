@@ -1,9 +1,8 @@
 //! Las preguntas y los menus del centro de la pantalla, con las ventanas originales. Se atienden de uno en uno.
 
-use crate::idioma::{di, txt};
+use crate::idioma::txt;
 use crate::{
     charla::{Entrada, Panel},
-    ajustes::Ajustes,
     bolsa::Bolsa,
     iconos::Iconos,
     menus::Encargo,
@@ -148,7 +147,6 @@ pub enum Dialogo {
     Menu(Menu),
     Lista(Lista),
     /// Cada boton cambia un ajuste y el menu sigue abierto.
-    Ajustes,
     /// Pide que se escriba algo y envia el mensaje que sale de ello.
     Escribir(Escrito),
 }
@@ -238,11 +236,6 @@ impl Dialogos {
     pub fn hay(&self) -> bool {
         !self.0.is_empty()
     }
-
-    /// Quita el de delante sin contestarlo.
-    pub fn cerrar(&mut self) {
-        self.0.pop_front();
-    }
 }
 
 #[derive(Component)]
@@ -254,7 +247,7 @@ impl Plugin for DialogosPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Dialogos>()
             // Antes que las demas ventanas, que tambien se cierran con Escape en este fotograma.
-            .add_systems(PreUpdate, escape.after(bevy::input::InputSystems).run_if(in_state(Fase::Mundo)))
+            .add_systems(PreUpdate, escape.after(crate::teclas::Traducir).run_if(in_state(Fase::Mundo)))
             .add_systems(OnExit(Fase::Mundo), |mut d: ResMut<Dialogos>| d.0.clear())
             .add_systems(Update, (atender, pintar.run_if(resource_changed::<Dialogos>), dibujar, enfocar).chain());
     }
@@ -289,6 +282,7 @@ fn enfocar(nuevos: Query<Entity, Added<Cuadro>>, padres: Query<&ChildOf>, ventan
 /// Lo que una respuesta hace fuera de aqui.
 #[derive(SystemParam)]
 struct Salidas<'w> {
+    opciones: ResMut<'w, crate::opciones::Opciones>,
     salir: MessageWriter<'w, AppExit>,
     encargos: MessageWriter<'w, Encargo>,
 }
@@ -307,7 +301,7 @@ enum Pulsado {
     Fila(usize),
 }
 
-fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Option<Res<Red>>, mut salidas: Salidas, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>, mut ajustes: ResMut<Ajustes>) {
+fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>, mut dialogos: ResMut<Dialogos>, red: Option<Res<Red>>, mut salidas: Salidas, campos: Query<(Entity, &EditableText), With<Cuadro>>, padres: Query<&ChildOf>, ventanas: Query<(), With<Ventana>>, mut foco: ResMut<InputFocus>) {
     let numero = |s: &Suceso| s.argumentos.first().map_or(0, |a| a.numero() as usize);
     let pulsados = sucesos.read().filter_map(|s| match s.nombre.as_str() {
         "gcd_primary_click" => Some(Pulsado::Opcion(0)),
@@ -322,7 +316,7 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
         _ => None,
     });
     for p in pulsados.collect::<Vec<_>>() {
-        contestar(p, None, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
+        contestar(p, None, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco);
     }
     // `responder n`: 0 es la primera respuesta; sin numero, cancelar. `responder = texto` escribe y acepta.
     for o in ordenes.read().filter(|o| o.nombre == "responder") {
@@ -331,19 +325,13 @@ fn atender(mut sucesos: MessageReader<Suceso>, mut ordenes: MessageReader<Orden>
             Some(t) => (Pulsado::Opcion(0), Some(t.trim())),
             None => (r.parse().map_or(Pulsado::Cancelar, Pulsado::Opcion), None),
         };
-        contestar(p, t, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco, &mut ajustes);
+        contestar(p, t, &mut dialogos, red.as_deref(), &mut salidas, &campos, &padres, &ventanas, &mut foco);
     }
 }
 
 #[expect(clippy::too_many_arguments, reason = "son los de su sistema")]
-fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, red: Option<&Red>, salidas: &mut Salidas, campos: &Query<(Entity, &EditableText), With<Cuadro>>, padres: &Query<&ChildOf>, ventanas: &Query<(), With<Ventana>>, foco: &mut InputFocus, ajustes: &mut ResMut<Ajustes>) {
+fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, red: Option<&Red>, salidas: &mut Salidas, campos: &Query<(Entity, &EditableText), With<Cuadro>>, padres: &Query<&ChildOf>, ventanas: &Query<(), With<Ventana>>, foco: &mut InputFocus) {
     match (dialogos.bypass_change_detection().0.front_mut(), p) {
-        (Some(Dialogo::Ajustes), Pulsado::Opcion(n @ 0..=4)) => {
-            ajustes.girar(n);
-            crate::idioma::poner(ajustes.idioma);
-            dialogos.set_changed();
-            return;
-        }
         (Some(Dialogo::Escribir(e)), Pulsado::Segundo | Pulsado::Tecla(_) | Pulsado::Borrar) => {
             match (p, e.campo) {
                 (Pulsado::Segundo, Campo::Cifras(_, Some(n))) => e.escrito = n.to_string(),
@@ -398,7 +386,7 @@ fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, re
         (Dialogo::Menu(m), _) => m.cancelar,
         (Dialogo::Lista(l), Pulsado::Opcion(_)) => l.elegida.and_then(|i| l.filas.into_iter().nth(i)).map_or(Accion::Nada, |f| f.1),
         (Dialogo::Lista(l), _) => l.cancelar,
-        (Dialogo::Ajustes | Dialogo::Aviso(..), _) => Accion::Nada,
+        (Dialogo::Aviso(..), _) => Accion::Nada,
     };
     hacer(accion, dialogos, red, salidas);
 }
@@ -406,7 +394,7 @@ fn contestar(p: Pulsado, dado: Option<&str>, dialogos: &mut ResMut<Dialogos>, re
 fn hacer(accion: Accion, dialogos: &mut Dialogos, red: Option<&Red>, salidas: &mut Salidas) {
     match accion {
         Accion::Nada => {}
-        Accion::Ajustes => dialogos.0.push_front(Dialogo::Ajustes),
+        Accion::Ajustes => salidas.opciones.abrir(),
         Accion::Preguntar(p) => dialogos.0.push_front(Dialogo::Pregunta(*p)),
         Accion::Menu(m) => dialogos.0.push_front(Dialogo::Menu(*m)),
         Accion::Encargo(e) => _ = salidas.encargos.write(e),
@@ -428,7 +416,7 @@ fn dibujar(mut commands: Commands, dialogos: Res<Dialogos>, nuevas: Query<(Entit
     }
 }
 
-fn pintar(mut commands: Commands, ajustes: Res<Ajustes>, dialogos: Res<Dialogos>, viejas: Query<Entity, With<Ventana>>) {
+fn pintar(mut commands: Commands, dialogos: Res<Dialogos>, viejas: Query<Entity, With<Ventana>>) {
     for v in &viejas {
         commands.entity(v).try_despawn();
     }
@@ -489,15 +477,7 @@ fn pintar(mut commands: Commands, ajustes: Res<Ajustes>, dialogos: Res<Dialogos>
             datos.extend(e.botones.iter().enumerate().map(|(i, n)| (format!("keypad_digit_{i}"), n.to_string().into())));
             ("generic_confirm_dialog", Valor::mapa(datos))
         }
-        Dialogo::Menu(_) | Dialogo::Ajustes => {
-            let ajuste = |t: String| BotonMenu { etiqueta: t, ..default() };
-            let propio;
-            let m = if let Dialogo::Menu(m) = d {
-                m
-            } else {
-                propio = Menu { id: "system-menu", botones: ajustes.filas().into_iter().chain([di("Volver", "Back").to_owned()]).map(ajuste).collect(), ..default() };
-                &propio
-            };
+        Dialogo::Menu(m) => {
             let botones = m.botones.iter().map(|b| {
                 Valor::mapa([
                     ("label", Valor::from(b.etiqueta.as_str())),

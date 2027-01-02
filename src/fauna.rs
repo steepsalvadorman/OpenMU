@@ -145,12 +145,15 @@ fn archivo(c: Clase) -> Option<String> {
 /// Los de la bandada que faltan y los sueltos que faltan nacen alrededor del heroe.
 fn nacer(
     mut commands: Commands,
-    terreno: Res<Terreno>,
+    (terreno, ajustes): (Res<Terreno>, Res<crate::ajustes::Ajustes>),
     heroe: Single<(&Actor, &Transform), With<Heroe>>,
     vivos: Query<&Animal>,
     mut azar: Local<Azar>,
     mut animados: ResMut<Animados>,
 ) {
+    if ajustes.sin_animales {
+        return;
+    }
     let mundo = mundo_de(&terreno.lugar.mapas);
     let (actor, lugar) = *heroe;
     let centro = Vec3::new(actor.pos.x, actor.pos.y, lugar.translation.y / U);
@@ -408,8 +411,8 @@ fn pajarear(a: &mut Animal, t: f32, segundos: f32, heroe: Vec2, quieto: bool, (s
 }
 
 /// Al cambiar de mapa se quedan atras.
-fn irse(mut commands: Commands, mut llegadas: MessageReader<Llegada>, animales: Query<Entity, With<Animal>>, mut animados: ResMut<Animados>) {
-    if llegadas.read().last().is_none() {
+fn irse(mut commands: Commands, mut llegadas: MessageReader<Llegada>, ajustes: Res<crate::ajustes::Ajustes>, animales: Query<Entity, With<Animal>>, mut animados: ResMut<Animados>) {
+    if llegadas.read().last().is_none() && !(ajustes.sin_animales && ajustes.is_changed()) {
         return;
     }
     *animados = Animados::default();

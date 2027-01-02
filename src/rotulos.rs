@@ -236,7 +236,7 @@ fn colgar(mut commands: Commands, mut r: ResMut<Rotulo>, mut avisos: ResMut<Avis
 
 fn correr(
     tiempo: Res<Time>,
-    datos: Res<Datos>,
+    (datos, ajustes): (Res<Datos>, Res<crate::ajustes::Ajustes>),
     ficha: Res<Ficha>,
     ventana: Single<&Window, With<PrimaryWindow>>,
     escala: Res<UiScale>,
@@ -260,6 +260,9 @@ fn correr(
             r.texto = l.get(r.cuenta as usize % l.len().max(1)).cloned().unwrap_or_default();
             (r.x, r.va) = (ANCHO, 0.0);
         }
+    }
+    if ajustes.sin_consejos {
+        r.texto.clear();
     }
     let hay = !r.texto.is_empty();
     r.alfa = if hay { (r.alfa + 30.0 * paso).min(205.0) } else { 0.0 };

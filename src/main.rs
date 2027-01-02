@@ -14,6 +14,7 @@ mod bolsa;
 mod cabezas;
 mod mascotas;
 mod suelo;
+mod teclas;
 mod telas;
 mod camara;
 mod charla;
@@ -44,6 +45,7 @@ mod misiones;
 mod mundo;
 mod nieblas;
 mod nombres;
+mod opciones;
 mod pantallas;
 mod personaje;
 mod pasadas;
@@ -162,11 +164,14 @@ fn main() -> AppExit {
         personaje: valor("--personaje").cloned(),
         directo: valor("--cuenta").is_some() && valor("--personaje").is_some(),
     };
-    let vsync = !argumentos.iter().any(|a| a == "--sin-vsync");
+    let ajustes = ajustes::Ajustes::leer();
+    let vsync = ajustes.vsync && !argumentos.iter().any(|a| a == "--sin-vsync");
+    // Una prueba se mide siempre igual.
+    let medida = if valor("--guion").is_some() { (1024, 768) } else { ajustes.medida };
 
     let datos = carpeta_datos();
     let datos = std::path::absolute(&datos).unwrap_or(datos);
-    idioma::poner(ajustes::Ajustes::leer().idioma);
+    idioma::poner(ajustes.idioma);
     let todos = match mu_datos::catalogo::lugares(&datos, idioma::codigo()) {
         Ok(l) => l,
         Err(e) => {
@@ -191,7 +196,7 @@ fn main() -> AppExit {
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "MU en Rust".into(),
-                        resolution: (1024, 768).into(),
+                        resolution: (u32::from(medida.0), u32::from(medida.1)).into(),
                         present_mode: if vsync { PresentMode::AutoVsync } else { PresentMode::Immediate },
                         ..default()
                     }),
@@ -217,7 +222,7 @@ fn main() -> AppExit {
             medir::MedirPlugin,
             guion::GuionPlugin,
             combate::CombatePlugin,
-            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin, personaje::PersonajePlugin, rotulos::RotulosPlugin, nombres::NombresPlugin, menus::MenusPlugin), pantallas::PantallasPlugin),
+            (bolsa::BolsaPlugin, iconos::IconosPlugin, charla::CharlaPlugin, comunidad::ComunidadPlugin, dialogos::DialogosPlugin, gremio::GremioPlugin, ajustes::AjustesPlugin, sonido::SonidoPlugin, hechizos::HechizosPlugin, misiones::MisionesPlugin, mapa::MapaPlugin, (idioma::IdiomaPlugin, puestos::PuestosPlugin, amigos::AmigosPlugin, ayuda::AyudaPlugin, estados::EstadosPlugin, volver::VolverPlugin, detalle::DetallePlugin, atajos::AtajosPlugin, letreros::LetrerosPlugin, personaje::PersonajePlugin, rotulos::RotulosPlugin, nombres::NombresPlugin, menus::MenusPlugin, (teclas::TeclasPlugin, opciones::OpcionesPlugin)), pantallas::PantallasPlugin),
         ))
         .insert_resource(servidor)
         .insert_resource(automatico)

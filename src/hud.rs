@@ -40,7 +40,7 @@ struct Lugar;
 #[derive(Component)]
 struct Fps;
 
-fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>) {
+fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes>, atajos: Res<Atajos>, catalogos: Res<Catalogos>, ajustes: Res<crate::ajustes::Ajustes>) {
     let texto = |t: &str| (Text::new(t), TextFont::from_font_size(FontSize::Px(9.0)));
     // La barra del juego, de su pantalla original.
     commands.spawn((
@@ -53,7 +53,7 @@ fn crear(mut commands: Commands, mias: Res<MisHabilidades>, saberes: Res<Saberes
     let fondo = BackgroundColor(Color::BLACK.with_alpha(0.55));
     commands.spawn((Lugar, Visibility::Hidden, texto(""), Node { position_type: PositionType::Absolute, left: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
     // Solo para quien mide: el original no los ensena.
-    let fps = if std::env::args().any(|a| a == "--fps") { Visibility::Inherited } else { Visibility::Hidden };
+    let fps = if ajustes.ver_fps || std::env::args().any(|a| a == "--fps") { Visibility::Inherited } else { Visibility::Hidden };
     commands.spawn((Fps, fps, texto(""), Node { position_type: PositionType::Absolute, right: px(8), top: px(6), padding: UiRect::axes(px(6), px(2)), ..default() }, fondo));
 }
 
@@ -201,7 +201,8 @@ fn escribir(
     carga: Res<Carga>,
     diagnosticos: Res<DiagnosticsStore>,
     lugar: Single<(&mut Text, &mut Visibility), (With<Lugar>, Without<Fps>)>,
-    mut fps: Single<&mut Text, With<Fps>>,
+    fps: Single<(&mut Text, &mut Visibility), With<Fps>>,
+    ajustes: Res<crate::ajustes::Ajustes>,
 ) {
     let en_mundo = terreno.is_some() && *fase.get() == Fase::Mundo;
     let nuevo = match (terreno, &carga.error) {
@@ -214,9 +215,13 @@ fn escribir(
     };
     // En el mundo lo dice el cartel del juego; aqui, solo lo que se esta cargando.
     let (mut texto, mut visto) = lugar.into_inner();
-    visto.set_if_neq(if en_mundo { Visibility::Hidden } else { Visibility::Inherited });
+    visto.set_if_neq(if en_mundo || nuevo.is_empty() { Visibility::Hidden } else { Visibility::Inherited });
     if texto.0 != nuevo {
         texto.0 = nuevo;
+    }
+    let (mut fps, mut se_ve) = fps.into_inner();
+    if ajustes.is_changed() && !ajustes.is_added() {
+        se_ve.set_if_neq(if ajustes.ver_fps { Visibility::Inherited } else { Visibility::Hidden });
     }
     if let Some(f) = diagnosticos.get(&FrameTimeDiagnosticsPlugin::FPS).and_then(|d| d.smoothed()) {
         let nuevo = format!("{f:.0} FPS");

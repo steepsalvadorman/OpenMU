@@ -8,6 +8,10 @@ mkdir -p capturas
 guion="$1"; shift
 # Wayland no deja mover el raton desde un programa, y los guiones lo hacen: se usa XWayland si esta.
 if [ -n "${DISPLAY:-}" ]; then unset WAYLAND_DISPLAY; fi
+# Los ajustes del jugador no se tocan: las pruebas tienen los suyos.
+export XDG_CONFIG_HOME="$PWD/capturas/ajustes"
+mkdir -p "$XDG_CONFIG_HOME/mu-rust"
+[ -f "$XDG_CONFIG_HOME/mu-rust/ajustes.json" ] || echo '{"idioma": "Espanol"}' > "$XDG_CONFIG_HOME/mu-rust/ajustes.json"
 salida=0
 timeout "${LIMITE:-60}" bash linux/oculto.sh "${MU_EXE:-$(ls -t target/{release,debug}/mu-rust 2>/dev/null | head -1)}" --guion "$guion" "$@" > capturas/guion.log 2> capturas/guion.err || salida=$?
 [ "$salida" = 124 ] && echo 'detenido por tiempo'
