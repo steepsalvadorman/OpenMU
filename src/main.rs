@@ -17,6 +17,7 @@ mod telas;
 mod camara;
 mod charla;
 mod comunidad;
+mod cuervo;
 mod detalle;
 mod dialogos;
 mod combate;
@@ -204,7 +205,7 @@ fn main() -> AppExit {
             fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
-            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin, nieblas::NieblasPlugin),
+            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin, nieblas::NieblasPlugin, cuervo::CuervoPlugin),
             figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,

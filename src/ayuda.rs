@@ -68,9 +68,14 @@ fn habilidades(mut sucesos: MessageReader<Suceso>, mias: Res<MisHabilidades>, sa
         let cual = match s.nombre.as_str() {
             "skill_hotkey_hover" | "skill_grid_hover" => lanzables(&mias, &saberes).nth(n),
             "skill_current_hover" => mias.elegida.or_else(|| lanzables(&mias, &saberes).next()),
+            "skill_pet_hover" => Some(n as u16),
             "skill_unhover" => None,
             _ => continue,
         };
+        if let Some([nombre, que]) = cual.and_then(crate::cuervo::orden) {
+            ayuda.poner(format!("{nombre}\n{que}"));
+            continue;
+        }
         match cual.and_then(|n| saberes.0.de(n)) {
             Some(h) => {
                 let mut t = h.nombre(codigo()).to_owned();

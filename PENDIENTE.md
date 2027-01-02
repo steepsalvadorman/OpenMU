@@ -72,7 +72,7 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 ## 3. Aspecto (fase 5)
 
 - [x] Mascotas que acompañan: ángel, diablillo, demonio, espíritu, reno, panda, unicornio y esqueleto
-- [ ] El cuervo oscuro
+- [x] El cuervo oscuro: vuela, se posa en la ciudad, embiste, dispara y obedece sus cuatro órdenes (en la barra, o con Alt y de 1 a 4). Sin comparar: el ataque a varios y las plumas de los niveles 20 y 40
 - [x] Capas de tela con movimiento, y la melena del señor oscuro
 - [ ] Adornos del +15 y el brillo de pantalla del original
 - [ ] La escena de selección de personaje

@@ -218,7 +218,8 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         }
         let Some((arma, archivo)) = arma.as_ref().and_then(|p| Some((p, modelo(p)?))) else { continue };
         let objeto = objetos.objeto(arma.grupo, arma.numero);
-        if objeto.is_some_and(|o| o.es("summonerBook")) {
+        // El libro no se ve, y el cuervo vuela por su cuenta.
+        if objeto.is_some_and(|o| o.es("summonerBook")) || (arma.grupo, arma.numero) == (13, 5) {
             continue;
         }
         let (hueso, (lugar, dentro)) = if e.segura || (e.nada && e.anda) || objeto.is_some_and(|o| o.es("ammunition")) {

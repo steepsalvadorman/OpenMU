@@ -416,6 +416,7 @@ fn pintar_panel(
 pub fn icono(n: u16, se_puede: bool) -> String {
     let (hoja, columna, fila) = match n {
         76 => ("command", 4, 0),
+        120..=123 => ("command", n - 120, 0),
         214..=217 => ("skill2", (n - 214) % 8, 3),
         219 | 220 => ("skill2", (n - 219 + 4) % 8, 3),
         218 => ("skill2", 10, 3),
@@ -501,6 +502,11 @@ fn lanzar(
     let Some(n) = mias.elegida.or_else(|| mias.lista.iter().map(|l| l.1).find(|n| saberes.0.de(*n).is_some_and(|h| h.uso != Some(Uso::Pasiva)))) else { return };
     let Ok((e, mut yo, ocupado)) = heroe.single_mut() else { return };
     if ocupado {
+        return;
+    }
+    if crate::cuervo::ORDENES.contains(&n) {
+        crate::cuervo::mandar(&red, n, bajo_el_raton(&ventana, *camara, otros.iter().map(|o| (o.0, o.1))));
+        mias.bypass_change_detection().espera = 0.5;
         return;
     }
     if saberes.0.base(n) == NOVA {
@@ -684,6 +690,12 @@ fn ordenes(
                 if let Some((a, n)) = o.resto.split_once(' ').and_then(|(a, n)| Some((a.parse::<u8>().ok()?, n.trim().parse::<u16>().ok()?))) {
                     (0..n).for_each(|_| red.enviar(envio::increase_character_stat_point(a)));
                 }
+            }
+            "cuervo" => {
+                // `cuervo 1`: la orden, y a quien tenga mas cerca.
+                let yo = heroe.single_mut().map(|h| h.1.pos).unwrap_or_default();
+                let cerca = otros.iter().min_by(|a, b| a.0.pos.distance(yo).total_cmp(&b.0.pos.distance(yo))).map(|o| o.0.id);
+                crate::cuervo::mandar(&red, crate::cuervo::ORDENES.start + o.resto.trim().parse::<u16>().unwrap_or(0).min(3), cerca);
             }
             "lanzar" => {
                 // `lanzar n cerca` apunta al monstruo mas proximo, y `lanzar n amigo`, a otro jugador.

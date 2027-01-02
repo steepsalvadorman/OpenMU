@@ -124,6 +124,10 @@ fn datos(f: &Ficha, b: &Bolsa, veneno: bool, habilidades: (&MisHabilidades, &Sab
             ("cooldown_fraction", 0.0.into()),
         ])
     });
+    let ordenes = crate::cuervo::ORDENES.filter(|_| crate::cuervo::lo_lleva(b)).map(|n| {
+        Valor::mapa([("skill_index", Valor::from(u32::from(n))), ("icon", imagen(Some(n)).into()), ("is_current", (Some(n) == elegida).into()), ("hotkey", String::new().into()), ("cooldown_fraction", 0.0.into())])
+    });
+    m.push(("pet_skill_cells".into(), ordenes.collect::<Vec<_>>().into()));
     m.push(("skill_grid_cells".into(), celdas.collect::<Vec<_>>().into()));
     Valor::mapa(m)
 }

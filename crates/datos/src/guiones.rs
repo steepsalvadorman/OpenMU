@@ -1419,6 +1419,11 @@ pub struct Tipos {
     pub cadena: i32,
     /// El circulo de quien acaba de llegar.
     pub llegada: i32,
+    /// Lo que suelta el cuervo oscuro: sus proyectiles, sus chispas, el aire que corta y su golpe.
+    pub espiritu: i32,
+    pub centella: i32,
+    pub viento: i32,
+    pub golpe_oscuro: i32,
 }
 
 #[derive(Deserialize)]

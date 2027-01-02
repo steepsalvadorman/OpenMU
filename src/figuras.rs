@@ -1216,7 +1216,17 @@ impl Plugin for FigurasPlugin {
         // Los dragones que vuelan por debajo de Icaro.
         let oscura = Capa { luz: [0.02, 0.05, 0.15].map(Numero::Fijo), de_donde: Luz::Propia, ..Capa::simple(Tipo::Textura) };
         let dragon = ("Monster/Monster32.glb#icaro".to_owned(), Variante { archivo: "Monster/Monster32.glb".into(), estilo: Some(Arc::new(Estilo { capas: vec![oscura] })), brilla: None, brillo: 1.0, piel: None });
-        let variantes = variantes.chain([dragon]).chain(peces).chain([claros("Object1/Butterfly01.glb".into(), false)]).collect();
+        // El cuervo oscuro cambia de plumas a los niveles 20 y 40 (`MODEL_DARK_SPIRIT`).
+        let cuervo = [(0, 2), (20, 1), (40, 0)].map(|(nivel, cuerpo)| {
+            let solo = |l: &[u16]| Mallas::Solo(l.iter().map(|n| Malla::Numero(*n)).collect());
+            let mut capas = vec![Capa { mallas: solo(&[3, cuerpo]), ..Capa::simple(Tipo::Textura) }];
+            if nivel == 40 {
+                capas.push(Capa { suma: true, mallas: solo(&[0]), luz: [0.3, 0.6, 1.0].map(Numero::Fijo), de_donde: Luz::Propia, ..Capa::simple(Tipo::Reflejo) });
+                capas.push(Capa { suma: true, mallas: solo(&[3]), textura: Some("Skill/dkthreebody_r.jpg".into()), luz: [Numero::Onda { de: -1.0, a: 1.0, segundos: std::f32::consts::TAU }; 3], de_donde: Luz::Propia, ..Capa::simple(Tipo::Textura) });
+            }
+            (format!("Skill/DarkSpirit.glb#{nivel}"), Variante { archivo: "Skill/DarkSpirit.glb".into(), estilo: Some(Arc::new(Estilo { capas })), brilla: None, brillo: 1.0, piel: None })
+        });
+        let variantes = variantes.chain([dragon]).chain(cuervo).chain(peces).chain([claros("Object1/Butterfly01.glb".into(), false)]).collect();
         let de_monstruos = catalogos.monstruos.con_estilo().filter_map(|(a, n)| Some((a.to_owned(), estilos.de(n, &serde_json::Map::new())?)));
         let de_objetos = catalogos
             .objetos

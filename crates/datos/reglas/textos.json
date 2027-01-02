@@ -95,6 +95,10 @@
   "es": "Asistir. METRO.",
   "en": "Assist. M."
  },
+ "AttackAnyMonstersAroundTheCharacter": {
+  "es": "Ataca a cualquier monstruo alrededor del personaje.",
+  "en": "Attack any monsters around the character."
+ },
  "AttackRateD": {
   "es": "Tasa de ataque: %d",
   "en": "Attack rate: %d"
@@ -111,9 +115,29 @@
   "es": "Aumento de la tasa de éxito del ataque +%d",
   "en": "Attack sucess rate increase +%d"
  },
+ "AttackTarget": {
+  "es": "Objetivo de ataque",
+  "en": "Attack target"
+ },
+ "AttackTheMonsterSelectedByTheCharacter": {
+  "es": "Ataca al monstruo seleccionado por el personaje.",
+  "en": "Attack the monster selected by the character."
+ },
+ "AttackTheMonsterTogetherWithTheCharacter": {
+  "es": "Ataca al monstruo junto con el personaje.",
+  "en": "Attack the monster together with the character."
+ },
+ "AttackWithOwner": {
+  "es": "Ataque con dueño",
+  "en": "Attack with owner"
+ },
  "Back": {
   "es": "Atrás",
   "en": "Back"
+ },
+ "BasicAction": {
+  "es": "Acción básica",
+  "en": "Basic action"
  },
  "BattleM": {
   "es": "batalla m.",
@@ -610,6 +634,10 @@
  "FistMaster": {
   "es": "Maestro del puño",
   "en": "Fist Master"
+ },
+ "FollowAroundTheCharacter": {
+  "es": "Sigue al personaje.",
+  "en": "Follow around the character."
  },
  "ForceWaveSkillManaD": {
   "es": "Habilidad de onda de fuerza (mana:%d)",
@@ -1294,6 +1322,10 @@
  "RaidSkillManaD": {
   "es": "Habilidad de incursión (Mana:%d)",
   "en": "Raid Skill (Mana:%d)"
+ },
+ "RandomAutomaticAttack": {
+  "es": "Ataque automático aleatorio",
+  "en": "Random automatic attack"
  },
  "Read": {
   "es": "Leer",
