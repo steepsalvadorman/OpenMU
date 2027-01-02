@@ -38,6 +38,7 @@ mod mapas;
 mod medir;
 mod misiones;
 mod mundo;
+mod nieblas;
 mod nombres;
 mod pantallas;
 mod personaje;
@@ -203,7 +204,7 @@ fn main() -> AppExit {
             fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
-            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin),
+            (cabezas::CabezasPlugin, telas::TelasPlugin, mascotas::MascotasPlugin, sombras::SombrasPlugin, saludos::SaludosPlugin, nieblas::NieblasPlugin),
             figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,

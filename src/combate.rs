@@ -51,7 +51,7 @@ pub struct Objetivo(pub Option<u16>);
 
 /// Ya no se puede atacar: se cae y desaparece.
 #[derive(Component)]
-pub struct Muerto(Timer);
+pub struct Muerto(pub Timer);
 
 pub struct CombatePlugin;
 
@@ -384,7 +384,7 @@ fn recibir(
             };
             golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad * CUADROS);
             if id != red.yo() {
-                commands.entity(e).try_insert(Muerto(Timer::from_seconds(3.0, TimerMode::Once)));
+                commands.entity(e).try_insert(Muerto(Timer::from_seconds(crate::nieblas::ESPERA + crate::nieblas::SE_VA, TimerMode::Once)));
             }
         } else if let Some(s) = juego::ObjectAnimation::leer(m) {
             let id = s.object_id() & 0x7FFF;

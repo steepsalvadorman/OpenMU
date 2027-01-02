@@ -38,7 +38,8 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Los personajes y monstruos cuyo modelo empieza por `MODEL_` sueltan lo suyo: el herrero, el portero en llamas, los duendes con su color
 - [x] El personaje y su cabeza siguen al ratón, y el emblema de los maestros del juego
 - [ ] Telas que son una malla del propio modelo: tres pantalones de mago, caballero y Alma Oscura, el esqueleto mágico y la melena del Fénix Oscuro
-- [ ] El temblor de la cámara, los monstruos que aparecen poco a poco y las pasadas de dibujo propias de algunos personajes (la luz del suelo de los duendes)
+- [x] El temblor de la cámara, quien llega aparece poco a poco dentro de su círculo, y los cadáveres se hunden y se desvanecen
+- [ ] Las pasadas de dibujo propias de algunos personajes (la luz del suelo de los duendes)
 - [ ] El reflejo que oscurece (`RENDER_DARK`) de algunos objetos, y el clima que manda el servidor en Crywolf y en los fuertes del Imperio
 - [x] Comparados también Vulcano, el pueblo de Santa, el mercado de Loren y el valle de Loren
 - [ ] Mapas que aún no se compararon: Plaza del Diablo, castillos, Kalima, Crywolf y los de eventos

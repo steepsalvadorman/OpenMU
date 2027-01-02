@@ -106,6 +106,7 @@ pub fn seguir(
     mut zoom: ResMut<Zoom>,
     heroe: Query<&Transform, (With<Heroe>, Without<CamaraMapa>)>,
     terreno: Option<Res<Terreno>>,
+    temblor: Res<crate::efectos::Temblor>,
     mut camara: Single<&mut Transform, With<CamaraMapa>>,
 ) {
     for r in rueda.read().filter(|_| !tomada.0) {
@@ -124,5 +125,5 @@ pub fn seguir(
         (Err(_), None) => return,
     };
     camara.translation = centro + pos(lado, -lado, zoom.0 - 150.0);
-    camara.rotation = Quat::from_rotation_y(45f32.to_radians()) * Quat::from_rotation_x((48.5f32 - 90.0).to_radians());
+    camara.rotation = Quat::from_rotation_y(45f32.to_radians()) * Quat::from_rotation_x((48.5 - temblor.0 - 90.0).to_radians());
 }

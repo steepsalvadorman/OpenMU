@@ -1,5 +1,6 @@
 import bevy_pbr::{
     render::{
+        mesh_functions,
         forward_io::{VertexOutput, FragmentOutput},
         mesh_view_bindings::{globals, view},
         pbr_fragment::pbr_input_from_standard_material,
@@ -62,6 +63,10 @@ fn fragment(vertice: VertexOutput, @builtin(front_facing) de_frente: bool) -> Fr
         out.color = p.material.base_color;
     }
     out.color = main_pass_post_lighting_processing(p, out.color);
+    let tinte = mesh_functions::get_tag(in.instance_index);
+    if (tinte & 0x4000000u) != 0u {
+        out.color *= unpack4x8unorm(tinte).r;
+    }
     if reflejo.modo == 10u {
         out.color = vec4(1.0 - clamp(out.color.rgb, vec3(0.0), vec3(1.0)), 1.0);
     }

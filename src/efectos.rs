@@ -23,6 +23,10 @@ use std::{collections::{HashMap, HashSet, VecDeque}, path::{Path, PathBuf}, sync
 #[derive(Resource, Default)]
 pub struct LucesVivas(pub Vec<(Vec2, Vec3, i32)>);
 
+/// Cuanto cabecea la camara ahora, en grados (`EarthQuake`).
+#[derive(Resource, Default)]
+pub struct Temblor(pub f32);
+
 /// Lo que piden los animales del ambiente, que se mueven por su cuenta: donde esta cada uno, sus estelas y sus brillos.
 #[derive(Resource, Default)]
 pub struct Animados {
@@ -65,11 +69,11 @@ fn ordenes(mut recibidas: MessageReader<Orden>, heroe: Query<(Entity, &GlobalTra
 }
 
 /// `vivos` cuenta lo que hay de cada clase, para las pruebas.
-fn contar(mut recibidas: MessageReader<Orden>, e: Res<Efectos>) {
+fn contar(mut recibidas: MessageReader<Orden>, e: Res<Efectos>, temblor: Res<Temblor>) {
     for _ in recibidas.read().filter(|o| o.nombre == "vivos") {
         let mut cada: std::collections::BTreeMap<i32, usize> = default();
         e.efectos.iter().filter(|x| !x.acabado).for_each(|x| *cada.entry(x.tipo).or_default() += 1);
-        crate::guion::decir(&serde_json::json!({"efectos": e.efectos.len(), "particulas": e.particulas.len(), "estelas": e.estelas.len(), "rastros": e.rastros.len(), "cada": cada}));
+        crate::guion::decir(&serde_json::json!({"efectos": e.efectos.len(), "particulas": e.particulas.len(), "estelas": e.estelas.len(), "rastros": e.rastros.len(), "temblor": temblor.0, "cada": cada}));
     }
 }
 
@@ -961,6 +965,7 @@ impl Plugin for EfectosPlugin {
             .insert_resource(Efectos::nuevo(datos))
             .init_resource::<LucesVivas>()
             .init_resource::<Animados>()
+            .init_resource::<Temblor>()
             .init_resource::<Sueltos>()
             .init_resource::<Puntos>()
             .add_systems(Update, (ordenes, contar, llegar, vivir.run_if(resource_exists::<Terreno>).after(crate::combate::gesticular)).chain())
@@ -1065,7 +1070,7 @@ fn vivir(
     (mut animados, mut sueltos): (ResMut<Animados>, ResMut<Sueltos>),
     (mut hechizos, ficha): (MessageReader<Hechizo>, Res<crate::combate::Ficha>),
     (jugadores, bolsa): (Query<(&Jugador, Has<Heroe>)>, Res<crate::bolsa::Bolsa>),
-    mut puntos: ResMut<Puntos>,
+    (mut puntos, mut temblor): (ResMut<Puntos>, ResMut<Temblor>),
     mut efectos: ResMut<Efectos>,
     mut luces: ResMut<LucesVivas>,
     mut imagenes: ResMut<Assets<Image>>,
@@ -1096,6 +1101,12 @@ fn vivir(
         e.latido -= 1.0;
     }
     poner(&mut e.memoria.globales, c.tic, [f32::from(u8::from(tic))]);
+    // Cada fotograma de los de antes lo calma, y los efectos lo avivan.
+    if tic {
+        let t = leer(&e.memoria.globales, c.terremoto);
+        temblor.0 = t;
+        poner(&mut e.memoria.globales, c.terremoto, [t * 0.2]);
+    }
 
     // Los efectos que nacen: su modelo se lee antes de empezar.
     let mut cuerpos: Vec<(u32, Option<Arc<Forma>>)> = e.efectos.iter().map(|x| (x.numero, x.forma.clone())).collect();

@@ -439,7 +439,8 @@ fn atender(
             if c.is_map_change() && !mismo {
                 viaje(&mut commands, &mut red, c.map_number(), a);
             } else {
-                if let Some((_, mut h, _)) = red.actores.get(&red.yo).and_then(|e| actores.get_mut(*e).ok()) {
+                if let Some((e, mut h, _)) = red.actores.get(&red.yo).and_then(|e| actores.get_mut(*e).ok()) {
+                    commands.entity(e).insert(Nuevo);
                     h.llevar_a(a.x, a.y);
                     h.giro = crate::actores::giro_de(a.direccion);
                 }
@@ -469,6 +470,9 @@ fn atender(
             }
             let (c, _) = vestuario::clase(jugador.aspecto.clase);
             let e = commands.spawn((a, jugador, estados, crate::nombres::Fama(j.hero_state()), escalado(vestuario::escala(c)), Visibility::default())).id();
+            if j.id() & 0x8000 != 0 {
+                commands.entity(e).insert(Nuevo);
+            }
             if let Some(viejo) = red.actores.insert(id, e) {
                 commands.entity(viejo).try_despawn();
             }

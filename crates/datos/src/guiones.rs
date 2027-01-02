@@ -1417,6 +1417,8 @@ pub struct Tipos {
     pub impacto: i32,
     /// La cadena de rayos de la invocadora.
     pub cadena: i32,
+    /// El circulo de quien acaba de llegar.
+    pub llegada: i32,
 }
 
 #[derive(Deserialize)]

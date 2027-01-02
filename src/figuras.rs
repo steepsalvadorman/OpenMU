@@ -68,6 +68,7 @@ impl MaterialExtension for Reflejo {
 
 /// Un cuerpo con la luz del suelo encima.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+#[bind_group_data(Tapa)]
 pub struct Iluminado {
     /// Lo que vale entera la altura que lleva la imagen, y como cuenta la luz: 0 la del suelo segun hacia donde mira cada
     /// punto, 1 la del suelo sin mas, 2 blanca segun hacia donde mira y 3 blanca.
@@ -76,12 +77,23 @@ pub struct Iluminado {
     #[texture(101)]
     #[sampler(102)]
     suelo: Handle<Image>,
+    /// Deja ver lo de detras, pero no lo que el mismo tapa.
+    tapa: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Tapa(bool);
+
+impl From<&Iluminado> for Tapa {
+    fn from(i: &Iluminado) -> Self {
+        Self(i.tapa)
+    }
 }
 
 impl Iluminado {
     /// Para lo que recibe la luz del suelo tal cual, mire hacia donde mire.
     pub fn plano(suelo: &Handle<Image>, alto: f32) -> Self {
-        Self { datos: Vec2::new(alto, 1.0), suelo: suelo.clone() }
+        Self { datos: Vec2::new(alto, 1.0), suelo: suelo.clone(), tapa: false }
     }
 }
 
@@ -93,6 +105,9 @@ impl MaterialExtension for Iluminado {
     }
     fn specialize(_: &MaterialExtensionPipeline, d: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, clave: MaterialExtensionKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
         crate::mapas::mezclar_recortes(d, clave.mesh_key);
+        if let Some(z) = d.depth_stencil.as_mut().filter(|_| clave.bind_group_data.0) {
+            z.depth_write_enabled = Some(true);
+        }
         Ok(())
     }
     fn enable_prepass() -> bool {
@@ -202,10 +217,12 @@ impl Default for Gesto {
     }
 }
 
-/// Un cuerpo que no se dibuja como siempre: con toda su luz y sin los brillos de su nivel.
+/// Un cuerpo que no se dibuja como siempre.
 #[derive(Component, Clone, Copy, PartialEq, Debug)]
 pub enum Velo {
-    /// Deja ver lo de detras.
+    /// Aparece o se va poco a poco, con todo lo que lleva y su luz de siempre.
+    Niebla(f32),
+    /// Deja ver lo de detras, con toda su luz y sin los brillos de su nivel.
     Alfa(f32),
     /// Solo suma su luz a lo de detras.
     Suma(f32),
@@ -215,6 +232,7 @@ impl Velo {
     /// Como lo lee `cuerpo.wesl`.
     fn tinte(self) -> u32 {
         let (v, marca) = match self {
+            Self::Niebla(v) => (v, 5 << 24),
             Self::Alfa(v) => (v, 1 << 26),
             Self::Suma(v) => (v, 3 << 26),
         };
@@ -229,49 +247,72 @@ struct Debajo(Handle<MaterialCuerpo>);
 /// Cambia los materiales de quien lleva un velo, tambien los de lo que se monta despues, y los devuelve al quitarselo.
 fn velar(
     mut commands: Commands,
-    velados: Query<(&Velo, &Children)>,
+    velados: Query<(Entity, &Velo)>,
     mut quitados: RemovedComponents<Velo>,
-    hijos: Query<&Children, Without<Velo>>,
+    hijos: Query<&Children>,
     mut mallas: Query<(&MeshMaterial3d<MaterialCuerpo>, Option<&Debajo>, Option<&mut MeshTag>)>,
-    mut reflejos: Query<&mut Visibility, With<MeshMaterial3d<MaterialReflejo>>>,
+    mut reflejos: Query<(&mut Visibility, Option<&mut MeshTag>), (With<MeshMaterial3d<MaterialReflejo>>, Without<MeshMaterial3d<MaterialCuerpo>>)>,
+    mut sombras: Query<&mut Visibility, (With<EnElSuelo>, Without<MeshMaterial3d<MaterialReflejo>>)>,
     mut cuerpos: ResMut<Assets<MaterialCuerpo>>,
-    mut hechos: Local<HashMap<(AssetId<MaterialCuerpo>, bool), Handle<MaterialCuerpo>>>,
+    mut hechos: Local<HashMap<(AssetId<MaterialCuerpo>, u8), Handle<MaterialCuerpo>>>,
 ) {
-    for (velo, hijos) in &velados {
-        let suma = matches!(velo, Velo::Suma(_));
-        for h in hijos {
-            if let Ok(mut v) = reflejos.get_mut(*h) {
-                v.set_if_neq(Visibility::Hidden);
-            }
-            let Ok((material, debajo, tinte)) = mallas.get_mut(*h) else { continue };
-            let t = MeshTag::new(velo.tinte());
-            if debajo.is_some() {
-                if let Some(mut viejo) = tinte.filter(|v| v.value != t.value) {
-                    *viejo = t;
+    for (e, velo) in &velados {
+        let (clase, t) = (match velo { Velo::Niebla(_) => 0, Velo::Alfa(_) => 1, Velo::Suma(_) => 2 }, velo.tinte());
+        // La niebla cubre tambien lo que cuelga de el.
+        let suyos: Vec<Entity> = if clase == 0 { hijos.iter_descendants(e).collect() } else { hijos.get(e).into_iter().flatten().copied().collect() };
+        for h in suyos {
+            if let Ok((mut v, tinte)) = reflejos.get_mut(h) {
+                if clase != 0 {
+                    v.set_if_neq(Visibility::Hidden);
+                } else if let Some(mut viejo) = tinte {
+                    viejo.set_if_neq(MeshTag::new(t));
+                } else {
+                    commands.entity(h).try_insert(MeshTag::new(t));
                 }
                 continue;
             }
-            let clave = (material.0.id(), suma);
+            if let (Ok(mut v), Velo::Niebla(a)) = (sombras.get_mut(h), velo) {
+                v.set_if_neq(if *a < 0.5 { Visibility::Hidden } else { Visibility::Inherited });
+                continue;
+            }
+            let Ok((material, debajo, tinte)) = mallas.get_mut(h) else { continue };
+            if debajo.is_some() {
+                if let Some(mut viejo) = tinte {
+                    viejo.set_if_neq(MeshTag::new(t));
+                }
+                continue;
+            }
+            let clave = (material.0.id(), clase);
             if !hechos.contains_key(&clave) {
                 let Some(mut m) = cuerpos.get(&material.0).cloned() else { continue };
                 // Lo que ya sumaba luz sigue sumandola.
-                m.base.alpha_mode = if suma || m.base.alpha_mode == AlphaMode::Add { AlphaMode::Add } else { AlphaMode::Blend };
-                m.base.base_color = Color::WHITE;
-                m.extension.datos.y = 3.0;
+                let suma = clase == 2 || m.base.alpha_mode == AlphaMode::Add;
+                m.base.alpha_mode = if suma { AlphaMode::Add } else { AlphaMode::Blend };
+                m.extension.tapa = !suma;
+                if clase != 0 {
+                    m.base.base_color = Color::WHITE;
+                    m.extension.datos.y = 3.0;
+                }
                 al_final(&mut m.base);
                 hechos.insert(clave, cuerpos.add(m));
             }
             let Some(nuevo) = hechos.get(&clave) else { continue };
-            commands.entity(*h).try_insert((Debajo(material.0.clone()), MeshMaterial3d(nuevo.clone()), t));
+            commands.entity(h).try_insert((Debajo(material.0.clone()), MeshMaterial3d(nuevo.clone()), MeshTag::new(t)));
         }
     }
-    for e in quitados.read() {
-        for h in hijos.get(e).into_iter().flatten() {
-            if let Ok(mut v) = reflejos.get_mut(*h) {
+    for e in quitados.read().filter(|e| !velados.contains(*e)) {
+        for h in hijos.iter_descendants(e) {
+            if let Ok((mut v, tinte)) = reflejos.get_mut(h) {
+                v.set_if_neq(Visibility::Inherited);
+                if let Some(mut t) = tinte {
+                    t.set_if_neq(MeshTag::new(0));
+                }
+            }
+            if let Ok(mut v) = sombras.get_mut(h) {
                 v.set_if_neq(Visibility::Inherited);
             }
-            if let Ok((_, Some(Debajo(m)), _)) = mallas.get(*h) {
-                commands.entity(*h).try_insert((MeshMaterial3d(m.clone()), MeshTag::new(0))).try_remove::<Debajo>();
+            if let Ok((_, Some(Debajo(m)), _)) = mallas.get(h) {
+                commands.entity(h).try_insert((MeshMaterial3d(m.clone()), MeshTag::new(0))).try_remove::<Debajo>();
             }
         }
     }
@@ -464,7 +505,7 @@ impl Taller<'_> {
             pintar(&mut m, c, 0.0);
         }
         let (suelo, alto) = self.luz.map_or((Handle::default(), 1.0), |l| (l.imagen.clone(), l.alto));
-        let material = Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { datos: Vec2::new(alto, 1.0), suelo } }));
+        let material = Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { datos: Vec2::new(alto, 1.0), suelo, tapa: false } }));
         if let Some(c) = capa.filter(|c| c.cambia()) {
             self.vivos.0.push((material.clone(), c.clone()));
         }
@@ -492,7 +533,7 @@ impl Taller<'_> {
                     Luz::Propia => 2.0,
                     Luz::Llana => 3.0,
                 };
-                Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { datos: Vec2::new(alto, modo), suelo } }))
+                Materia::Cuerpo(self.cuerpos.add(ExtendedMaterial { base: m, extension: Iluminado { datos: Vec2::new(alto, modo), suelo, tapa: false } }))
             }
         };
         if let Some(c) = capa.filter(|c| c.cambia()) {
