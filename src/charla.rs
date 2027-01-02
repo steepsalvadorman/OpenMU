@@ -254,6 +254,7 @@ fn escribir(
         if let Some(i) = crate::comunidad::Invitar::de(&que) {
             invitar.write(i);
         } else {
+            commands.write_message(crate::saludos::Dicho(que.clone()));
             hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
         }
     }
@@ -671,6 +672,7 @@ fn ordenes(
             "decir" => {
                 let yo = heroe.single_mut().map(|h| h.1.pos).unwrap_or_default();
                 let cerca = otros.iter().min_by(|a, b| a.0.pos.distance(yo).total_cmp(&b.0.pos.distance(yo))).map_or(0, |o| o.0.id);
+                commands.write_message(crate::saludos::Dicho(o.resto.clone()));
                 hablar(&red, &o.resto.replace("{cerca}", &cerca.to_string()));
             }
             "charla" => decir(&serde_json::json!(charla.avisos.iter().map(|l| &l.0).chain(charla.lineas.iter().map(|l| &l.0)).rev().take(8).collect::<Vec<_>>())),

@@ -55,6 +55,10 @@
   "es": "Después de seleccionar un color con",
   "en": "After selecting a color with"
  },
+ "Again": {
+  "es": "De nuevo",
+  "en": "Again"
+ },
  "AllItemTrading": {
   "es": "Todo el comercio de artículos",
   "en": "All item trading"
@@ -127,6 +131,10 @@
   "es": "Uppercut de Bestia (Mana: %d)",
   "en": "Beast Uppercut (Mana: %d)"
  },
+ "BeatIt": {
+  "es": "batirlo",
+  "en": "beat it"
+ },
  "BladeKnight": {
   "es": "Caballero de la espada",
   "en": "Blade Knight"
@@ -150,6 +158,14 @@
  "ButtonInCommandWindow": {
   "es": "botón en la ventana de comando.",
   "en": "button in command window."
+ },
+ "Bye": {
+  "es": "Adiós",
+  "en": "Bye"
+ },
+ "Bye280": {
+  "es": "adiós",
+  "en": "bye"
  },
  "CanBeEquippedByS": {
   "es": "Puede ser equipado con %s",
@@ -251,6 +267,10 @@
   "es": "Cerrado",
   "en": "Closed"
  },
+ "Cold": {
+  "es": "Frío",
+  "en": "Cold"
+ },
  "CollectFiveAndTheSignsWillAutomatically": {
   "es": "Recoge cinco y los carteles aparecerán automáticamente.",
   "en": "Collect five and the signs will automatically"
@@ -258,6 +278,14 @@
  "Combining": {
   "es": "Combinatorio",
   "en": "Combining"
+ },
+ "Come": {
+  "es": "Venir",
+  "en": "Come"
+ },
+ "ComeOn": {
+  "es": "vamos",
+  "en": "come on"
  },
  "Command": {
   "es": "Dominio",
@@ -295,6 +323,10 @@
   "es": "Tasa de daño crítico: %d%%",
   "en": "Critical damage rate: %d%%"
  },
+ "Cry": {
+  "es": "Llorar",
+  "en": "Cry"
+ },
  "CurseSpellDD1694": {
   "es": "Hechizo de maldición: %d ~ %d",
   "en": " Curse Spell: %d ~ %d"
@@ -318,6 +350,10 @@
  "DIsLackingToCreateLostMap": {
   "es": "Falta %d para crear un mapa perdido.",
   "en": "%d is lacking to create lost map."
+ },
+ "Dance": {
+  "es": "Bailar",
+  "en": "Dance"
  },
  "DarkHorse": {
   "es": "caballo oscuro",
@@ -350,6 +386,10 @@
  "Day": {
   "es": "Día",
   "en": "Day"
+ },
+ "Defeated": {
+  "es": "Derrotado",
+  "en": "Defeated"
  },
  "DefendSkillManaD": {
   "es": "Habilidad de defensa (Mana:%d)",
@@ -423,6 +463,14 @@
   "es": "Daño (tasa): %d~%d (%d)",
   "en": "Dmg(rate): %d~%d (%d)"
  },
+ "DoNot": {
+  "es": "No",
+  "en": "Do not"
+ },
+ "DoNot302": {
+  "es": "no",
+  "en": "do not"
+ },
  "DoYouReallyWishToDeleteThisFriend": {
   "es": "¿Realmente deseas eliminar a este amigo?",
   "en": "Do you really wish to delete this friend?"
@@ -482,6 +530,10 @@
  "Elf": {
   "es": "Duende",
   "en": "Elf"
+ },
+ "EnjoyTheGame": {
+  "es": "disfruta el juego",
+  "en": "enjoy the game"
  },
  "EnterAllianceOrGuildAlliance": {
   "es": "Ingrese /alliance o alianza de gremio",
@@ -583,13 +635,25 @@
   "es": "Renunciar a la misión",
   "en": "Give Up Quest"
  },
+ "GoGo": {
+  "es": "ve vete",
+  "en": "Go go"
+ },
  "GoldenFenrir": {
   "es": "Fenrir dorado",
   "en": "Golden Fenrir"
  },
+ "Good": {
+  "es": "Bien",
+  "en": "Good"
+ },
  "GrandMaster": {
   "es": "Gran Maestro",
   "en": "Grand Master"
+ },
+ "Great": {
+  "es": "Excelente",
+  "en": "Great"
  },
  "Guild": {
   "es": "Gremio",
@@ -631,13 +695,33 @@
   "es": "CV: %d / %d",
   "en": "HP: %d / %d"
  },
+ "Haha": {
+  "es": "Ja ja",
+  "en": "Haha"
+ },
  "HasRequestedToListYouAsAFriend": {
   "es": "ha solicitado incluirlo como amigo.",
   "en": "has requested to list you as a friend."
  },
+ "Hehe": {
+  "es": "Jeje",
+  "en": "Hehe"
+ },
+ "Hello": {
+  "es": "Hola",
+  "en": "Hello"
+ },
  "HelpF1": {
   "es": "Ayuda (F1)",
   "en": "Help (F1)"
+ },
+ "Here": {
+  "es": "Aquí",
+  "en": "Here"
+ },
+ "Hi": {
+  "es": "Hola",
+  "en": "Hi"
  },
  "HideAll": {
   "es": "Ocultar todo",
@@ -647,6 +731,14 @@
   "es": "Alto Elfo",
   "en": "High Elf"
  },
+ "Hihi": {
+  "es": "Hola",
+  "en": "Hihi"
+ },
+ "Hoho": {
+  "es": "hoho",
+  "en": "Hoho"
+ },
  "HostilityGuild": {
   "es": "Gremio de hostilidad",
   "en": "Hostility guild"
@@ -654,6 +746,18 @@
  "Hour": {
   "es": "Hora",
   "en": "Hour"
+ },
+ "Huh": {
+  "es": "Eh",
+  "en": "Huh"
+ },
+ "Hurt": {
+  "es": "herir",
+  "en": "hurt"
+ },
+ "Hustle": {
+  "es": "Ajetreo",
+  "en": "Hustle"
  },
  "IDDoesNotExist": {
   "es": "La identificación no existe.",
@@ -903,9 +1007,17 @@
   "es": "Habilidad de lanza larga (mana:%d)",
   "en": "Long spear skill (mana:%d)"
  },
+ "LookAround": {
+  "es": "Mirar alrededor",
+  "en": "Look around"
+ },
  "LordEmperor": {
   "es": "Señor Emperador",
   "en": "Lord Emperor"
+ },
+ "Luck": {
+  "es": "+Suerte",
+  "en": "+Luck"
  },
  "LungeSkillManaD": {
   "es": "Habilidad de estocada (Mana:%d)",
@@ -1007,6 +1119,10 @@
   "es": "Nombre",
   "en": "Name"
  },
+ "Never": {
+  "es": "Nunca",
+  "en": "Never"
+ },
  "NewVersionOfGameIsRequired": {
   "es": "Se requiere una nueva versión del juego.",
   "en": "New version of game is required"
@@ -1015,6 +1131,10 @@
   "es": "Próximo",
   "en": "Next"
  },
+ "Nice": {
+  "es": "Lindo",
+  "en": "Nice"
+ },
  "NoItemApplication": {
   "es": "Ninguna aplicación de artículo",
   "en": "No item application"
@@ -1022,6 +1142,10 @@
  "None": {
   "es": "Ninguno",
   "en": "None"
+ },
+ "Not": {
+  "es": "No",
+  "en": "Not"
  },
  "NotEnoughZenToCombineItems": {
   "es": "No hay suficiente Zen para combinar elementos.",
@@ -1051,6 +1175,14 @@
   "es": "Desconectado",
   "en": "Offline"
  },
+ "OhYeah": {
+  "es": "Oh sí",
+  "en": "Oh Yeah"
+ },
+ "OhYeah320": {
+  "es": "Oh sí",
+  "en": "Oh yeah"
+ },
  "OnlyAGuildMasterCanDisbandAGuild": {
   "es": "Sólo un maestro de gremio puede disolver un gremio.",
   "en": "Only a guild master can disband a guild."
@@ -1066,6 +1198,10 @@
  "OpenPersonalStoreS": {
   "es": "Abrir tienda(s) personal(es)",
   "en": "Open personal store(S)"
+ },
+ "Option": {
+  "es": "+Opción",
+  "en": "+Option"
  },
  "Option385": {
   "es": "Opción",
@@ -1126,6 +1262,10 @@
  "PollutionSkillManaD": {
   "es": "Habilidad de contaminación (Mana: %d)",
   "en": "Pollution skill (Mana: %d)"
+ },
+ "Pooh": {
+  "es": "Pooh",
+  "en": "Pooh"
  },
  "Position": {
   "es": "Posición",
@@ -1223,6 +1363,10 @@
   "es": "Restablece el estado.",
   "en": "Resets the status."
  },
+ "Respect": {
+  "es": "Respeto",
+  "en": "Respect"
+ },
  "Restore": {
   "es": "Restaurar",
   "en": "Restore"
@@ -1243,6 +1387,10 @@
   "es": "Haga clic derecho para ingresar.",
   "en": "Right click to enter."
  },
+ "Rush": {
+  "es": "Correr",
+  "en": "Rush"
+ },
  "SDAutoRecovery": {
   "es": "recuperación automática de SD",
   "en": "SD auto recovery"
@@ -1258,6 +1406,10 @@
  "STR": {
   "es": "FUE",
   "en": "STR"
+ },
+ "Sad": {
+  "es": "Triste",
+  "en": "Sad"
  },
  "Second": {
   "es": "Segundo",
@@ -1303,6 +1455,14 @@
   "es": "Establecer opción",
   "en": "Set option"
  },
+ "Sir": {
+  "es": "Señor",
+  "en": "Sir"
+ },
+ "Skill": {
+  "es": "+Habilidad",
+  "en": "+Skill"
+ },
  "SkillDamageD": {
   "es": "Daño de habilidad: %d%%",
   "en": "Skill Damage: %d%%"
@@ -1314,6 +1474,10 @@
  "SlashingSkillManaD": {
   "es": "Habilidad de corte (Mana:%d)",
   "en": "Slashing skill (Mana:%d)"
+ },
+ "Sleep": {
+  "es": "Dormir",
+  "en": "Sleep"
  },
  "Socket": {
   "es": "Enchufe",
@@ -1330,6 +1494,10 @@
  "SomeoneRequestsYouToJoinTheirAParty": {
   "es": "Alguien te pide que te unas a su grupo.",
   "en": "Someone requests you to join their a party"
+ },
+ "Sorry": {
+  "es": "Lo siento",
+  "en": "Sorry"
  },
  "SoulMaster": {
   "es": "Maestro del alma",
@@ -1382,6 +1550,14 @@
  "TaxRateDChangedInRealTime": {
   "es": "Tasa impositiva: %d%% (cambiada en tiempo real)",
   "en": "Tax rate: %d%% (changed in real-time)"
+ },
+ "Thanks": {
+  "es": "Gracias",
+  "en": "Thanks"
+ },
+ "That": {
+  "es": "Eso",
+  "en": "That"
  },
  "TheFriendSStatusWillBe": {
   "es": "El estado del amigo se mostrará como [Sin conexión] hasta que ambas partes estén registradas como amigos.",
@@ -1447,6 +1623,10 @@
   "es": "El usuario no es un maestro de gremio.",
   "en": "The user is not a guild master."
  },
+ "There": {
+  "es": "Allá",
+  "en": "There"
+ },
  "ThereAreNoActiveQuests": {
   "es": "No hay misiones activas.",
   "en": "There are no active quests."
@@ -1462,6 +1642,10 @@
  "ThisAccountIsBlocked": {
   "es": "Esta cuenta está bloqueada",
   "en": "This account is blocked"
+ },
+ "Tired": {
+  "es": "Cansado",
+  "en": "Tired"
  },
  "Title1030": {
   "es": "Título",
@@ -1515,6 +1699,10 @@
   "es": "Verificando tu cuenta",
   "en": "Verifying your account"
  },
+ "Victory": {
+  "es": "Victoria",
+  "en": "Victory"
+ },
  "Warning": {
   "es": "¡Advertencia!",
   "en": "Warning!"
@@ -1531,9 +1719,17 @@
   "es": "Habilidad de atributo de agua aumenta el daño +%d",
   "en": "Water attribute skill increase damage +%d"
  },
+ "Welcome": {
+  "es": "Bienvenido",
+  "en": "Welcome"
+ },
  "WelcomeTo": {
   "es": "Bienvenido a %s",
   "en": "Welcome to %s"
+ },
+ "Win": {
+  "es": "Ganar",
+  "en": "Win"
  },
  "Wind": {
   "es": "Viento",
@@ -1570,6 +1766,10 @@
  "WouldYouLikeToRelease": {
   "es": "¿Quieres liberar?",
   "en": "Would you like to release?"
+ },
+ "Wow": {
+  "es": "Guau",
+  "en": "Wow"
  },
  "Write": {
   "es": "Escribir",

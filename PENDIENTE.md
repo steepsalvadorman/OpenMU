@@ -33,6 +33,7 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] Los 465 efectos con modelo propio (`CreateEffect`), las 188 habilidades y los rastros de las armas salen del código traducido. Comparadas: mago, caballero, elfa, gladiador y señor oscuro (`linux/habilidades.py`, `linux/efectos.py`)
 - [x] Luchador: todas sus habilidades comparadas, con las sombras del Lado Oscuro, los golpes en mitad del gesto y lo que no puede usar montado o sin guantes. Invocadora: también todas menos las tres del libro (223 a 225). Drenar Vida se ve aquí y en el original, con este servidor, no
 - [x] Una habilidad que se apunta a alguien lejano camina hasta tenerlo a su alcance, y las de ayuda se pueden lanzar sobre otro jugador
+- [x] Los gestos de saludar, reír o bailar, al escribir su palabra y los de los demás. Faltan los de los anillos de calabaza y de Navidad, y sentarse en los bancos
 - [ ] Las tres invocaciones del libro (223 a 225): sin comparar
 - [x] Mejoras y males (auras, hielo, calaveras), brillo de las armas y las alas, conjunto de +10 a +15, y los efectos de las monturas
 - [x] Los personajes y monstruos cuyo modelo empieza por `MODEL_` sueltan lo suyo: el herrero, el portero en llamas, los duendes con su color

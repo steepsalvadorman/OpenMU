@@ -41,6 +41,8 @@ pub struct Sueltos {
     pub apuntados: Vec<(NaceEfecto, Entity, Entity)>,
     /// Los gestos que hace cada uno al atacar: cual y cuantos fotogramas por segundo.
     pub gestos: Vec<(Entity, usize, f32)>,
+    /// Los gestos que se piden por su numero, con la velocidad que les da el juego.
+    pub acciones: Vec<(Entity, usize)>,
     /// Hasta donde ha cargado alguien su Nova.
     pub cargas: Vec<(Entity, u8)>,
     /// Las mejoras y los males que se ponen y se quitan.
@@ -1393,6 +1395,10 @@ fn vivir(
         let m = todos.get(quien).ok().and_then(|t| t.2).and_then(|c| catalogos.monstruos.de(c.numero)).filter(|m| m.cuerpo != mu_datos::monstruos::Cuerpo::Jugador);
         let rapidez = m.map_or_else(|| leer(&e.memoria.globales, c.gestos + n), |m| m.velocidad(n));
         sueltos.gestos.push((quien, n, rapidez * 25.0));
+    }
+
+    for (quien, n) in std::mem::take(&mut sueltos.acciones) {
+        sueltos.gestos.push((quien, n, leer(&e.memoria.globales, c.gestos + n) * 25.0));
     }
 
     // Los efectos que ya estaban, y los que nacen.
