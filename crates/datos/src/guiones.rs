@@ -53,6 +53,18 @@ pub trait Juego {
         false
     }
     fn borra_particulas(&mut self, _tipo: i32) {}
+    /// Mira como estan los huesos en otro fotograma de la accion; en uno negativo, como estan ahora.
+    fn pose(&mut self, _cuadro: f32) {}
+    fn hueso_en_pose(&self, n: i32, p: [f32; 3]) -> Option<[f32; 3]> {
+        self.hueso(n, p, false)
+    }
+    /// Los fotogramas de animacion que pasan en uno del juego.
+    fn ritmo(&self) -> f32 {
+        0.0
+    }
+    /// Anade un tramo al rastro que alguien deja al moverse.
+    fn rastro(&mut self, _r: NaceRastro) {}
+    fn borra_rastros(&mut self, _de: De, _sub: i32) {}
     /// Si hay alguien vivo a esa distancia de quien ejecuta.
     fn cerca(&self, _lugar: [f32; 3], _radio: f32) -> bool {
         false
@@ -200,6 +212,24 @@ pub struct Pasada {
     pub sombreada: bool,
 }
 
+/// Un tramo de un rastro (`CreateBlur` y `CreateObjectBlur`): la linea entre dos puntos.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NaceRastro {
+    /// El de un objeto, o el del arma de un personaje.
+    pub objeto: bool,
+    pub de: De,
+    pub puntas: [[f32; 3]; 2],
+    pub luz: [f32; 3],
+    pub tipo: i32,
+    pub corto: bool,
+    /// Distingue los que deja a la vez el mismo.
+    pub sub: i32,
+    /// Lo que dura, o -1.
+    pub vida: i32,
+    /// Oscurece en vez de alumbrar.
+    pub oscuro: bool,
+}
+
 /// Un resplandor de un solo fotograma (`CreateSprite`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Brillo {
@@ -297,6 +327,11 @@ enum E {
     BorraEstela(Box<E>, De, Box<E>),
     BuscaEstela(Box<E>, De, Box<E>),
     BorraParticulas(Box<E>),
+    Pose(Box<E>),
+    HuesoEnPose(Box<E>, Option<Sitio>, Sitio),
+    Ritmo,
+    Rastro(Box<(bool, De, [Sitio; 3], [E; 4], bool)>),
+    BorraRastros(De, Box<E>),
     Cerca(Box<E>),
     /// Hacia donde queda un punto desde otro, en grados.
     Hacia(Box<[E; 4]>),
@@ -547,6 +582,17 @@ fn expresion(v: &Value) -> Option<E> {
         "borrae" => E::BorraEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "buscae" => E::BuscaEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "borrap" => E::BorraParticulas(caja(arg(1)?)?),
+        "pose" => E::Pose(caja(arg(1)?)?),
+        "huesop" => E::HuesoEnPose(caja(arg(1)?)?, arg(2).and_then(sitio), sitio(arg(3)?)?),
+        "ritmo" => E::Ritmo,
+        "mancha" => E::Rastro(Box::new((
+            arg(1)?.as_i64()? == 1,
+            De::leer(arg(2)?)?,
+            [sitio(arg(3)?)?, sitio(arg(4)?)?, sitio(arg(5)?)?],
+            [expresion(arg(6)?)?, expresion(arg(7)?)?, expresion(arg(8)?)?, expresion(arg(9)?)?],
+            arg(10)?.as_i64()? != 0,
+        ))),
+        "borram" => E::BorraRastros(De::leer(arg(1)?)?, caja(arg(2)?)?),
         "accion" => E::Accion(caja(arg(1)?)?, De::leer(arg(2)?)?),
         "estado" => E::Estado(i32::try_from(arg(1)?.as_i64()?).ok()?, De::leer(arg(2)?)?),
         "hacia" => E::Hacia(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?])),
@@ -968,6 +1014,41 @@ impl<J: Juego> Maquina<'_, J> {
                 let (t, s) = (self.val(t).i(), self.val(s).i());
                 N::I(i32::from(self.juego.busca_estela(t, *de, s)))
             }
+            E::Pose(c) => {
+                let c = self.val(c).f();
+                self.juego.pose(c);
+                CERO
+            }
+            E::HuesoEnPose(n, desde, a) => {
+                let n = self.val(n).i();
+                let p = desde.as_ref().map_or([0.0; 3], |s| self.vector(s));
+                if let Some(v) = self.juego.hueso_en_pose(n, p) {
+                    self.deja(a, v);
+                }
+                CERO
+            }
+            E::Ritmo => N::F(self.juego.ritmo()),
+            E::Rastro(r) => {
+                let (objeto, de, [a, b, luz], [tipo, corto, sub, vida], oscuro) = &**r;
+                let r = NaceRastro {
+                    objeto: *objeto,
+                    de: *de,
+                    puntas: [self.vector(a), self.vector(b)],
+                    luz: self.vector(luz),
+                    tipo: self.val(tipo).i(),
+                    corto: self.val(corto).i() != 0,
+                    sub: self.val(sub).i(),
+                    vida: self.val(vida).i(),
+                    oscuro: *oscuro,
+                };
+                self.juego.rastro(r);
+                CERO
+            }
+            E::BorraRastros(de, sub) => {
+                let sub = self.val(sub).i();
+                self.juego.borra_rastros(*de, sub);
+                CERO
+            }
             E::BorraParticulas(t) => {
                 let t = self.val(t).i();
                 self.juego.borra_particulas(t);
@@ -1274,7 +1355,7 @@ impl Guion {
         let a = v.as_array()?;
         let texto = v.to_string();
         let lleva = |n: &str| texto.contains(&format!("[\"{n}\""));
-        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["part", "sprite", "luz", "junta", "efecto"].iter().any(|n| lleva(n)) })
+        Some(Self { tope: usize::try_from(a.first()?.as_u64()?).ok()?, cuerpo: sentencias(a.get(1)?)?, con_huesos: lleva("hueso"), suelta: ["mancha", "part", "sprite", "luz", "junta", "efecto"].iter().any(|n| lleva(n)) })
     }
 
     /// Ejecuta el programa. `entrada` son sus primeras variables.
@@ -1309,6 +1390,10 @@ pub struct Tipos {
     pub invocacion: i32,
     /// El emblema que llevan sobre la cabeza los maestros del juego.
     pub insignia: i32,
+    /// Las imagenes de los rastros de las armas: la primera de una fila, la ancha y la de lava.
+    pub rastro: i32,
+    pub rastro_ancho: i32,
+    pub lava: i32,
 }
 
 #[derive(Deserialize)]
@@ -1483,6 +1568,8 @@ pub struct Globales {
     pub ataque: usize,
     pub magia: usize,
     pub gestos: usize,
+    /// Si en este fotograma toca uno de los de antes, que iban a 25 por segundo.
+    pub tic: usize,
     /// Cuantos fotogramas pasan hasta el golpe.
     pub limite: usize,
 }
@@ -1658,6 +1745,7 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             ataque: g("HeroAttackSpeed"),
             magia: g("HeroMagicSpeed"),
             gestos: g("PlaySpeed"),
+            tic: g("Tic"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),

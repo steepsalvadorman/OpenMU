@@ -205,6 +205,8 @@ impl Default for Gesto {
 /// El esqueleto ya montado.
 #[derive(Component)]
 pub struct Huesos {
+    /// A quien pertenecen.
+    cuerpo: Entity,
     fuente: Arc<Lista>,
     juntas: Vec<Entity>,
     accion: usize,
@@ -215,6 +217,11 @@ pub struct Huesos {
 }
 
 impl Huesos {
+    /// Donde estaria cada hueso en otro fotograma de la misma accion, respecto a su dueno.
+    pub fn en_pose(&self, cuadro: f32) -> (Entity, Vec<Mat4>) {
+        (self.cuerpo, self.fuente.figura.esqueleto(Some((self.accion, cuadro.max(0.0)))))
+    }
+
     pub fn junta(&self, n: usize) -> Option<Entity> {
         self.juntas.get(n).copied()
     }
@@ -916,6 +923,7 @@ fn montar(
             ));
         }
         commands.entity(e).try_insert(Huesos {
+            cuerpo: e,
             fuente: cuerpo,
             juntas,
             accion: gesto.map_or(0, |g| g.accion),

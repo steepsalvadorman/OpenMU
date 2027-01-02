@@ -5,6 +5,7 @@
 
 use crate::{actores::{Actor, Bestia, Catalogos, Criatura, Estados, Heroe, Jugador, Nuevo}, camara::CamaraMapa, ejes::*, figuras::{Colgante, Figurante, Gesto, Huesos}, guion::Orden, hechizos::Hechizo, mascotas::Mascota, mapas::{Llegada, LuzSuelo, Terreno}, pasadas::{self, Imagen}, preparar::{buscar, en_medios, lamina}};
 use bevy::{
+    math::Affine3A,
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
     light::NotShadowCaster,
@@ -14,9 +15,9 @@ use bevy::{
     render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, CompareFunction, Face, RenderPipelineDescriptor, SpecializedMeshPipelineError},
     shader::ShaderRef,
 };
-use mu_datos::{objetos::Arma, Figura, Mapa, Textura, guiones::{Aro, Brillo, Calca, De, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEfecto, NaceEstela, Pasada, TRAMO, guiones, matriz, rotar}, mapa::CASILLA, textura::Marcas};
+use mu_datos::{objetos::Arma, Figura, Mapa, Textura, guiones::{Aro, Brillo, Calca, De, Dibujo, Guion, Guiones, Juego, Memoria, Nace, NaceEfecto, NaceEstela, NaceRastro, Pasada, TRAMO, guiones, matriz, rotar}, mapa::CASILLA, textura::Marcas};
 use mu_red::{Aspecto, Puesto};
-use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
+use std::{collections::{HashMap, HashSet, VecDeque}, path::{Path, PathBuf}, sync::Arc};
 
 /// La luz que se suma al suelo durante este fotograma: lugar en casillas, color y radio. Se vacia al usarla.
 #[derive(Resource, Default)]
@@ -56,6 +57,15 @@ fn ordenes(mut recibidas: MessageReader<Orden>, heroe: Query<(Entity, &GlobalTra
             "particula" => sueltos.particulas.push((Nace { tipo, sub, pos, angulo, luz, escala: 1.0, de: De::Yo }, Some(yo))),
             _ => sueltos.estelas.push((NaceEstela { tipo, sub, pos, destino: pos, angulo, escala: 10.0, clave: -1, de: De::Yo, color: None }, Some(yo))),
         }
+    }
+}
+
+/// `vivos` cuenta lo que hay de cada clase, para las pruebas.
+fn contar(mut recibidas: MessageReader<Orden>, e: Res<Efectos>) {
+    for _ in recibidas.read().filter(|o| o.nombre == "vivos") {
+        let mut cada: std::collections::BTreeMap<i32, usize> = default();
+        e.efectos.iter().for_each(|x| *cada.entry(x.tipo).or_default() += 1);
+        crate::guion::decir(&serde_json::json!({"efectos": e.efectos.len(), "particulas": e.particulas.len(), "estelas": e.estelas.len(), "rastros": e.rastros.len(), "cada": cada}));
     }
 }
 
@@ -304,6 +314,76 @@ impl Golpe {
     }
 }
 
+/// Lo que deja un arma al moverse (`BLUR` y `OBJECT_BLUR`): una cinta entre dos puntas que se apaga por el final.
+struct Rastro {
+    dueno: Option<Dueno>,
+    objeto: bool,
+    sub: i32,
+    tipo: i32,
+    luz: [f32; 3],
+    oscuro: bool,
+    vida: i32,
+    puntas: VecDeque<[[f32; 3]; 2]>,
+    /// Los tramos de este fotograma de los de antes: cada fotograma del juego cambia los suyos.
+    nuevos: usize,
+    fresco: bool,
+}
+
+impl Rastro {
+    fn poner(&mut self, r: &NaceRastro) {
+        if !self.fresco {
+            self.fresco = true;
+            self.puntas.drain(..self.nuevos.min(self.puntas.len()));
+            self.nuevos = 0;
+        }
+        (self.tipo, self.luz) = (r.tipo, r.luz);
+        self.puntas.push_front(r.puntas);
+        self.puntas.truncate(if self.objeto { 599 } else { 29 });
+        self.nuevos = (self.nuevos + 1).min(self.puntas.len());
+    }
+
+    /// Pasa uno de los fotogramas de antes. Dice si sigue vivo.
+    fn pasar(&mut self) -> bool {
+        self.nuevos = 0;
+        self.vida -= 1;
+        self.puntas.pop_back();
+        if self.vida > 0 {
+            return true;
+        }
+        self.puntas.pop_back();
+        !self.objeto && !self.puntas.is_empty()
+    }
+
+    fn textura(&self) -> i32 {
+        let t = guiones().tipos;
+        match self.tipo {
+            3 => t.rastro_ancho,
+            4 => t.rastro,
+            5 if self.objeto => t.lava,
+            5 => t.rastro + 3,
+            n => t.rastro + n,
+        }
+    }
+
+    fn dibujar(&self, destino: &mut Cuadros) {
+        let n = self.puntas.len() as f32;
+        for (j, (a, b)) in self.puntas.iter().zip(self.puntas.iter().skip(1)).enumerate() {
+            let ([a1, a2], [b1, b2], j) = (*a, *b, j as f32);
+            let color = |j: f32| {
+                let l = if self.oscuro { 1.0 } else { (n - j) / n };
+                let [r, g, b] = self.luz.map(|c| (c * l).clamp(0.0, 1.0));
+                [r, g, b, 1.0]
+            };
+            let (i, u, v) = (destino.siguiente(), j / n, (j + 1.0) / n);
+            for (p, uv, c) in [(a1, [u, 1.0], color(j)), (a2, [u, 0.0], color(j)), (b2, [v, 0.0], color(j + 1.0)), (b1, [v, 1.0], color(j + 1.0))] {
+                let [x, y, z] = p;
+                destino.punto(pos(x, y, z), uv, c);
+            }
+            destino.indices.extend([0, 1, 2, 0, 2, 3].map(|k| i + k));
+        }
+    }
+}
+
 /// Un efecto con modelo propio, o que solo suelta otros.
 struct Efecto {
     /// Van creciendo: siempre estan en orden.
@@ -380,6 +460,8 @@ pub struct Efectos {
     particulas: Vec<Particula>,
     estelas: Vec<Estela>,
     efectos: Vec<Efecto>,
+    rastros: Vec<Rastro>,
+    latido: f32,
     /// Los que naceran en el proximo fotograma, cuando este leido su modelo.
     pendientes: Vec<(NaceEfecto, Option<Dueno>)>,
     /// El numero del proximo.
@@ -403,6 +485,7 @@ const MUCHAS: usize = 3000;
 const HOJAS: usize = 200;
 const ESTELAS: usize = 500;
 const EFECTOS: usize = 500;
+const RASTROS: usize = 1000;
 /// La mejora de los maestros del juego y la que esconde a quien la lleva.
 const MAESTRO: u8 = 28;
 const OCULTO: u8 = 18;
@@ -455,6 +538,12 @@ struct Escena<'a> {
     borran_particulas: Vec<i32>,
     puestos: Vec<(i32, [f32; 3], [f32; 3])>,
     gestos: Vec<(Option<Dueno>, i32)>,
+    rastros: Vec<(NaceRastro, Option<Dueno>)>,
+    borran_rastros: Vec<(Option<Dueno>, i32)>,
+    /// Sus huesos en otro fotograma.
+    pose: Option<Vec<Affine3A>>,
+    /// Lo que pasa de la animacion de quien ejecuta en cada fotograma.
+    ritmo: f32,
     brillos: Vec<Brillo>,
     velos: Vec<Velo>,
     dibujos: Vec<(Dibujo, u8)>,
@@ -487,6 +576,10 @@ impl<'a> Escena<'a> {
             borran_particulas: vec![],
             puestos: vec![],
             gestos: vec![],
+            rastros: vec![],
+            borran_rastros: vec![],
+            pose: None,
+            ritmo: 0.0,
             brillos: vec![],
             velos: vec![],
             dibujos: vec![],
@@ -500,6 +593,7 @@ impl<'a> Escena<'a> {
     /// Quien va a ejecutar lo siguiente: sus huesos, los de su dueno, y quienes son.
     fn turno(&mut self, quien: Quien<'a>, suyos: Quien<'a>, yo: Option<Dueno>, dueno: Option<Dueno>) {
         (self.quien, self.suyos, self.yo, self.dueno) = (quien, suyos, yo, dueno);
+        self.pose = None;
     }
 
     fn de(&self, de: De) -> Option<Dueno> {
@@ -632,6 +726,30 @@ impl Juego for Escena<'_> {
         };
         Some(en_mu(donde))
     }
+    fn pose(&mut self, cuadro: f32) {
+        self.pose = match self.quien {
+            Quien::Criatura(h, donde) if cuadro >= 0.0 => {
+                let (cuerpo, huesos) = h.en_pose(cuadro);
+                donde(cuerpo).map(|g| huesos.into_iter().map(|m| g.affine() * Affine3A::from_mat4(m)).collect())
+            }
+            _ => None,
+        };
+    }
+    fn hueso_en_pose(&self, n: i32, p: [f32; 3]) -> Option<[f32; 3]> {
+        let Some(pose) = &self.pose else { return self.hueso(n, p, false) };
+        Some(en_mu(pose.get(usize::try_from(n).ok()?)?.transform_point3(p.into())))
+    }
+    fn ritmo(&self) -> f32 {
+        self.ritmo
+    }
+    fn rastro(&mut self, r: NaceRastro) {
+        let d = self.de(r.de);
+        self.rastros.push((r, d));
+    }
+    fn borra_rastros(&mut self, de: De, sub: i32) {
+        let d = self.de(de);
+        self.borran_rastros.push((d, sub));
+    }
     fn hueso_llamado(&self, nombre: &str) -> i32 {
         let n = match self.quien {
             Quien::Nadie => None,
@@ -699,6 +817,8 @@ impl Efectos {
             particulas: vec![],
             estelas: vec![],
             efectos: vec![],
+            rastros: vec![],
+            latido: 0.0,
             pendientes: vec![],
             siguiente: 1,
             formas: HashMap::new(),
@@ -802,7 +922,7 @@ impl Plugin for EfectosPlugin {
             .init_resource::<Animados>()
             .init_resource::<Sueltos>()
             .init_resource::<Puntos>()
-            .add_systems(Update, (ordenes, llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
+            .add_systems(Update, (ordenes, contar, llegar, vivir.run_if(resource_exists::<Terreno>)).chain())
             .add_systems(PostUpdate, (iluminar_suelo, pintar.after(crate::camara::seguir).before(TransformSystems::Propagate)));
     }
 }
@@ -821,6 +941,7 @@ fn llegar(mut llegadas: MessageReader<Llegada>, terreno: Option<Res<Terreno>>, m
     e.estelas.clear();
     e.hojas.clear();
     e.efectos.clear();
+    e.rastros.clear();
     e.pendientes.clear();
     e.golpes.clear();
     e.personas.clear();
@@ -923,6 +1044,12 @@ fn vivir(
         poner(&mut e.memoria.globales, i, [v]);
     }
     poner(&mut e.memoria.globales, c.camara, en_mu(ojo.translation()));
+    e.latido += paso;
+    let tic = e.latido >= 1.0;
+    if tic {
+        e.latido -= 1.0;
+    }
+    poner(&mut e.memoria.globales, c.tic, [f32::from(u8::from(tic))]);
 
     // Los efectos que nacen: su modelo se lee antes de empezar.
     let mut cuerpos: Vec<(u32, Option<Arc<Forma>>)> = e.efectos.iter().map(|x| (x.numero, x.forma.clone())).collect();
@@ -1069,6 +1196,7 @@ fn vivir(
             }
             std::mem::swap(&mut e.memoria.persona, persona);
         }
+        escena.ritmo = gesto.velocidad / 25.0;
         for programa in programa.filter(|_| visto).into_iter().chain(aparece) {
             escena.turno(Quien::Criatura(huesos, &donde), Quien::Nadie, Some(Dueno::Criatura(entidad)), Some(Dueno::Criatura(entidad)));
             programa.correr(&mut escena, &mut e.memoria, suyo, None, &[]);
@@ -1167,7 +1295,8 @@ fn vivir(
             }
         };
         if empiezan.contains(q) {
-            if golpe.blanco.is_some() {
+            // Algunas solo tienen la forma suelta, aunque se apunte a alguien.
+            if golpe.blanco.is_some() && dirigida.is_some() {
                 corre(dirigida, &mut e.memoria, &mut yo);
             } else {
                 poner(&mut e.memoria.persona, a, [1.0]);
@@ -1331,6 +1460,28 @@ fn vivir(
     if let Some(p) = g.velo(e.mundo) {
         p.correr(&mut escena, &mut e.memoria, &mut [], None, &[]);
     }
+    // Los rastros.
+    if tic {
+        e.rastros.retain_mut(Rastro::pasar);
+    }
+    e.rastros.iter_mut().for_each(|r| r.fresco = false);
+    for (d, sub) in std::mem::take(&mut escena.borran_rastros) {
+        e.rastros.retain(|r| !(r.objeto && r.dueno == d && (sub <= 0 || r.sub == sub)));
+    }
+    for (n, d) in std::mem::take(&mut escena.rastros) {
+        let suyo = e.rastros.iter().position(|r| r.objeto == n.objeto && r.dueno == d && (n.sub <= 0 || r.sub == n.sub));
+        if suyo.is_none() {
+            if e.rastros.len() >= RASTROS {
+                continue;
+            }
+            let vida = if n.vida > -1 { n.vida } else if n.corto { 15 } else { 30 };
+            e.rastros.push(Rastro { dueno: d, objeto: n.objeto, sub: n.sub, tipo: n.tipo, luz: n.luz, oscuro: n.oscuro, vida, puntas: VecDeque::new(), nuevos: 0, fresco: true });
+        }
+        if let Some(r) = suyo.map_or(e.rastros.len().checked_sub(1), Some).and_then(|i| e.rastros.get_mut(i)) {
+            r.poner(&n);
+        }
+    }
+
     let Escena { brillos, velos, efectos, borran, .. } = escena;
     (e.brillos, e.velos) = (brillos, velos);
     e.pendientes.extend(efectos);
@@ -1419,6 +1570,7 @@ fn vivir(
     let mut tipos: Vec<i32> = e.particulas.iter().map(|p| leer(&p.yo, f.textura) as i32).chain(e.brillos.iter().map(|b| b.tipo)).chain(e.estelas.iter().map(|p| leer(&p.yo, s.textura) as i32)).collect();
     tipos.extend(e.hojas.iter().map(|h| leer(h, f.tipo) as i32));
     tipos.extend(e.velos.iter().map(|v| v.0));
+    tipos.extend(e.rastros.iter().map(Rastro::textura));
     tipos.extend(numeradas.into_iter().chain(e.calcas.iter().map(|c| c.0.textura)).chain(e.aros.iter().map(|a| a.0.textura)));
     puntos.mover(paso);
     if !puntos.0.is_empty() {
@@ -1693,6 +1845,9 @@ fn pintar(
         hojear(g, e, (derecha, arriba, origen), &mut juntos);
         for p in &puntos.0 {
             cifrar(g, p, (derecha, arriba, origen), &mut juntos);
+        }
+        for r in e.rastros.iter().filter(|r| r.puntas.len() >= 2) {
+            r.dibujar(juntos.entry((r.textura(), if r.oscuro { RESTA } else { SUMA })).or_insert_with(|| Cuadros::nuevo(origen)));
         }
         for p in &e.estelas {
             estelar(g, p, e.reloj, origen, &mut juntos);

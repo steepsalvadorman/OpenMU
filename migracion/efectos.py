@@ -177,7 +177,7 @@ GLOBALES = {}
 INICIALES = []
 FALTAN = collections.Counter()
 MUDAS = {"PlayBuffer", "StopBuffer", "SetAction", "Alpha", "PlayAnimation", "PlayMonsterSound", "PlayMonsterMoment", "VectorNormalizeNada", "CheckSkull", "Note", "AddWaterWave", "ScopedSoundPlace", "OnObjectDrawn",
-         "SetPlayerStop", "UnRegisterBuff", "PostMoveProcess_Active", "RenderBodyShadow", "BeginRender", "EndRender", "RenderMeshAlternative", "RenderMeshTranslate", "CreateBlur", "CreateObjectBlur", "RemoveObjectBlurs", "StopMusic", "PlayMp3", "StopMp3", "Play"}
+         "SetPlayerStop", "UnRegisterBuff", "PostMoveProcess_Active", "RenderBodyShadow", "BeginRender", "EndRender", "RenderMeshAlternative", "RenderMeshTranslate", "StopMusic", "PlayMp3", "StopMp3", "Play"}
 
 
 def nueva_global(nombre, entero, dims, inicial=0):
@@ -189,6 +189,18 @@ def nueva_global(nombre, entero, dims, inicial=0):
 
 for _n, _e, _d in (("WorldTime", 0, []), ("FPS_ANIMATION_FACTOR", 0, []), ("HeroTile", 1, []), ("weather", 1, []), ("Camara", 0, [3]), ("Time_Effect", 0, []), ("BodyLight", 0, [3]), ("StreamMesh", 1, []), ("s_layTails", 1, []), ("LightEnable", 1, []), ("Otra", 1, []), ("EarthQuake", 0, []), ("HeroAttackSpeed", 0, []), ("HeroMagicSpeed", 0, []), ("PlaySpeed", 0, [CTES["MAX_PLAYER_ACTION"]])):
     nueva_global(_n, _e, _d)
+# Si en este fotograma toca uno de los de antes, que iban a 25 por segundo.
+nueva_global("Tic", 1, [], 1)
+# Lo que no cambia de un fotograma a otro sin mas: lo que se crea segun esto se crea en todos.
+ESTABLES = {(a, campos[n][0]) for a, campos in ((1, OBJETO), (2, OBJETO), (1, ESTELA), (1, PARTICULA)) for n in ("Type", "SubType", "CurrentAction", "Kind", "Live", "Visible", "Level") if n in campos}
+
+
+def estable(x):
+    if not isinstance(x, list):
+        return True
+    if x[0] == "v":
+        return (x[1], x[2]) in ESTABLES or x[1] == QUIEN and any(PERSONA[n][0] <= x[2] < PERSONA[n][0] + math.prod(PERSONA[n][2]) for n in ("Class", "SafeZone", "MonsterIndex", "WeaponType", "HelperType", "WingType", "Completo", "EquipmentLevelSet", "PK", "Level")) or x[1] == GLOBAL and x[2] in (GLOBALES["Mundo"][0] if "Mundo" in GLOBALES else -1, GLOBALES["weather"][0])
+    return x[0] in ("==", "!=", "<", ">", "<=", ">=", "&&", "||", "no", "+", "-", "*", "&", "int", "f", "estado", "hay", "tipo", "neg") and all(estable(y) for y in x[1:])
 
 
 class Lugar:
@@ -281,7 +293,7 @@ class Imagen:
 
 # El tipo de un objeto mientras se busca de cuales se ocupa un mapa.
 TIPO = ["tipo"]
-VISIBLES = {"part", "sprite", "luz", "junta", "efecto", "dib", "velo"}
+VISIBLES = {"mancha", "part", "sprite", "luz", "junta", "efecto", "dib", "velo"}
 
 
 ASPECTO = {OBJETO[c][0] for c in ("BlendMesh", "BlendMeshLight", "BlendMeshTexCoordU", "BlendMeshTexCoordV", "HiddenMesh")}
@@ -325,6 +337,10 @@ class Traductor:
         self.efecto = False
         # Si lo ejecuta un personaje al lanzar una habilidad: su dueno es quien la recibe.
         self.golpe = False
+        # Si puede mirar como estaban sus huesos en otro fotograma: las estelas de las armas.
+        self.poses = False
+        # Cuantas condiciones pasajeras rodean lo que se traduce; empieza en cero lo que se ejecuta en cada fotograma.
+        self.dudas = 1
 
     # Variables
     def local(self, nombre, entero, dims):
@@ -480,6 +496,10 @@ class Traductor:
                 return a
             if isinstance(a, Modelo) and e[2] == "Dummy":
                 return 0
+            if isinstance(a, Modelo) and self.poses and e[2] in ("PlaySpeed", "CurrentAction"):
+                return ["ritmo"] if e[2] == "PlaySpeed" else Lugar(YO, *OBJETO["CurrentAction"])
+            if isinstance(a, Armas) and "armas_de" in self.personaje and e[2] in ("Type", "Level") and isinstance(a.cual, int):
+                return (self.personaje["armas_de"] + [(-1, 0)] * 2)[a.cual][e[2] == "Level"]
             if isinstance(a, Modelo) and e[2] == "BoneHead" and self.tipo == CTES["MODEL_PLAYER"]:
                 return 20
             if isinstance(a, Armas) and e[2] == "LinkBone" and a.cual is not None:
@@ -815,8 +835,12 @@ class Traductor:
         c = self.cosa(e)
         return (1 if c.ambito == YO else 2) if isinstance(c, Obj) and c.ambito in (YO, DUENO) else 0
 
+    def al_ritmo(self, a, siempre, x):
+        """Lo que se crea en cada fotograma, sin mas, sigue el ritmo de los de antes: mas fotogramas no son mas cosas."""
+        return ["y", Lugar(GLOBAL, *GLOBALES["Tic"]).leer(), x] if siempre and self.dudas == 0 and not self.rafaga else x
+
     def f_CreateParticle(self, a, siempre=1):
-        return ["part", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.val(a[5]) if len(a) > 5 else 1.0, self.dueno(a[6] if len(a) > 6 else None), siempre]
+        return self.al_ritmo(a, siempre, ["part", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.val(a[5]) if len(a) > 5 else 1.0, self.dueno(a[6] if len(a) > 6 else None), siempre])
 
     def f_CreateParticleFpsChecked(self, a):
         return self.f_CreateParticle(a, int(self.rafaga))
@@ -829,16 +853,16 @@ class Traductor:
             return 0
         return ["luz", self.val(a[0]), self.val(a[1]), self.ref(a[2]), self.val(a[3])]
 
-    def f_CreateJoint(self, a):
-        return ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0, self.val(a[7]) if len(a) > 7 else -1] + ([self.ref(a[11])] if len(a) > 11 and cte(a[11]) != 0 else [])
+    def f_CreateJoint(self, a, siempre=1):
+        return self.al_ritmo(a, siempre, ["junta", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]) if len(a) > 4 else 0, self.dueno(a[5] if len(a) > 5 else None), self.val(a[6]) if len(a) > 6 else 10.0, self.val(a[7]) if len(a) > 7 else -1] + ([self.ref(a[11])] if len(a) > 11 and cte(a[11]) != 0 else []))
 
     def f_CreateJointFpsChecked(self, a):
-        return ["y", ["fps", 1], self.f_CreateJoint(a)]
+        return ["y", ["fps", 1], self.f_CreateJoint(a, 0)]
 
-    def f_CreateEffect(self, a):
+    def f_CreateEffect(self, a, siempre=1):
         def otro(i, d):
             return self.val(a[i]) if len(a) > i else d
-        return ["efecto", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), otro(4, 0), self.dueno(a[5] if len(a) > 5 else None), otro(6, -1), otro(7, 0), otro(8, 0), otro(10, 0.0), otro(11, -1)]
+        return self.al_ritmo(a, siempre, ["efecto", self.val(a[0]), self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), otro(4, 0), self.dueno(a[5] if len(a) > 5 else None), otro(6, -1), otro(7, 0), otro(8, 0), otro(10, 0.0), otro(11, -1)])
 
     def f_CreateObject(self, a):
         return ["objeto", self.val(a[0]), self.ref(a[1]), self.ref(a[2])]
@@ -903,7 +927,7 @@ class Traductor:
         return ["llama", r]
 
     def f_CreateEffectFpsChecked(self, a):
-        return ["y", ["fps", 1], self.f_CreateEffect(a)]
+        return ["y", ["fps", 1], self.f_CreateEffect(a, 0)]
 
     def f_timeGetTime(self, a):
         return ["int", Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer()]
@@ -954,7 +978,31 @@ class Traductor:
                 return self.val(e[2])
         raise NoSe("hueso")
 
+    def f_Animation(self, a):
+        if not self.poses or a[0] != ["id", "BoneTransform"]:
+            return 0
+        cuadro = self.val(a[1])
+        # El de ahora ya lo tienen sus huesos.
+        return ["pose", -1.0 if cuadro == Lugar(YO, *OBJETO["AnimationFrame"]).leer() else cuadro]
+
+    def mancha(self, a, objeto, nivel, vida):
+        quien = self.dueno(a[0]) or 2
+        return ["mancha", objeto, quien, self.ref(a[1]), self.ref(a[2]), self.ref(a[3]), self.val(a[4]), self.val(a[5]) if len(a) > 5 else 0, self.val(a[6]) if len(a) > 6 else 0, vida, nivel]
+
+    def f_CreateBlur(self, a):
+        # Los que tienen nivel dejan una sombra en vez de una luz.
+        nivel = self.personaje.get("Level", 0) if not self.golpe else 0
+        return self.mancha(a, 0, int(nivel), -1)
+
+    def f_CreateObjectBlur(self, a):
+        return self.mancha(a, 1, 0, self.val(a[7]) if len(a) > 7 else -1)
+
+    def f_RemoveObjectBlurs(self, a):
+        return ["borram", self.dueno(a[0]) or 2, self.val(a[1]) if len(a) > 1 else 0]
+
     def f_TransformPosition(self, a):
+        if self.poses and a[0][0] == "[]" and a[0][1] == ["id", "BoneTransform"]:
+            return ["huesop", self.val(a[0][2]), self.ref(a[1]), self.ref(a[2])]
         return ["hueso", self.hueso(a[0]), self.ref(a[1]), self.ref(a[2]), self.quien(a[0])]
 
     def de_prenda(self, x):
@@ -1143,10 +1191,12 @@ class Traductor:
             if isinstance(c, (int, float)):
                 return self.sentencia(s[2] if c else s[3], r)
             a, b = [], []
+            self.dudas += (duda := not estable(c))
             antes, self.rafaga = self.rafaga, self.rafaga or s[1] == ["bin", "!=", [".", ["id", "o"], "HiddenMesh"], ["un", "-", ["n", 2]]]
             fa = self.sentencia(s[2], a)
             self.rafaga = antes
             fb = self.sentencia(s[3], b)
+            self.dudas -= duda
             if a or b:
                 r.append(["si", c, a, b])
             elif not puro(c):
@@ -1206,7 +1256,9 @@ class Traductor:
         if t == "auto" and ini is not None and ini[0] != "n":
             try:
                 self.ambitos[-1][nombre] = Modelo() if nombre == "b" else self.cosa(ini)
-                if not isinstance(self.ambitos[-1][nombre], (int, float)):
+                # Un numero se copia: cambiarlo no cambia el original.
+                v = self.ambitos[-1][nombre]
+                if not isinstance(v, (int, float)) and not (isinstance(v, Lugar) and not v.dims):
                     return
             except NoSe:
                 pass
@@ -1228,7 +1280,7 @@ class Traductor:
             return
         if t == "auto":
             v = self.val(ini)
-            ent = int(isinstance(v, int) or (isinstance(v, list) and v[0] in ("int", "azar")))
+            ent = int(isinstance(v, int) or (isinstance(v, list) and (v[0] in ("int", "azar") or v[0] == "v" and bool(v[3]))))
         if "const" in tipo and not dims and ini is not None:
             v = self.val(ini)
             if isinstance(v, (int, float)):
@@ -1278,6 +1330,7 @@ class Traductor:
             return fin and bool(a) and a[-1][0] in ("ret", "seguir")
         casos, a, pos = [], [], []
         self.ambitos.append({})
+        self.dudas += (duda := not estable(c))
         for x in cuerpo:
             if x[0] == "case":
                 casos.append([None if x[1] is None else self.val(x[1]), len(a)])
@@ -1286,6 +1339,7 @@ class Traductor:
             else:
                 self.sentencia(x, a)
         self.ambitos.pop()
+        self.dudas -= duda
         if a:
             r.append(["segun", c, casos, a])
         return False
@@ -1390,6 +1444,7 @@ def particulas():
         ps = []
         for cuerpo, que in ((dentro, 0), (mover, 1), (pintar, 2)):
             T = Traductor(tipo=t, capa="PARTICLE", mundo=Lugar(GLOBAL, *nueva_global("Mundo", 1, [])).leer())
+            T.dudas = int(que != 1)
             T.archivo.append(archivo)
             yo = Obj(YO, "PARTICLE")
             T.sabidas |= {"o": yo, "particle": yo, "Owner": Obj(DUENO, "OBJECT"), "Type": t}
@@ -1428,6 +1483,7 @@ def estelas():
         ps = []
         for cuerpo, que in ((dentro, 0), (mover, 1)):
             T = Traductor(tipo=t, capa="JOINT", mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+            T.dudas = int(que != 1)
             T.archivo.append(archivo)
             yo = Obj(YO, "JOINT")
             T.sabidas |= {"o": yo, "Target": Obj(DUENO, "OBJECT"), "Type": t, "vPriorColor": 0, "SkillIndex": 0, "SkillSerialNum": 0, "sTargetindex": -1, "iChaIndex": -1}
@@ -1549,6 +1605,7 @@ def efectos():
         for que in range(4):
             T = Traductor(tipo=t, mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
             T.efecto = True
+            T.dudas = int(que not in (1, 2))
             T.archivo.append(archivo)
             T.sabidas |= {"o": Obj(YO, "OBJECT"), "effect": Obj(YO, "OBJECT"), "Owner": Obj(DUENO, "OBJECT"), "Type": t, "out": 0, "isSkill": 0, "bRenderBlendMesh": 0}
             a = []
@@ -1715,7 +1772,7 @@ def habilidades():
 def de_jugador():
     """Un traductor para lo que hace un jugador consigo mismo."""
     T = Traductor(tipo=CTES["MODEL_PLAYER"], mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
-    T.golpe, T.personaje = True, {"Kind": CTES["KIND_PLAYER"]}
+    T.golpe, T.poses, T.personaje = True, True, {"Kind": CTES["KIND_PLAYER"]}
     T.archivo.append("Engine/Object/ZzzCharacter.cpp")
     yo = Obj(YO, "CHARACTER")
     T.sabidas |= {"c": yo, "o": Obj(YO, "OBJECT"), "b": Modelo(), "SceneFlag": CTES["SceneFlag"]}
@@ -1725,7 +1782,8 @@ def de_jugador():
 def jugador():
     """Lo que hace en cada fotograma un jugador que se ve."""
     T, a = de_jugador(), []
-    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); SpawnImpLight(c, o); UpdatePlayerEffects(c, o, b);"), a)
+    T.dudas = 0
+    T.bloque(cpp.analizar("MoveCharacterVisual(c, o); UpdateCharacterBodyEffects(c, o); UpdateHeldWeaponEffects(c, o, b); SpawnNextGradeWeaponEffects(c); SpawnImpLight(c, o); UpdatePlayerEffects(c, o, b); CreateWeaponBlur(c, o, b);"), a)
     return guardar(a, T.tope)
 
 
@@ -1800,6 +1858,7 @@ def prendas():
         ps = []
         for cuerpo, hay in (([*puesta, *cpp.analizar(datos.get(t, ""))], t in casos[0] or t in datos), (brilla, t in casos[1])):
             T, a = de_jugador(), []
+            T.dudas = 0
             huesos = HuesosPrenda()
             T.sabidas |= {"Type": t, "Object": Obj(DUENO, "OBJECT"), "bones": huesos, "weaponBones": huesos, "w": Armas(Lugar(QUIEN, *PERSONA["Mano"]).leer(), t)}
             if hay:
@@ -1819,6 +1878,7 @@ def monturas():
     for n, archivo in (("UNICON", "Rider01"), ("PEGASUS", "Rider02"), ("DARK_HORSE", "DarkHorse"), ("FENRIR_BLACK", "fenril_black"), ("FENRIR_BLUE", "fenril_blue"), ("FENRIR_RED", "fenril_red"), ("FENRIR_GOLD", "fenril_gold")):
         t = CTES[f"MODEL_{n}"]
         T = Traductor(tipo=t, mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+        T.dudas = 0
         T.archivo += ["Engine/Object/ZzzObject.cpp", "Engine/AI/GOBoid.cpp"]
         T.sabidas |= {"o": Obj(YO, "OBJECT"), "b": Modelo(), "SceneFlag": CTES["SceneFlag"], "bForceRender": 0}
         a = []
@@ -1831,6 +1891,7 @@ def mascotas(montar, antes):
     """Lo mismo de las que van sueltas: el angel, que es una montura mas, y las que llevan una clase por comportamiento."""
     def traductor(tipo, archivo):
         T = Traductor(tipo=CTES[tipo], mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
+        T.dudas = 0
         T.archivo += ["Engine/Object/ZzzObject.cpp", archivo]
         T.sabidas |= {"o": Obj(YO, "OBJECT"), "obj": Obj(YO, "OBJECT"), "Owner": Obj(DUENO, "CHARACTER"), "b": Modelo(), "SceneFlag": CTES["SceneFlag"], "bForceRender": 0,
                       "tick": Lugar(GLOBAL, *GLOBALES["WorldTime"]).leer(), "m_state": Lugar(YO, *OBJETO["SubType"]).leer(), "m_bIsMoving": Lugar(YO, *OBJETO["m_iAnimation"])}
@@ -1963,6 +2024,7 @@ def objetos(mundo, tipos, aparte=()):
             T = Traductor(tipo=t, mundo=mundo)
             T.archivo.append(archivo)
             T.sabidas["o"] = Obj(YO, "OBJECT")
+            T.dudas = 0
             a = []
             T.bloque(cuerpo, a)
             while a and a[-1][0] == "ret":
@@ -1983,7 +2045,7 @@ def objetos(mundo, tipos, aparte=()):
 
 
 # Lo que `UpdateDrawnCharacterEffects` y `MoveCharactersClient` hacen con un monstruo, sin lo que es solo de jugadores.
-DE_MONSTRUO = """MoveCharacterVisual(c, o); UpdateMonsterBodyEffects(c, o, b); UpdateCharacterBodyEffects(c, o); UpdateEventCharacterEffects(o); UpdateRenderObjectEffects(o); UpdateTypeAndMapMonsterEffects(c, o, b);"""
+DE_MONSTRUO = """MoveCharacterVisual(c, o); UpdateMonsterBodyEffects(c, o, b); UpdateCharacterBodyEffects(c, o); UpdateEventCharacterEffects(o); UpdateRenderObjectEffects(o); UpdateTypeAndMapMonsterEffects(c, o, b); CreateWeaponBlur(c, o, b);"""
 
 
 def manos(modelo):
@@ -2017,7 +2079,9 @@ def monstruos():
                 T = Traductor(tipo=CTES["MODEL_MONSTER01"] + modelo, mundo=w)
                 T.archivo.append("Engine/Object/ZzzCharacter.cpp")
                 T.sabidas |= {"o": Obj(YO, "OBJECT"), "c": Obj(YO, "CHARACTER"), "b": Modelo()}
-                T.personaje = PERSONAJE | {"armas": armas.get(m["model"], (33, 42)), "MonsterIndex": n["number"], "Level": m.get("lookLevel", 0), "SubType": sub if isinstance(sub, int) else CTES.get(sub, 0), "Kind": CTES["KIND_NPC" if m["kind"] == "npc" else "KIND_MONSTER"]}
+                T.poses, T.dudas = True, 0
+                armas_de = [(CTES["MODEL_ITEM"] + a["group"] * CTES["MAX_ITEM_INDEX"] + a["number"], a.get("level", 0)) if "group" in (a or {}) else (-1, 0) for a in m.get("equipment", {}).get("weapons", [])]
+                T.personaje = PERSONAJE | {"armas_de": armas_de, "armas": armas.get(m["model"], (33, 42)), "MonsterIndex": n["number"], "Level": m.get("lookLevel", 0), "SubType": sub if isinstance(sub, int) else CTES.get(sub, 0), "Kind": CTES["KIND_NPC" if m["kind"] == "npc" else "KIND_MONSTER"]}
                 a = []
                 T.bloque(cuerpo, a)
                 if util(a):
@@ -2139,7 +2203,7 @@ if __name__ == "__main__":
     figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa or t == CTES["MODEL_WEBZEN_MARK"]}
     print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0))}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0), ("rastro", "BITMAP_BLUR", 0), ("rastro_ancho", "BITMAP_BLUR2", 0), ("lava", "BITMAP_LAVA", 0))}
     salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}, "persona": {k: v[0] for k, v in PERSONA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values()), "persona": max(v[0] + math.prod(v[2]) for v in PERSONA.values())},
               "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "jugador": suyo, "mejoras": puestas, "prendas": lleva, "monturas": monturas(), "adornos": adornos(), "velocidades": lentas, "clases": clases(), "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")
