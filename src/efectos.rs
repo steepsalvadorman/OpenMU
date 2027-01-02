@@ -392,6 +392,8 @@ struct Efecto {
     yo: Vec<f32>,
     dueno: Option<Dueno>,
     forma: Option<Arc<Forma>>,
+    /// Aun no se ha movido.
+    nuevo: bool,
 }
 
 /// Un modelo que se dibuja aqui: sus puntos se colocan en cada fotograma.
@@ -488,6 +490,8 @@ const HOJAS: usize = 200;
 const ESTELAS: usize = 500;
 const EFECTOS: usize = 500;
 const RASTROS: usize = 1000;
+/// El hueso de la mano derecha de un jugador.
+const MANO: usize = 33;
 /// La mejora de los maestros del juego y la que esconde a quien la lleva.
 const MAESTRO: u8 = 28;
 const OCULTO: u8 = 18;
@@ -542,6 +546,8 @@ struct Escena<'a> {
     gestos: Vec<(Option<Dueno>, i32)>,
     rastros: Vec<(NaceRastro, Option<Dueno>)>,
     borran_rastros: Vec<(Option<Dueno>, i32)>,
+    /// Cuelga de la mano de su dueno, donde este en cada pose.
+    empunado: bool,
     /// Sus huesos en otro fotograma.
     pose: Option<Vec<Affine3A>>,
     /// Lo que pasa de la animacion de quien ejecuta en cada fotograma.
@@ -580,6 +586,7 @@ impl<'a> Escena<'a> {
             gestos: vec![],
             rastros: vec![],
             borran_rastros: vec![],
+            empunado: false,
             pose: None,
             ritmo: 0.0,
             brillos: vec![],
@@ -596,6 +603,7 @@ impl<'a> Escena<'a> {
     fn turno(&mut self, quien: Quien<'a>, suyos: Quien<'a>, yo: Option<Dueno>, dueno: Option<Dueno>) {
         (self.quien, self.suyos, self.yo, self.dueno) = (quien, suyos, yo, dueno);
         self.pose = None;
+        self.empunado = false;
     }
 
     fn de(&self, de: De) -> Option<Dueno> {
@@ -728,11 +736,17 @@ impl Juego for Escena<'_> {
         };
         Some(en_mu(donde))
     }
-    fn pose(&mut self, cuadro: f32) {
-        self.pose = match self.quien {
-            Quien::Criatura(h, donde) if cuadro >= 0.0 => {
+    fn pose(&mut self, cuadro: f32, del_dueno: bool) {
+        let mano = self.pose.as_ref().and_then(|p| p.get(MANO)).filter(|_| self.empunado && !del_dueno).copied();
+        self.pose = match self.los_de(del_dueno) {
+            _ if cuadro < 0.0 => None,
+            Quien::Criatura(h, donde) => {
                 let (cuerpo, huesos) = h.en_pose(cuadro);
                 donde(cuerpo).map(|g| huesos.into_iter().map(|m| g.affine() * Affine3A::from_mat4(m)).collect())
+            }
+            Quien::Efecto(f, lugar, Some((accion, _))) => {
+                let g = mano.map_or_else(|| GlobalTransform::from(lugar).affine(), |m| m * sin_giro());
+                Some(f.figura.esqueleto(Some((accion, cuadro))).into_iter().map(|m| g * Affine3A::from_mat4(m)).collect())
             }
             _ => None,
         };
@@ -1001,6 +1015,11 @@ pub struct Esqueletos(pub HashMap<u8, Arc<Esqueleto>>);
 
 /// Hasta donde trabajan los objetos desde el heroe, en casillas.
 const LEJOS: f32 = 26.0;
+
+/// Un modelo que cuelga de un hueso no lleva el giro con que el suyo pasa a los ejes del motor.
+fn sin_giro() -> Affine3A {
+    Affine3A::from_rotation_x(std::f32::consts::FRAC_PI_2)
+}
 
 /// De quien es una montura, que cuelga de el, o una mascota, que va suelta.
 fn jinete_de(padre: Option<&ChildOf>, m: Option<&Mascota>) -> Option<Entity> {
@@ -1279,6 +1298,11 @@ fn vivir(
     }
 
     // Las habilidades en marcha: el paquete, lo que dura el ataque y el golpe (`MoveCharacter`).
+    // Lo que va en la mano de alguien.
+    let en_mano = |tipo: i32, d: Option<Dueno>| {
+        let Some(Dueno::Criatura(q)) = d.filter(|_| tipo == g.tipos.empunado) else { return None };
+        Some(GlobalTransform::from(donde(cuerpo_de(q)?.junta(MANO)?)?.affine() * sin_giro()).compute_transform())
+    };
     let huesos_persona = |p: Entity| cuerpo_de(p).map_or(Quien::Nadie, |c| Quien::Criatura(c, &donde));
     for (q, golpe) in &mut e.golpes {
         if !empiezan.contains(q) && leer(&golpe.persona, g.de_persona.ataque) < 1.0 {
@@ -1349,24 +1373,31 @@ fn vivir(
             let de = de_dueno(*dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
             crear.correr(&mut escena, &mut e.memoria, &mut yo, de, &n.entrada());
         }
-        e.efectos.push(Efecto { numero: *numero, tipo: n.tipo, yo, dueno: *dueno, forma: forma.clone() });
+        e.efectos.push(Efecto { numero: *numero, tipo: n.tipo, yo, dueno: *dueno, forma: forma.clone(), nuevo: true });
     }
     for (i, (numero, forma)) in cuerpos.iter().enumerate() {
         let Some(x) = e.efectos.get_mut(i) else { continue };
-        let (tipo, dueno, mut yo) = (x.tipo, x.dueno, std::mem::take(&mut x.yo));
+        let (tipo, dueno, mut nuevo, mut yo) = (x.tipo, x.dueno, x.nuevo, std::mem::take(&mut x.yo));
         let Some([_, mover, ver, _]) = g.efecto(tipo) else { continue };
         let perdido = dueno.is_some() && de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos).is_none_or(|d| d.is_empty());
         if perdido {
             continue;
         }
         let suyos = quien(dueno, &e.efectos);
-        let sitio = |yo: &[f32]| forma.as_ref().map_or(Quien::Nadie, |f| Quien::Efecto(f, colocado(yo), f.momento(yo)));
+        // El ritmo por el que preguntan es el del gesto de su dueno.
+        escena.ritmo = if let Some(Dueno::Criatura(c)) = dueno { todos.get(c).ok().and_then(|t| t.3).map_or(0.0, |t| t.0.velocidad / 25.0) } else { 0.0 };
+        let sitio = |yo: &[f32]| forma.as_ref().map_or(Quien::Nadie, |f| Quien::Efecto(f, en_mano(tipo, dueno).unwrap_or_else(|| colocado(yo)), f.momento(yo)));
         // Uno recien nacido no se mueve hasta el fotograma siguiente.
         if let Some(p) = mover.filter(|_| i < estaban) {
+            // Lo que hace al empezar depende de que su primer paso dure un fotograma entero de los de antes.
+            let suyo = if std::mem::take(&mut nuevo) { 1.0 } else { paso };
+            escena.paso = suyo;
+            poner(&mut e.memoria.globales, c.paso, [suyo]);
             // Algunos dan dos pasos de una vez.
             for _ in 0..2 {
                 poner(&mut e.memoria.globales, c.otra, [0.0]);
                 escena.turno(sitio(&yo), suyos, Some(Dueno::Efecto(*numero)), dueno);
+                escena.empunado = tipo == g.tipos.empunado;
                 let de = de_dueno(dueno, &mut e.suyas, &mut e.criaturas, &mut e.efectos);
                 p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[i as f32]);
                 if leer(&e.memoria.globales, c.otra) == 0.0 || leer(&yo, o.vive) == 0.0 {
@@ -1374,6 +1405,8 @@ fn vivir(
                 }
             }
         }
+        escena.paso = paso;
+        poner(&mut e.memoria.globales, c.paso, [paso]);
         let visto = se_ve(colocado(&yo).translation, 1.5, 1.6);
         poner(&mut yo, o.se_ve, [f32::from(u8::from(visto))]);
         if let Some(p) = ver.filter(|_| visto && leer(&yo, o.vive) != 0.0) {
@@ -1382,7 +1415,7 @@ fn vivir(
             p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[]);
         }
         if let Some(x) = e.efectos.get_mut(i) {
-            x.yo = yo;
+            (x.yo, x.nuevo) = (yo, nuevo);
         }
     }
 
@@ -1519,7 +1552,7 @@ fn vivir(
     for i in 0..e.efectos.len() {
         let Some(x) = e.efectos.get_mut(i).filter(|x| leer(&x.yo, o.se_ve) != 0.0) else { continue };
         let Some([.., Some(p)]) = g.efecto(x.tipo) else { continue };
-        let (dueno, forma, mut yo) = (x.dueno, x.forma.clone(), std::mem::take(&mut x.yo));
+        let (tipo, dueno, forma, mut yo) = (x.tipo, x.dueno, x.forma.clone(), std::mem::take(&mut x.yo));
         for (i, v) in [(c.corre, -1.0), (c.sombreada, 1.0)] {
             poner(&mut e.memoria.globales, i, [v]);
         }
@@ -1527,7 +1560,7 @@ fn vivir(
         p.correr(&mut escena, &mut e.memoria, &mut yo, de, &[]);
         let hechas = std::mem::take(&mut escena.pasadas);
         if let Some(f) = forma.filter(|_| !hechas.is_empty()) {
-            pedidos.push((f.clone(), colocado(&yo), f.momento(&yo), hechas));
+            pedidos.push((f.clone(), en_mano(tipo, dueno).unwrap_or_else(|| colocado(&yo)), f.momento(&yo), hechas));
         }
         if let Some(x) = e.efectos.get_mut(i) {
             x.yo = yo;

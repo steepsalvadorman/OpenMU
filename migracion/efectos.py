@@ -631,6 +631,13 @@ class Traductor:
         return [op, a, b]
 
     def asignar(self, e):
+        # La accion que se le pone a un modelo antes de mirar su pose no es la de nadie.
+        if e[2][0] == "." and e[2][2] == "CurrentAction" and self.poses:
+            try:
+                if isinstance(self.cosa(e[2][1]), Modelo):
+                    return 0
+            except NoSe:
+                pass
         op, destino, valor = e[1], e[2], e[3]
         if destino[0] == "id" and op == "=":
             # Un puntero que pasa a senalar a otro: desde aqui se llama asi a otra cosa.
@@ -990,6 +997,13 @@ class Traductor:
         if not self.poses or a[0] != ["id", "BoneTransform"]:
             return 0
         cuadro = self.val(a[1])
+        # Un efecto tambien mira los de su dueno.
+        try:
+            q = self.cosa(a[4][1]) if a[4][0] == "." else None
+        except NoSe:
+            q = None
+        if isinstance(q, Obj) and q.ambito == DUENO:
+            return ["pose", cuadro, 2]
         # El de ahora ya lo tienen sus huesos.
         return ["pose", -1.0 if cuadro == Lugar(YO, *OBJETO["AnimationFrame"]).leer() else cuadro]
 
@@ -1614,6 +1628,7 @@ def efectos():
             T = Traductor(tipo=t, mundo=Lugar(GLOBAL, *GLOBALES["Mundo"]).leer())
             T.efecto = True
             T.dudas = int(que not in (1, 2))
+            T.poses = que == 1
             T.archivo.append(archivo)
             T.sabidas |= {"o": Obj(YO, "OBJECT"), "effect": Obj(YO, "OBJECT"), "Owner": Obj(DUENO, "OBJECT"), "Type": t, "out": 0, "isSkill": 0, "bRenderBlendMesh": 0}
             a = []
@@ -2226,7 +2241,7 @@ if __name__ == "__main__":
     figuras = {t: a for t, a in modelos().items() if t in con_modelo or t in figuras_de_mapa or t == CTES["MODEL_WEBZEN_MARK"]}
     print("modelos", len(figuras), file=sys.stderr)
     usadas = {t: a for t, a in texturas().items()}
-    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0), ("rastro", "BITMAP_BLUR", 0), ("rastro_ancho", "BITMAP_BLUR2", 0), ("lava", "BITMAP_LAVA", 0))}
+    tipos = {n: CTES[t] + mas for n, t, mas in (("rayo", "BITMAP_JOINT_THUNDER", 0), ("rayo_alto", "BITMAP_JOINT_THUNDER", 1), ("fuerza", "BITMAP_JOINT_FORCE", 0), ("llamarada", "BITMAP_FLARE_FORCE", 0), ("gota", "BITMAP_RAIN", 0), ("chispa", "BITMAP_FIRE_SNUFF", 0), ("cinta", "MODEL_SPEARSKILL", 0), ("energia", "BITMAP_JOINT_ENERGY", 0), ("resplandor", "BITMAP_LIGHT", 0), ("cifras", "BITMAP_FONT", 1), ("jugador", "MODEL_PLAYER", 0), ("objeto", "MODEL_ITEM", 0), ("circulo", "MODEL_MAGIC_CIRCLE1", 0), ("invocacion", "BITMAP_LIGHTNING", 1), ("insignia", "MODEL_WEBZEN_MARK", 0), ("empunado", "MODEL_EFFECT_FLAME_STRIKE", 0), ("rastro", "BITMAP_BLUR", 0), ("rastro_ancho", "BITMAP_BLUR2", 0), ("lava", "BITMAP_LAVA", 0))}
     salida = {"tipos": tipos, "campos": {"particula": {k: v[0] for k, v in PARTICULA.items()}, "objeto": {k: v[0] for k, v in OBJETO.items()}, "estela": {k: v[0] for k, v in ESTELA.items()}, "persona": {k: v[0] for k, v in PERSONA.items()}}, "tamano": {"particula": max(v[0] + math.prod(v[2]) for v in PARTICULA.values()), "objeto": max(v[0] + math.prod(v[2]) for v in OBJETO.values()), "estela": max(v[0] + math.prod(v[2]) for v in ESTELA.values()), "persona": max(v[0] + math.prod(v[2]) for v in PERSONA.values())},
               "globales": {k: v[0] for k, v in GLOBALES.items() if "'" not in k}, "iniciales": INICIALES, "texturas": usadas, "particulas": p, "mapas": mapas, "clima": climas, "velos": velos, "propias": propias, "dibujos": mallas, "monstruos": bichos, "especies": especies(), "aparecen": aparecen, "estelas": colas, "puestos": puestos, "efectos": con_modelo, "habilidades": hechizos, "jugador": suyo, "mejoras": puestas, "prendas": lleva, "monturas": monturas(), "adornos": adornos(), "velocidades": lentas, "clases": clases(), "trozos": trozos, "modelos": figuras, "programas": PROGRAMAS}
     SALIDA.write_text(json.dumps(salida, separators=(",", ":")), encoding="utf-8")

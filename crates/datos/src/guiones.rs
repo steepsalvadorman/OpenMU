@@ -54,7 +54,7 @@ pub trait Juego {
     }
     fn borra_particulas(&mut self, _tipo: i32) {}
     /// Mira como estan los huesos en otro fotograma de la accion; en uno negativo, como estan ahora.
-    fn pose(&mut self, _cuadro: f32) {}
+    fn pose(&mut self, _cuadro: f32, _del_dueno: bool) {}
     fn hueso_en_pose(&self, n: i32, p: [f32; 3]) -> Option<[f32; 3]> {
         self.hueso(n, p, false)
     }
@@ -327,7 +327,7 @@ enum E {
     BorraEstela(Box<E>, De, Box<E>),
     BuscaEstela(Box<E>, De, Box<E>),
     BorraParticulas(Box<E>),
-    Pose(Box<E>),
+    Pose(Box<E>, bool),
     HuesoEnPose(Box<E>, Option<Sitio>, Sitio),
     Ritmo,
     Rastro(Box<(bool, De, [Sitio; 3], [E; 4], bool)>),
@@ -582,7 +582,7 @@ fn expresion(v: &Value) -> Option<E> {
         "borrae" => E::BorraEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "buscae" => E::BuscaEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "borrap" => E::BorraParticulas(caja(arg(1)?)?),
-        "pose" => E::Pose(caja(arg(1)?)?),
+        "pose" => E::Pose(caja(arg(1)?)?, arg(2).is_some()),
         "huesop" => E::HuesoEnPose(caja(arg(1)?)?, arg(2).and_then(sitio), sitio(arg(3)?)?),
         "ritmo" => E::Ritmo,
         "mancha" => E::Rastro(Box::new((
@@ -1014,9 +1014,9 @@ impl<J: Juego> Maquina<'_, J> {
                 let (t, s) = (self.val(t).i(), self.val(s).i());
                 N::I(i32::from(self.juego.busca_estela(t, *de, s)))
             }
-            E::Pose(c) => {
+            E::Pose(c, del_dueno) => {
                 let c = self.val(c).f();
-                self.juego.pose(c);
+                self.juego.pose(c, *del_dueno);
                 CERO
             }
             E::HuesoEnPose(n, desde, a) => {
@@ -1390,6 +1390,8 @@ pub struct Tipos {
     pub invocacion: i32,
     /// El emblema que llevan sobre la cabeza los maestros del juego.
     pub insignia: i32,
+    /// El arma de fuego que va en la mano de quien la lanza.
+    pub empunado: i32,
     /// Las imagenes de los rastros de las armas: la primera de una fila, la ancha y la de lava.
     pub rastro: i32,
     pub rastro_ancho: i32,

@@ -131,6 +131,10 @@ fn alcance(a: &Aspecto, objetos: &Objetos) -> f32 {
 fn gesticular(mut commands: Commands, mut sueltos: ResMut<crate::efectos::Sueltos>, mut actores: Query<(&mut Gesto, Option<&mut Huesos>), Without<Muerto>>) {
     for (e, accion, velocidad) in sueltos.gestos.drain(..) {
         if let Ok((mut g, h)) = actores.get_mut(e) {
+            // `SetAction` no hace nada si ya esta en ella: algunos ataques la piden en cada fotograma.
+            if g.accion == accion && !g.repite && h.as_ref().is_some_and(|h| !h.termino()) {
+                continue;
+            }
             golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad);
         }
     }
