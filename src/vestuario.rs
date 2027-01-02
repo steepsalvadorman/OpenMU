@@ -191,7 +191,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         .zip(ROPA)
         .map(|(p, parte)| p.as_ref().and_then(modelo).unwrap_or_else(|| cuerpo(parte, c, grado)))
         .collect();
-    let lustres = a.ropa.iter().map(|p| p.as_ref().map(lustre)).collect();
+    let mut lustres: Vec<_> = a.ropa.iter().map(|p| p.as_ref().map(lustre)).collect();
     // Estos cascos dejan ver la cara.
     if a.ropa.first().copied().flatten().is_some_and(|h| h.grupo == 7 && matches!(h.numero, 0 | 2 | 10..=13 | 63 | 65 | 68 | 70)) {
         piezas.push(cuerpo("Helm", c, grado));
@@ -204,6 +204,18 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         }
     }
     for (i, arma) in a.armas.iter().enumerate() {
+        // Los guantes del luchador son una prenda mas, distinta en cada mano.
+        if let Some(g) = arma.as_ref().filter(|p| p.grupo == 0 && (32..=35).contains(&p.numero)) {
+            let (mano, n) = (if i == 0 { 'R' } else { 'L' }, g.numero + 1);
+            lustres.resize(piezas.len(), None);
+            piezas.push(if g.numero == 35 { format!("Item/Sword{n}{mano}.glb") } else { format!("Item/Sword{mano}{n}.glb") });
+            lustres.push(Some(lustre(g)));
+            if g.numero == 35 {
+                let (hueso, giro) = if i == 0 { (28, 80.0) } else { (37, 100.0) };
+                colgados.push(Colgado { archivo: "Item/sword36wing.glb".into(), hueso, papel: None, dentro: Quat::IDENTITY, lugar: lugar([giro, 10.0, -75.0], [15.0, -5.0, 0.0]), accion: 0, velocidad: 0.25 * CUADROS, lustre: None, mano: None });
+            }
+            continue;
+        }
         let Some((arma, archivo)) = arma.as_ref().and_then(|p| Some((p, modelo(p)?))) else { continue };
         let objeto = objetos.objeto(arma.grupo, arma.numero);
         if objeto.is_some_and(|o| o.es("summonerBook")) {

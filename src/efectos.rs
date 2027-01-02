@@ -118,9 +118,9 @@ fn iluminar_suelo(luz: Option<Res<crate::mapas::LuzSuelo>>, mut vivas: ResMut<Lu
 
 /// Las formas de mezclarse del original, con sus numeros (`Blend`).
 /// Lo que no se mezcla con nada y tapa lo de detras.
-const SOLIDO: u8 = 2;
-const RECORTE: u8 = 3;
-const SUMA: u8 = 4;
+pub const SOLIDO: u8 = 2;
+pub const RECORTE: u8 = 3;
+pub const SUMA: u8 = 4;
 const RESTA: u8 = 5;
 const SUAVE: u8 = 6;
 /// Se suma a la mezcla de lo que tapa la pantalla, para que vaya en su propia malla.
@@ -129,21 +129,23 @@ const VELO: u8 = 16;
 const DELANTE: u8 = 32;
 /// Lo tendido sobre el suelo: fuera de su textura no hay nada.
 const CALCA: u8 = 64;
+/// Lo que forma parte de un cuerpo, como las capas: va con el, antes que las luces, y tapa lo de detras si no es luz.
+pub const ESCRIBE: u8 = 128;
 
 /// Un cuadro con su textura y el color de cada vertice, mezclado como pida.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
 #[bind_group_data(Mezcla)]
-struct Chispero {
+pub struct Chispero {
     #[texture(0)]
     #[sampler(1)]
-    textura: Handle<Image>,
-    mezcla: u8,
-    al_final: bool,
+    pub textura: Handle<Image>,
+    pub mezcla: u8,
+    pub al_final: bool,
 }
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Mezcla(u8);
+pub struct Mezcla(u8);
 
 impl From<&Chispero> for Mezcla {
     fn from(c: &Chispero) -> Self {
@@ -162,6 +164,8 @@ impl Material for Chispero {
     fn depth_bias(&self) -> f32 {
         if self.al_final {
             20_000.0
+        } else if self.mezcla & ESCRIBE != 0 {
+            if self.mezcla % VELO == SUMA { 1_000.0 } else { 900.0 }
         } else if self.mezcla == SOLIDO {
             5_000.0
         } else {
@@ -175,13 +179,13 @@ impl Material for Chispero {
         false
     }
     fn specialize(_: &MaterialPipeline, d: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, clave: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
-        d.primitive.cull_mode = (clave.bind_group_data.0 == SOLIDO).then_some(Face::Back);
+        d.primitive.cull_mode = (clave.bind_group_data.0 % VELO == SOLIDO).then_some(Face::Back);
         if let Some(p) = &mut d.depth_stencil {
             p.bias = default();
             if clave.bind_group_data.0 & DELANTE != 0 {
                 p.depth_compare = Some(CompareFunction::Always);
             }
-            if clave.bind_group_data.0 == SOLIDO {
+            if clave.bind_group_data.0 == SOLIDO || clave.bind_group_data.0 & ESCRIBE != 0 && clave.bind_group_data.0 % VELO != SUMA {
                 p.depth_write_enabled = Some(true);
             }
         }
@@ -350,8 +354,8 @@ struct Estela {
 
 /// Una textura de efecto, ya leida.
 #[derive(Clone)]
-struct Dibujada {
-    imagen: Handle<Image>,
+pub struct Dibujada {
+    pub imagen: Handle<Image>,
     tamano: [f32; 2],
     /// Las que no llevan transparencia suman luz.
     suma: bool,
@@ -651,7 +655,7 @@ impl Juego for Escena<'_> {
 }
 
 /// Un lugar del motor en los ejes del MU.
-fn en_mu(v: Vec3) -> [f32; 3] {
+pub fn en_mu(v: Vec3) -> [f32; 3] {
     [v.x / U, -v.z / U, v.y / U]
 }
 
@@ -770,7 +774,7 @@ impl Efectos {
     }
 }
 
-fn abrir(ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Dibujada> {
+pub fn abrir(ruta: &Path, imagenes: &mut Assets<Image>) -> Option<Dibujada> {
     let ruta = mu_datos::hallar(ruta)?;
     let t = Textura::leer(&ruta).inspect_err(|e| warn!("{e}")).ok()?;
     let tamano = [t.ancho as f32, t.alto as f32];

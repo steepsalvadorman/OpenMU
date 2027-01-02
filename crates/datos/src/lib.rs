@@ -20,6 +20,7 @@ pub mod monstruos;
 pub mod objetos;
 pub mod reglas;
 pub mod sonidos;
+pub mod tela;
 pub mod textura;
 
 pub use archivo::{Error, hallar, hallar_en};

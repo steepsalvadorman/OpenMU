@@ -248,15 +248,6 @@ pub enum Donde {
     Numero(usize),
 }
 
-/// Relampagos que saltan de vez en cuando sobre unos huesos.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Rayos {
-    pub donde: Vec<Donde>,
-    /// Lo probable que es que salte uno en cada hueso, en cada fotograma del original.
-    pub probable: f32,
-    pub color: [f32; 3],
-}
-
 /// Una luz que mira a la camara y se suma a lo de detras.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Destello {
@@ -343,17 +334,6 @@ impl Estilos {
             })
         };
         e.on_bones.iter().filter_map(uno).collect()
-    }
-
-    /// Los relampagos de un efecto.
-    pub fn rayos(&self, efecto: &str) -> Option<Rayos> {
-        self.efectos.get(efecto)?.on_bones.iter().find_map(|d| {
-            let juntos = d.get("together")?.as_object()?;
-            let uno = d.get("things")?.as_array()?.iter().filter_map(Value::as_object).find(|t| t.get("effect").is_some_and(|e| e == "fenrirThunder"))?;
-            let veces = |m: &Map<String, Value>| m.get("chance").and_then(|c| c.get("oneIn")).and_then(Value::as_f64).unwrap_or(1.0).max(1.0);
-            let color = luz(uno.get("color")?)?.map(|n| n.en(0.0));
-            Some(Rayos { donde: huesos(juntos), probable: (1.0 / (veces(juntos) * veces(uno))) as f32, color })
-        })
     }
 
     /// El estilo de un modelo, con sus valores propios (`renderStyleValues`).

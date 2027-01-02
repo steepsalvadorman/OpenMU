@@ -1729,6 +1729,64 @@ def jugador():
     return guardar(a, T.tope)
 
 
+def de_los_datos():
+    """{modelo: programa en C++} con las particulas, las estelas y los efectos que `Effects.json` pone en los huesos de un
+    objeto. Sus resplandores los dibuja el juego por su cuenta."""
+    codigo = {}
+    for f in ("EffectTypes", "JointTypes"):
+        codigo |= {t["name"]: t["code"] for t in json.loads((DATOS / f"Effects/{f}.json").read_text(encoding="utf-8-sig"))["types"]}
+    aspectos = {e["name"]: e for e in json.loads((DATOS / "Effects/Effects.json").read_text(encoding="utf-8-sig"))["looks"]}
+
+    def numero(v, sin="1.f"):
+        if v is None:
+            return sin
+        if isinstance(v, (int, float)):
+            return f"{float(v)}f"
+        if v["shape"] != "wave":
+            raise ValueError(v["shape"])
+        medio, mitad = (v["from"] + v["to"]) / 2, (v["to"] - v["from"]) / 2
+        return f"(sinf(WorldTime * {2 * math.pi / v['seconds'] / 1000:.8f}f) * {mitad:.6f}f + {medio:.6f}f)"
+
+    def toca(x):
+        c = x.get("chance")
+        return "true" if not c else f"Random::Rand() % {c['oneIn']} == 0" if c.get("draw") == "plain" else f"rand_fps_check({c['oneIn']})"
+
+    def cosas(l):
+        r = ""
+        for t in l:
+            clase = next(k for k in ("particle", "joint", "effect") if k in t)
+            tipo, sub, escala = codigo.get(t[clase]) or "BITMAP_" + re.sub("([A-Z])", r"_\1", t[clase]).upper(), t.get("subType", 0), numero(t.get("scale"))
+            color = t.get("color")
+            r += f"if ({toca(t)}) {{ Vector({', '.join(numero(x) for x in color or [1, 1, 1])}, Light); "
+            de, a = ("Target", "Position") if t.get("reversed") else ("Position", "Target")
+            r += {"particle": f"CreateParticle({tipo}, Position, o->Angle, Light, {sub}, {escala});",
+                  "joint": f"CreateJoint({tipo}, {de}, {a}, o->Angle, {sub}, Object, {escala}{', -1, 0, 0, -1, Light' if color else ''});",
+                  "effect": f"CreateEffect({tipo}, Position, o->Angle, Light, {sub}, Object);"}[clase] + "}"
+        return r
+
+    r = {}
+    for archivo in sorted((DATOS / "Items/Models").glob("Group*.json")):
+        grupo = int(archivo.name[5:7])
+        for m in json.loads(archivo.read_text(encoding="utf-8-sig"))["models"]:
+            sitios = [s for s in aspectos.get(m.get("effect"), {}).get("onBones", []) if "sprite" not in s]
+            if not sitios:
+                continue
+            b = (DATOS / m["file"].removeprefix("Data/")).read_bytes()
+            j = json.loads(b[20:20 + int.from_bytes(b[12:16], "little")])
+            nombres = [j["nodes"][n].get("name") for n in j["skins"][0]["joints"]]
+            hueso = lambda h: h if isinstance(h, int) else nombres.index(h)
+            t = ""
+            for s in sitios:
+                juntos = s.get("together", s)
+                lista = cosas(s["things"] if "things" in s else [{k: v for k, v in s.items() if k != "chance"}])
+                una = juntos.get("chance", {}).get("per") == "once"
+                dentro = "".join(f"b->TransformPosition(bones[{hueso(d)}], p, Position, true); b->TransformPosition(bones[{hueso(a)}], p, Target, true); {'{' if una else f'if ({toca(juntos)}) {{'} {lista} }}"
+                                 for d, a in [*((h, h) for h in juntos.get("bones", [])), *juntos.get("between", [])])
+                t += f"if ({toca(juntos)}) {{ {dentro} }}" if una else dentro
+            r[CTES["MODEL_ITEM"] + grupo * CTES["MAX_ITEM_INDEX"] + m["number"]] = "vec3_t Target; " + t
+    return r
+
+
 def prendas():
     """{modelo: [lo que suelta puesto, lo que brilla en la mano]}. Lo ejecuta quien lo lleva; la prenda es su dueno."""
     def conmuta(nombre, sobre):
@@ -1737,10 +1795,10 @@ def prendas():
     casos = [{v for x in s[2][1] if x[0] == "case" and x[1] and (v := cte(x[1])) is not None} for s in (conmuta("SpawnLinkedPartEffects", ["id", "Type"]), conmuta("SpawnHeldWeaponGlow", [".", ["id", "w"], "Type"]))]
     puesta = [*cpp.analizar("vec3_t p; vec3_t Position; vec3_t Light; Vector(0.f, 0.f, 0.f, p); VectorCopy(o->Position, Position); float Luminosity = (float)(Random::Rand() % 30 + 70) * 0.005f;"), conmuta("SpawnLinkedPartEffects", ["id", "Type"])]
     brilla = cpp.analizar("SpawnHeldWeaponGlow(c, w, weaponBones, (float)(Random::Rand() % 30 + 70) * 0.01f);")
-    r = {}
-    for t in sorted(casos[0] | casos[1]):
+    r, datos = {}, de_los_datos()
+    for t in sorted(casos[0] | casos[1] | set(datos)):
         ps = []
-        for cuerpo, hay in ((puesta, t in casos[0]), (brilla, t in casos[1])):
+        for cuerpo, hay in (([*puesta, *cpp.analizar(datos.get(t, ""))], t in casos[0] or t in datos), (brilla, t in casos[1])):
             T, a = de_jugador(), []
             huesos = HuesosPrenda()
             T.sabidas |= {"Type": t, "Object": Obj(DUENO, "OBJECT"), "bones": huesos, "weaponBones": huesos, "w": Armas(Lugar(QUIEN, *PERSONA["Mano"]).leer(), t)}
@@ -1770,8 +1828,8 @@ def monturas():
 
 
 def adornos():
-    """{archivo: modelo} de lo que lleva encima la ropa de nivel 15."""
-    return {f"Item/class15_{k.removeprefix('MODEL_15GRADE_ARMOR_OBJ_').lower()}.glb": v for k, v in CTES.items() if k.startswith("MODEL_15GRADE_ARMOR_OBJ_")}
+    """{archivo: modelo} de lo que lleva encima la ropa de nivel 15, y el ala de los guantes del fenix."""
+    return {f"Item/class15_{k.removeprefix('MODEL_15GRADE_ARMOR_OBJ_').lower()}.glb": v for k, v in CTES.items() if k.startswith("MODEL_15GRADE_ARMOR_OBJ_")} | {"Item/sword36wing.glb": CTES["MODEL_SWORD_35_WING"]}
 
 
 def mejoras():

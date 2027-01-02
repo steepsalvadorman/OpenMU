@@ -14,8 +14,7 @@ use bevy::{
     shader::{ShaderRef, load_shader_library},
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Luz, Malla, Mallas, Numero, Rayos, Tipo}, figura::Postura, guiones::guiones, textura::Marcas};
-use std::f32::consts::TAU;
+use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Luz, Malla, Mallas, Numero, Tipo}, figura::Postura, guiones::guiones, textura::Marcas};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
 /// Lo que tarda en pasar de una accion a otra.
@@ -306,55 +305,6 @@ impl Materia {
     }
 }
 
-/// Los huesos donde saltan relampagos.
-#[derive(Component)]
-struct Tormenta {
-    huesos: Vec<Entity>,
-    probable: f32,
-}
-
-/// Lo que le queda a un relampago.
-#[derive(Component)]
-struct Fugaz(f32);
-
-const RELAMPAGO: &str = "Effect/lightning_type01.glb";
-
-/// Cada fotograma del original puede saltar uno en cada hueso, y se apaga en cuatro.
-fn tronar(mut commands: Commands, tiempo: Res<Time>, mut reloj: Local<f32>, mut semilla: Local<u32>, tormentas: Query<(&Tormenta, &InheritedVisibility)>, mut vivos: Query<(Entity, &mut Fugaz)>) {
-    for (e, mut f) in &mut vivos {
-        f.0 -= tiempo.delta_secs();
-        if f.0 <= 0.0 {
-            commands.entity(e).try_despawn();
-        }
-    }
-    *reloj += tiempo.delta_secs();
-    if *reloj < 0.04 {
-        return;
-    }
-    *reloj = reloj.rem_euclid(0.04);
-    let mut azar = || {
-        *semilla = semilla.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (*semilla >> 8) as f32 / (1 << 24) as f32
-    };
-    for (t, visible) in &tormentas {
-        for h in t.huesos.iter().filter(|_| visible.get()) {
-            if azar() >= t.probable {
-                continue;
-            }
-            let giro = Quat::from_euler(EulerRot::XYZ, azar() * TAU, azar() * TAU, azar() * TAU);
-            let sitio = Vec3::new(azar(), azar(), azar()) * 40.0 - 20.0;
-            commands.spawn((
-                Fugaz(0.18),
-                Figurante { esqueleto: RELAMPAGO.to_owned(), sombra: Sombra::Ninguna, ..default() },
-                Gesto { velocidad: 0.0, ..default() },
-                Transform { translation: sitio, rotation: giro, scale: Vec3::splat(0.3 + azar() * 0.2) },
-                Visibility::default(),
-                ChildOf(*h),
-            ));
-        }
-    }
-}
-
 #[derive(Clone)]
 struct Parte {
     malla: Handle<Mesh>,
@@ -512,8 +462,6 @@ pub struct Figuras {
     /// El cuadrado de todos los destellos, y el material de cada uno.
     cuadrado: Option<Handle<Mesh>>,
     luces: HashMap<(String, usize), Materia>,
-    /// Los relampagos de cada archivo.
-    rayos: HashMap<String, Rayos>,
     /// Las partes de cada archivo con cada brillo.
     con_brillo: HashMap<(String, Lustre), Arc<Vec<Parte>>>,
 }
@@ -886,14 +834,6 @@ fn montar(
                 material.poner(&mut e);
             }
         }
-        if let Some(r) = figuras.rayos.get(archivo_de(&f.esqueleto)).filter(|_| f.capa.is_none()) {
-            let hueso = |d: &Donde| match d {
-                Donde::Origen => Some(raiz),
-                Donde::Numero(n) => juntas.get(*n).copied(),
-                Donde::Nombre(n) => cuerpo.figura.huesos.iter().position(|h| h.nombre.eq_ignore_ascii_case(n)).and_then(|i| juntas.get(i)).copied(),
-            };
-            commands.entity(raiz).insert(Tormenta { huesos: r.donde.iter().filter_map(hueso).collect(), probable: r.probable });
-        }
         // Algunos objetos esconden una malla, segun su nivel.
         let oculta = f.oculta.as_deref().or_else(|| catalogos.objetos.oculta(f.lustre?));
         for (i, l) in std::iter::once(Some(&cuerpo)).chain(piezas.iter().map(Option::as_ref)).enumerate() {
@@ -1158,21 +1098,20 @@ impl Plugin for FigurasPlugin {
         // Un estilo manda sobre un efecto: va despues.
         let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
         let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
-        let rayos: HashMap<String, Rayos> = catalogos.objetos.con_efecto().filter_map(|(a, e, _)| Some((a.to_owned(), estilos.rayos(e)?))).collect();
-        // Los adornos de la ropa de nivel 15, y los relampagos.
+        // Los adornos de la ropa de nivel 15.
         let adorno = estilos.de("grade15Decoration", &serde_json::Map::new());
+        let fenix = estilos.de("phoenixSoulStar", &serde_json::Map::new());
+        let guantes = ["Item/sword36wing.glb", "Item/Sword36L.glb", "Item/Sword36R.glb"].into_iter().filter_map(move |a| Some((a.to_owned(), fenix.clone()?)));
         let adornos = crate::vestuario::ADORNOS.iter().flat_map(|(_, l)| l.iter()).filter_map(|(a, ..)| Some(((*a).to_owned(), adorno.clone()?)));
-        let color = rayos.values().next().map_or([1.0; 3], |r| r.color);
-        let relampago = (RELAMPAGO.to_owned(), Estilo { capas: vec![Capa { suma: true, luz: color.map(Numero::Fijo), ..Capa::simple(Tipo::Textura) }] });
-        let estilos = de_efectos.chain(adornos).chain([relampago]).chain(de_monstruos).chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
-        app.insert_resource(Figuras { datos, variantes, indice, archivos: HashMap::new(), texturas: HashMap::new(), dibujos: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), rayos, con_brillo: HashMap::new() })
+        let estilos = de_efectos.chain(adornos).chain(guantes).chain(de_monstruos).chain(de_objetos).chain(monturas).map(|(a, e)| (a, Arc::new(e))).collect();
+        app.insert_resource(Figuras { datos, variantes, indice, archivos: HashMap::new(), texturas: HashMap::new(), dibujos: HashMap::new(), estilos, destellos, cuadrado: None, luces: HashMap::new(), con_brillo: HashMap::new() })
             .insert_resource(Negra(Handle::default()))
             .add_plugins((MaterialPlugin::<MaterialReflejo>::default(), MaterialPlugin::<MaterialCuerpo>::default(), MaterialPlugin::<MaterialSombra>::default()))
             .add_systems(Update, bordear.run_if(resource_exists_and_changed::<crate::nombres::Senalado>))
             .add_systems(Update, alumbrar.run_if(resource_exists_and_changed::<crate::mapas::LuzSuelo>))
             .init_resource::<Vivos>()
             .add_systems(PreUpdate, terminar)
-            .add_systems(Update, (latir, tronar))
+            .add_systems(Update, latir)
             .add_systems(PostUpdate, mirar.after(TransformSystems::Propagate).before(VisibilitySystems::CheckVisibility))
             .add_systems(PostUpdate, (montar, animar).chain().before(TransformSystems::Propagate));
     }
