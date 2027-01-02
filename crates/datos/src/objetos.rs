@@ -145,6 +145,8 @@ pub struct Objeto {
     pub sellable: Option<bool>,
     pub repairable: Option<bool>,
     pub tradable: Option<bool>,
+    /// Varios cuentan como un monton en una mezcla.
+    pub mix_stackable: bool,
     pub storable: Option<bool>,
     pub droppable: Option<bool>,
     pub droppable_while_rented: Option<bool>,

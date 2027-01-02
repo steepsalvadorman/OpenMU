@@ -9,6 +9,7 @@ use crate::{
 mod calculo;
 mod mascota;
 mod etiqueta;
+pub mod mezclas;
 mod precio;
 mod trabas;
 pub use calculo::{Calculo, Equipo};

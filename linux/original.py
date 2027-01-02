@@ -47,7 +47,7 @@ def abrir(idioma="en", medida="1024x768"):
     ini.write_text(texto, encoding="utf-8")
     entorno = dict(os.environ, MU_CONTROL_SOCKET=str(CANAL), MU_CONFIG_PATH=str(ini))
     with open(CARPETA / "salida.log", "wb") as f:
-        subprocess.Popen(["./Main", "/u127.0.0.1", "/p44406"], cwd=CLIENTE, env=entorno, stdout=f, stderr=f, stdin=subprocess.DEVNULL, start_new_session=True)
+        subprocess.Popen(["bash", str(AQUI / "linux/oculto.sh"), "./Main", "/u127.0.0.1", "/p44406"], cwd=CLIENTE, env=entorno, stdout=f, stderr=f, stdin=subprocess.DEVNULL, start_new_session=True)
     for _ in range(120):
         time.sleep(0.5)
         try:

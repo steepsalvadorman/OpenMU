@@ -11,7 +11,7 @@ use crate::{
     ventanas::fuente,
 };
 use bevy::{ecs::system::SystemParam, prelude::*, text::LineHeight, ui::UiSystems, window::PrimaryWindow};
-use mu_datos::{Detalles, detalle::{Calculo, Consulta, Ejemplar, Linea, Portador, Tono, Trato, con_comas}};
+use mu_datos::{detalle::mezclas::{Clase, Estado, Mezclas, Receta}, Detalles, detalle::{Calculo, Consulta, Ejemplar, Linea, Portador, Tono, Trato, con_comas}};
 use mu_red::Objeto;
 
 /// Las medidas del original, en sus 640 puntos de ancho: la letra, el alto de una linea, lo que avanza y un espacio.
@@ -27,7 +27,7 @@ const CASILLA: f32 = 20.0;
 pub struct Detalle(Vec2);
 
 #[derive(Resource)]
-struct Tablas(Detalles);
+struct Tablas(Detalles, Mezclas);
 
 pub struct DetallePlugin;
 
@@ -38,7 +38,11 @@ impl Plugin for DetallePlugin {
             error!("{e}");
             Detalles::default()
         });
-        app.insert_resource(Tablas(tablas)).add_observer(mirar)
+        let mezclas = Mezclas::cargar(datos).unwrap_or_else(|e| {
+            error!("{e}");
+            Mezclas::default()
+        });
+        app.insert_resource(Tablas(tablas, mezclas)).add_observer(mirar)
             .add_systems(Update, (ordenes, mascotas.run_if(resource_exists::<Red>)).run_if(in_state(Fase::Mundo)))
             .add_systems(PostUpdate, colocar.after(UiSystems::Layout));
     }
@@ -198,6 +202,39 @@ impl Contador<'_, '_> {
     /// Lo que vale un objeto.
     pub fn valor(&self, o: &Objeto, para: Trato) -> i64 {
         self.catalogos.objetos.objeto(o.grupo, o.numero).map_or(0, |t| self.con_consulta(false, |c| self.tablas.0.precio(&ejemplar(o), t, para, c)))
+    }
+
+    fn puesto_en_la_mezcla(&self) -> Vec<Ejemplar> {
+        self.bolsa.ver(Almacen::Mezcla).values().map(ejemplar).collect()
+    }
+
+    /// Que sale de lo que hay puesto en la mezcla, y que le falta.
+    pub fn mezcla(&self, clase: Clase) -> Estado {
+        self.con_consulta(false, |c| self.tablas.1.estado(clase, &self.tablas.0, &self.puesto_en_la_mezcla(), c))
+    }
+
+    pub fn entra_en_la_mezcla(&self, clase: Clase, o: &Objeto) -> bool {
+        self.con_consulta(false, |c| self.tablas.1.admite(clase, &self.tablas.0, &self.puesto_en_la_mezcla(), &ejemplar(o), c))
+    }
+
+    pub fn clase_de_mezcla(&self) -> Clase {
+        self.bolsa.clase_de_mezcla()
+    }
+
+    pub fn receta(&self, clase: Clase, id: u16) -> Option<&Receta> {
+        self.tablas.1.de(clase, id)
+    }
+
+    pub fn engarces(&self, l: &[u8]) -> Vec<String> {
+        self.con_consulta(false, |c| self.tablas.0.lista_de_engarces(l, c))
+    }
+
+    /// Lo que cuesta curar a una mascota del senor oscuro: nada si esta sana, y `None` si no se lleva puesta.
+    pub fn curar(&self, hueco: u8, numero: u16) -> Option<i64> {
+        let o = self.bolsa.mochila.get(&hueco).filter(|o| (o.grupo, o.numero) == (13, numero))?;
+        let t = self.catalogos.objetos.objeto(13, numero)?;
+        let nivel = self.bolsa.mascotas.get(&(Almacen::Mochila, hueco)).map_or(1, |m| m.nivel);
+        Some(Detalles::curar(&ejemplar(o), t, Detalles::precio_de_mascota(numero, nivel, Trato::Comprar)))
     }
 
     /// Lo que costaria repararlo todo, lo puesto y lo guardado.

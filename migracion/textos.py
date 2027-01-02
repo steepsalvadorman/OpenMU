@@ -58,8 +58,8 @@ def del_juego():
 
 def sueltos(conocidos):
     """Los nombres de frases que se eligen de una lista o de una condicion antes de llegar a txt()."""
-    for f in (AQUI.parent / "src").rglob("*.rs"):
-        yield from (n for n in re.findall(r'"([A-Z]\w{2,})"', f.read_text()) if n in conocidos)
+    for f in [*(AQUI.parent / "src").rglob("*.rs"), *(AQUI.parent / "crates/datos/src").rglob("*.rs")]:
+        yield from (n for n in re.findall(r'"([A-Z_]\w{2,})"', f.read_text()) if n in conocidos)
 
 
 def leer(idioma):

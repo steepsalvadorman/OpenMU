@@ -42,7 +42,7 @@ for _ in range(20):
     ident = l[0]["id"]
     o(cmd="click-ui", **l[0]["pixel"])
     time.sleep(2)
-    if {"npc_shop", "storage", "mix", "npc_quest"} & set(o(cmd="ui").get("windows", [])):
+    if {"npc_shop", "storage", "mix", "npc_quest", "message_box", "mix_inventory", "generic_menu_dialog"} & set(o(cmd="ui").get("windows", [])):
         break
 if raton:
     px, py = map(int, raton.split(","))

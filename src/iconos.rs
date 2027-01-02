@@ -37,7 +37,14 @@ pub struct Dibujo {
     #[sampler(1)]
     imagen: Handle<Image>,
     #[uniform(2)]
-    opacidad: f32,
+    tinte: Vec4,
+}
+
+impl Dibujo {
+    /// Una imagen que solo suma luz, de ese color.
+    pub fn luz(imagen: Handle<Image>, color: [f32; 3]) -> Self {
+        Self { imagen, tinte: Vec3::from(color).extend(0.0) }
+    }
 }
 
 impl UiMaterial for Dibujo {
@@ -90,7 +97,7 @@ impl Iconos<'_> {
             let mut i = Image::new_fill(tamano, TextureDimension::D2, &[0; 4], TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::all());
             i.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
             let imagen = self.imagenes.add(i);
-            let mut dibujo = |opacidad| self.dibujos.add(Dibujo { imagen: imagen.clone(), opacidad });
+            let mut dibujo = |opacidad| self.dibujos.add(Dibujo { imagen: imagen.clone(), tinte: Vec4::splat(opacidad) });
             Hecho { entero: dibujo(1.0), sombra: dibujo(0.35), imagen }
         });
         (

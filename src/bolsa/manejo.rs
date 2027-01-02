@@ -1,6 +1,6 @@
 //! Lo que pasa al pulsar un objeto: cogerlo, soltarlo, usarlo, ponerselo, venderlo, guardarlo o tirarlo.
 
-use super::{Almacen, Bolsa, COLUMNAS, Hueco, PUESTOS, Recoger, EnSuelo, lustre, nombre, objeto_en};
+use super::{mezcla::Fase, Almacen, Bolsa, COLUMNAS, Hueco, PUESTOS, Recoger, EnSuelo, lustre, nombre, objeto_en};
 use crate::{
     actores::{Catalogos, Heroe, Jugador, RatonEnVentana, casilla_del_raton},
     charla::Charla,
@@ -74,11 +74,19 @@ fn ocupa(b: &Bolsa, a: Almacen, h: u8, c: &Catalogos) -> Option<u8> {
 
 /// El primer hueco donde cabe un objeto.
 fn hueco_libre(b: &Bolsa, a: Almacen, o: &Objeto, c: &Catalogos) -> Option<u8> {
-    let (w, h) = medida(o, c);
+    libre(b, a, medida(o, c), c)
+}
+
+fn libre(b: &Bolsa, a: Almacen, (w, h): (u8, u8), c: &Catalogos) -> Option<u8> {
     (0..COLUMNAS * a.filas()).find(|i| {
         let (x, y) = (i % COLUMNAS, i / COLUMNAS);
         x + w <= COLUMNAS && y + h <= a.filas() && (0..w * h).all(|k| ocupa(b, a, a.primero() + (y + k / w) * COLUMNAS + x + k % w, c).is_none())
     }).map(|i| i + a.primero())
+}
+
+/// Si en la mochila queda sitio para algo de ese tamano.
+pub(super) fn cabe_en_la_mochila(b: &Bolsa, (w, h): (u8, u8), c: &Catalogos) -> bool {
+    libre(b, Almacen::Mochila, (w, h), c).is_some()
 }
 
 /// El hueco del cuerpo en el que va un objeto.
@@ -142,6 +150,8 @@ struct Manos<'a> {
     clase: Clase,
     /// Lo que dan por el objeto en una tienda, y lo que vale para el arreglo.
     valor: (i64, i64),
+    /// Si sirve para la mezcla que hay abierta.
+    mezcla: bool,
 }
 
 impl Manos<'_> {
@@ -174,6 +184,8 @@ impl Manos<'_> {
     fn llevar(&mut self, b: &mut Bolsa, o: &Objeto, de: (Almacen, u8), a: (Almacen, u8)) {
         let entra = de.0 != a.0;
         match a.0 {
+            // Solo entra lo que pide alguna receta, y mientras no haya un resultado que recoger.
+            Almacen::Mezcla if entra && (!self.mezcla || b.fase != Fase::Lista) => {}
             Almacen::Baul if entra && self.prohibe(o, Manejo::Guardar) => {}
             Almacen::Trato if entra && self.prohibe(o, Manejo::Comerciar) => {}
             Almacen::Puesto if entra && self.prohibe(o, Manejo::TiendaPropia) => {}
@@ -423,6 +435,7 @@ pub(super) fn manejar(mut pulsaciones: MessageReader<Pulsacion>, mut dos: ParamS
         let o = trata.and_then(|(a, h)| b.ver(a).get(&h)).cloned();
         let k = dos.p0();
         let valor = o.as_ref().map_or((0, 0), |o| (k.valor(o, Trato::Vender), k.valor(o, Trato::Reparar)));
+        let mezcla = o.as_ref().is_some_and(|o| k.entra_en_la_mezcla(k.clase_de_mezcla(), o));
         let mut b = dos.p1();
         if let Some(propio) = b.repara {
             // El martillo se guarda solo al pulsar fuera de un objeto.
@@ -432,12 +445,16 @@ pub(super) fn manejar(mut pulsaciones: MessageReader<Pulsacion>, mut dos: ParamS
             }
             continue;
         }
+        // Mientras se mezcla no se toca nada.
+        if b.abierto == Some(Almacen::Mezcla) && b.fase == Fase::Pedida {
+            continue;
+        }
         // Mientras el servidor no contesta al ultimo movimiento no se hace otro.
         if b.moviendo.is_some() && b.desde.is_some_and(|d| d.elapsed() < Duration::from_secs(3)) {
             continue;
         }
         let Some(o) = o else { continue };
-        let mut m = Manos { c: &c, red: &red, dialogos: &mut dialogos, charla: &mut charla, ficha: &ficha, clase, valor };
+        let mut m = Manos { c: &c, red: &red, dialogos: &mut dialogos, charla: &mut charla, ficha: &ficha, clase, valor, mezcla };
         match (p.hueco.0, hay, b.en_mano) {
             (_, _, Some(de)) if !p.derecho => m.soltar(&mut b, &o, de, *p),
             (Almacen::Ajeno, ..) | (_, _, Some(_)) | (_, None, None) => {}
@@ -483,7 +500,7 @@ pub(super) fn senalar(
         if a == Almacen::Mochila && b.abierto.is_none() {
             b.en_mano = None;
             if let Some(o) = b.mochila.get(&h) {
-                Manos { c: &catalogos, red: &red, dialogos: &mut dialogos, charla: &mut charla, ficha: &ficha, clase: Clase::Mago, valor: (0, 0) }.tirar(o, h, c);
+                Manos { c: &catalogos, red: &red, dialogos: &mut dialogos, charla: &mut charla, ficha: &ficha, clase: Clase::Mago, valor: (0, 0), mezcla: false }.tirar(o, h, c);
             }
         }
         return;
@@ -524,7 +541,7 @@ pub(super) fn en_la_mano(mut commands: Commands, b: Res<Bolsa>, ventana: Single<
 pub(super) struct Previa;
 
 /// Colorea las casillas donde caeria lo que se lleva: azul si cabe, verde si se usa ahi, rojo si no.
-pub(super) fn previsualizar(mut commands: Commands, b: Res<Bolsa>, c: Res<Catalogos>, raton: Res<HoverMap>, padres: Query<&ChildOf>, ventana: Single<&Window, With<PrimaryWindow>>, huecos: Query<(Entity, &Hueco, &ComputedNode, &UiGlobalTransform)>, puestas: Query<Entity, With<Previa>>, mut antes: Local<Vec<(u8, u8)>>) {
+pub(super) fn previsualizar(mut commands: Commands, b: Res<Bolsa>, c: Res<Catalogos>, raton: Res<HoverMap>, padres: Query<&ChildOf>, ventana: Single<&Window, With<PrimaryWindow>>, huecos: Query<(Entity, &Hueco, &ComputedNode, &UiGlobalTransform)>, contador: Contador, puestas: Query<Entity, With<Previa>>, mut antes: Local<Vec<(u8, u8)>>) {
     let quiero = || -> Option<(Almacen, Vec<(u8, u8)>)> {
         let (de, h) = b.en_mano?;
         let o = b.ver(de).get(&h)?;
@@ -546,12 +563,14 @@ pub(super) fn previsualizar(mut commands: Commands, b: Res<Bolsa>, c: Res<Catalo
             let (Some(tj), Some(t)) = (c.objetos.objeto(o.grupo, o.numero), c.objetos.objeto(otro.grupo, otro.numero)) else { return false };
             joya_vale(&ejemplar(o), tj, &ejemplar(otro), t) || se_juntan(&ejemplar(o), &ejemplar(otro))
         });
+        let no_entra = a == Almacen::Mezcla && de != a && (b.fase != Fase::Lista || !contador.entra_en_la_mezcla(b.clase, o));
         Some((a, tapa.into_iter().map(|h| {
             let dueno = ocupa(&b, a, h, &c);
             (h, match dueno {
                 _ if sobresale => 2,
                 Some(_) if dueno == vale => 1,
                 Some(_) => 2,
+                None if no_entra => 2,
                 None => 0,
             })
         }).collect()))

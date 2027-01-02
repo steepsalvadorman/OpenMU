@@ -3,6 +3,10 @@
   "es": "AGI",
   "en": "AGI"
  },
+ "ALordOfTheCastle": {
+  "es": "un señor del castillo.",
+  "en": "a lord of the castle."
+ },
  "AOEDamageDarkSideD": {
   "es": "Daño AOE (lado oscuro): %d%%",
   "en": "AOE Damage (Dark Side): %d%%"
@@ -15,6 +19,10 @@
   "es": "Acerca de %d",
   "en": "About %d"
  },
+ "AboutRefinery": {
+  "es": "Acerca de la refinería",
+  "en": "About refinery"
+ },
  "AbsorbDAdditionalDamage": {
   "es": "Absorber %d%% adaño adicional",
   "en": "Absorb %d%% additional damage"
@@ -26,6 +34,10 @@
  "Account": {
   "es": "Cuenta",
   "en": "Account"
+ },
+ "Add380ItemOption": {
+  "es": "Agregar opción de 380 elementos",
+  "en": "Add 380 item option"
  },
  "AddFriend": {
   "es": "Agregar amigo",
@@ -71,6 +83,10 @@
   "es": "alianza, la alianza opuesta debe",
   "en": "alliance, opposite alliance should"
  },
+ "Allowed": {
+  "es": "Permitido",
+  "en": "Allowed"
+ },
  "AlreadyInThePersonalStore": {
   "es": "Ya en la tienda personal",
   "en": "Already in the personal store"
@@ -95,9 +111,29 @@
   "es": "Solicitud",
   "en": "Application"
  },
+ "AreYouSureToCombineSXD": {
+  "es": "¿Estás seguro de combinar %s x %d?",
+  "en": "Are you sure to combine %s x %d?"
+ },
+ "AreYouSureToDisbandSD": {
+  "es": "¿Estás seguro de disolver %s %d?",
+  "en": "Are you sure to disband %s %d?"
+ },
  "AreYouSureYouWantToSellIt": {
   "es": "¿Estás seguro de que quieres venderlo?",
   "en": "Are you sure you want to sell it?"
+ },
+ "ArrowsDD": {
+  "es": "Flechas: %d (%d)",
+  "en": "Arrows: %d (%d)"
+ },
+ "Assembly": {
+  "es": "Asamblea",
+  "en": "Assembly"
+ },
+ "AssemblyPredictionS": {
+  "es": "Predicción de ensamblaje: %s",
+  "en": "Assembly prediction: %s"
  },
  "AssistM": {
   "es": "Asistir. METRO.",
@@ -147,6 +183,10 @@
   "es": "Acción básica",
   "en": "Basic action"
  },
+ "BasicWing": {
+  "es": "Ala básica",
+  "en": "Basic wing"
+ },
  "BattleM": {
   "es": "batalla m.",
   "en": "Battle M."
@@ -158,6 +198,10 @@
  "BeTheMainAllianceForCreating": {
   "es": "ser la principal alianza para la creación",
   "en": "be the main alliance for creating"
+ },
+ "BeUponYou": {
+  "es": "sea ​​sobre ti.",
+  "en": "be upon you."
  },
  "BeastUppercutManaD": {
   "es": "Uppercut de Bestia (Mana: %d)",
@@ -183,13 +227,25 @@
   "es": "Invocador sangriento",
   "en": "Bloody Summoner"
  },
+ "BoltsDD": {
+  "es": "Pernos: %d (%d)",
+  "en": "Bolts: %d (%d)"
+ },
  "BonusSocketOption": {
   "es": "Opción de enchufe de bonificación",
   "en": "Bonus socket option"
  },
+ "BraveOne": {
+  "es": "valiente,",
+  "en": "Brave one,"
+ },
  "Bridge": {
   "es": "Puente",
   "en": "Bridge"
+ },
+ "BrokenHorn": {
+  "es": "Cuerno roto",
+  "en": "Broken horn"
  },
  "ButtonInCommandWindow": {
   "es": "botón en la ventana de comando.",
@@ -219,13 +275,25 @@
   "es": "Puede convocar al Fenrir cuando está equipado.",
   "en": "Can summon the Fenrir when equipped."
  },
+ "CanTBeDismantled": {
+  "es": "No se puede desmantelar.",
+  "en": "Can't be dismantled."
+ },
  "CanTBeReturned": {
   "es": "No se puede devolver.",
   "en": "Can't be returned."
  },
+ "CanTExecuteCombination": {
+  "es": "No se puede ejecutar la combinación.",
+  "en": "Can't execute combination."
+ },
  "CanTWearItem": {
   "es": "No puedo usar el artículo.",
   "en": "Can't wear item."
+ },
+ "Cancel": {
+  "es": "Cancelar",
+  "en": "Cancel"
  },
  "CancelSoldItem": {
   "es": "Cancelar artículo vendido",
@@ -251,10 +319,6 @@
   "es": "Cambiar clase",
   "en": "Change Class"
  },
- "Chaos": {
-  "es": "Caos",
-  "en": "Chaos"
- },
  "ChaosCardCombination": {
   "es": "Combinación de cartas del caos",
   "en": "Chaos card combination"
@@ -270,6 +334,22 @@
  "ChaosCombinationHasSucceeded": {
   "es": "La combinación del caos ha tenido éxito",
   "en": "Chaos combination has succeeded"
+ },
+ "ChaosDragonAxeChaosLightningStaff": {
+  "es": "Hacha del Dragón del Caos, Bastón del Rayo del Caos",
+  "en": "Chaos Dragon Axe, Chaos Lightning Staff"
+ },
+ "ChaosNatureBow": {
+  "es": "Arco de la naturaleza del caos",
+  "en": "Chaos Nature Bow"
+ },
+ "ChaosWeapon": {
+  "es": "arma del caos",
+  "en": "Chaos weapon"
+ },
+ "ChaosWeaponCombination": {
+  "es": "Combinación de armas del caos",
+  "en": "Chaos Weapon Combination"
  },
  "CharacterC": {
   "es": "Personaje (C)",
@@ -287,6 +367,10 @@
   "es": "revisa el articulo por favor",
   "en": "Check the item please"
  },
+ "CherryBlossomsBranchesAssembly": {
+  "es": "Montaje de ramas de cerezos en flor",
+  "en": "Cherry Blossoms branches assembly"
+ },
  "Choose": {
   "es": "Elegir.",
   "en": "Choose."
@@ -295,6 +379,10 @@
   "es": "Elija 4 dígitos para la contraseña",
   "en": "Choose 4 digits for password"
  },
+ "ChooseANumberButtonToCombine": {
+  "es": "Elija un botón 'número' para combinar.",
+  "en": "Choose a 'number' button to combine."
+ },
  "ChooseNewPassword": {
   "es": "Elige una nueva contraseña",
   "en": "Choose new password"
@@ -302,6 +390,14 @@
  "ChractersOverLevel6CanJoinAGuild": {
   "es": "Los personajes superiores al nivel 6 pueden unirse a un gremio.",
   "en": "Chracters over level 6 can join a guild."
+ },
+ "Class": {
+  "es": "Clase",
+  "en": "Class"
+ },
+ "ClickOnTheButtonToReinitializeAllStatPoints": {
+  "es": "Haga clic en el botón para reinicializar todos los puntos de estadísticas.",
+  "en": "Click on the button to reinitialize all stat points."
  },
  "Close": {
   "es": "cerca",
@@ -314,6 +410,10 @@
  "CloseIV": {
   "es": "Cerrar (I,V)",
   "en": "Close (I,V)"
+ },
+ "CloseInventoryAfterMovingYourItemsInTheInventory": {
+  "es": "Cierre el inventario después de mover sus artículos en el inventario.",
+  "en": "Close inventory after moving your items in the inventory."
  },
  "ClosePartyWindowP": {
   "es": "Cerrar ventana de fiesta (P)",
@@ -335,6 +435,22 @@
   "es": "Recoge cinco y los carteles aparecerán automáticamente.",
   "en": "Collect five and the signs will automatically"
  },
+ "CombinationCostDZen": {
+  "es": "Costo de combinación: %d zen",
+  "en": "Combination cost: %d zen"
+ },
+ "CombinationsCanBeUsedOnceAtATime": {
+  "es": "Las combinaciones se pueden utilizar una vez a la vez.",
+  "en": "Combinations can be used once at a time"
+ },
+ "CombineDDZenIsRequired": {
+  "es": "Combinar %d (se requiere %d zen)",
+  "en": "Combine %d (%d zen is required)"
+ },
+ "CombineItemsAfterOrganizingYourInventory": {
+  "es": "Combina artículos después de organizar tu inventario.",
+  "en": "Combine items after organizing your inventory."
+ },
  "Combining": {
   "es": "Combinatorio",
   "en": "Combining"
@@ -351,6 +467,14 @@
   "es": "Dominio",
   "en": "Command"
  },
+ "CompleteSecromicon": {
+  "es": "Secromicón completo",
+  "en": "Complete Secromicon"
+ },
+ "CondorSFeather": {
+  "es": "pluma de cóndor",
+  "en": "Condor's feather"
+ },
  "ConnectingToTheServer": {
   "es": "Conexión al servidor",
   "en": "Connecting to the server"
@@ -363,6 +487,10 @@
   "es": "Error de conexión",
   "en": "Connection error"
  },
+ "CorrespondingItemIsInappropriate": {
+  "es": "El artículo correspondiente es inapropiado.",
+  "en": "Corresponding item is inappropriate."
+ },
  "Cost": {
   "es": "Costo",
   "en": "Cost"
@@ -371,9 +499,41 @@
   "es": "Crear",
   "en": "Create"
  },
+ "Create10Item": {
+  "es": "Crear +10 artículo",
+  "en": "Create +10 item"
+ },
+ "Create11Item": {
+  "es": "Crear +11 elemento",
+  "en": "Create +11 item"
+ },
+ "CreateATicketOfDevilSquare": {
+  "es": "crear un ticket de Devil Square",
+  "en": "create a ticket of Devil Square"
+ },
+ "CreateCloakItem": {
+  "es": "Crear elemento de capa",
+  "en": "Create cloak item"
+ },
+ "CreateCloakOfInvisibility": {
+  "es": "Crear capa de invisibilidad",
+  "en": "Create cloak of Invisibility"
+ },
+ "CreateDinorant": {
+  "es": "Crear Dinorante",
+  "en": "Create Dinorant"
+ },
+ "CreateFruit": {
+  "es": "crear fruta",
+  "en": "Create Fruit"
+ },
  "CreateGuild": {
   "es": "Crear gremio",
   "en": "Create guild"
+ },
+ "CreateWings": {
+  "es": "crear alas",
+  "en": "Create Wings"
  },
  "CreatingAPartyHasFailed": {
   "es": "La creación de un partido ha fracasado.",
@@ -467,6 +627,10 @@
   "es": "Defensa: %d (+%d)",
   "en": "Defense: %d (+%d)"
  },
+ "DefenseItem": {
+  "es": "Objeto de defensa",
+  "en": "Defense item"
+ },
  "DefenseRateD": {
   "es": "Tasa de defensa: %d",
   "en": "Defense rate: %d"
@@ -499,9 +663,21 @@
   "es": "Eliminar amigo",
   "en": "Delete Friend"
  },
+ "DeletedThroughRestoration": {
+  "es": "eliminado mediante restauración.",
+  "en": "deleted through restoration."
+ },
  "Deposit": {
   "es": "Depósito",
   "en": "Deposit"
+ },
+ "Destroy": {
+  "es": "+Destruir",
+  "en": "+Destroy"
+ },
+ "Destruction": {
+  "es": "Destrucción",
+  "en": "Destruction"
  },
  "DimensionMaster": {
   "es": "Maestro de dimensiones",
@@ -511,13 +687,25 @@
   "es": "dinorante",
   "en": "Dinorant"
  },
+ "Dinorant1015ItemsCloakOfInvisibility": {
+  "es": "Dinorant, +10, +15 artículos, Capa de Invisibilidad",
+  "en": "Dinorant, +10, +15 items, Cloak of Invisibility"
+ },
  "Disband": {
   "es": "Disolver",
   "en": "Disband"
  },
+ "DismantleJewel": {
+  "es": "Desmantelar joya",
+  "en": "Dismantle jewel"
+ },
  "Dissolve": {
   "es": "Disolver",
   "en": "Dissolve"
+ },
+ "DissolvingCostDZen": {
+  "es": "Costo de disolución: %d zen",
+  "en": "Dissolving cost: %d zen"
  },
  "DivineDamageRoarSlasherD": {
   "es": "Daño Divino (Rugido, Slasher): %d%%",
@@ -579,6 +767,10 @@
   "es": "Durabilidad: [%d/%d]",
   "en": "Durability: [%d/%d]"
  },
+ "DuringCreationOf1015Items": {
+  "es": "Durante la creación de +10 ~ +15 elementos,",
+  "en": "During creation of +10 ~ +15 items,"
+ },
  "ENG": {
   "es": "ENE",
   "en": "ENG"
@@ -599,6 +791,10 @@
   "es": "Habilidad de sacudir la tierra (mana:%d)",
   "en": "Earth shake skill (mana:%d)"
  },
+ "EitherApplyTheSeedSphere": {
+  "es": "O aplica la esfera de semillas.",
+  "en": "Either apply the seed sphere"
+ },
  "EitherTheReceiverDoesNotExistOrThereIsNoMailBox": {
   "es": "O el receptor no existe o no hay buzón.",
   "en": "Either the receiver does not exist or there is no mail box."
@@ -610,6 +806,10 @@
  "Elf": {
   "es": "Duende",
   "en": "Elf"
+ },
+ "Elpis": {
+  "es": "Elpis",
+  "en": "Elpis"
  },
  "EnjoyTheGame": {
   "es": "disfruta el juego",
@@ -655,6 +855,10 @@
   "es": "Introduce tu contraseña de WEBZEN.COM",
   "en": "Enter your WEBZEN.COM password"
  },
+ "EquipmentItem": {
+  "es": "Artículo de equipo",
+  "en": "Equipment item"
+ },
  "EquippedItemsCanTBeSold": {
   "es": "Los artículos equipados no se pueden vender.",
   "en": "Equipped items can't be sold."
@@ -666,6 +870,10 @@
  "ErrorCode": {
   "es": "Código de error:",
   "en": "Error Code :"
+ },
+ "Etc": {
+  "es": "Etc.",
+  "en": "Etc."
  },
  "ExceededMaximumAmountOfZenYouCanPossess": {
   "es": "Superaste la cantidad máxima de Zen que puedes poseer.",
@@ -691,6 +899,10 @@
   "es": "Habilidad de explosión (Maná: %d)",
   "en": "Explosion Skill (Mana: %d)"
  },
+ "ExtractTheSeedOrTheSeedSphere": {
+  "es": "Extrae la semilla o la esfera de semillas.",
+  "en": "Extract the seed or the seed sphere"
+ },
  "Extraction": {
   "es": "Extracción",
   "en": "Extraction"
@@ -711,6 +923,14 @@
   "es": "Fenrir",
   "en": "Fenrir"
  },
+ "FenrirSHorn": {
+  "es": "El cuerno de Fenrir",
+  "en": "Fenrir's horn"
+ },
+ "FenrirSHornScrollOfBloodCondorSFeather": {
+  "es": "Cuerno de Fenrir, Pergamino de sangre, Pluma de cóndor",
+  "en": "Fenrir's Horn, Scroll of Blood, Condor's Feather"
+ },
  "Fire": {
   "es": "Fuego",
   "en": "Fire"
@@ -718,6 +938,10 @@
  "FireAttributeSkillIncreaseDamageD": {
   "es": "Habilidad de atributo de fuego aumenta el daño +%d",
   "en": "Fire attribute skill increase damage +%d"
+ },
+ "FireIceLightning": {
+  "es": "fuego, hielo, relámpago",
+  "en": "fire, ice, lightning"
  },
  "FistMaster": {
   "es": "Maestro del puño",
@@ -727,9 +951,17 @@
   "es": "Sigue al personaje.",
   "en": "Follow around the character."
  },
+ "ForRestoringReinforcedItem": {
+  "es": "Para restaurar elementos reforzados,",
+  "en": "For restoring reinforced item,"
+ },
  "ForceWaveSkillManaD": {
   "es": "Habilidad de onda de fuerza (mana:%d)",
   "en": "Force wave skill (mana:%d)"
+ },
+ "FragmentOfHorn": {
+  "es": "fragmento de cuerno",
+  "en": "Fragment of horn"
  },
  "FriendF": {
   "es": "Amigo (F)",
@@ -743,13 +975,29 @@
   "es": "Lista de amigos",
   "en": "Friends List"
  },
+ "FromAboveTheLevelDSEnabledAndOn": {
+  "es": "desde arriba el nivel %d, %s habilitado y encendido.",
+  "en": "from above the level %d, %s enabled and on."
+ },
  "FruitCaption": {
   "es": "( Fruta %ls )",
   "en": "( %ls fruit )"
  },
+ "GemstoneOfJewelOfHarmonyHas": {
+  "es": "La Piedra Preciosa de la Joya de la Armonía tiene un poder sellado. La energía mágica y la habilidad especial pueden quitar el sello y se llama refinería.",
+  "en": "Gemstone of Jewel of Harmony has a sealed power. Magical energy and special ability can remove the seal and it's called as the refinery."
+ },
+ "GemstoneWillGiveMorePower": {
+  "es": "La piedra preciosa le dará más poder.",
+  "en": "gemstone will give more power."
+ },
  "GensInfoB": {
   "es": "Información de generación (B)",
   "en": "Gens Info (B)"
+ },
+ "GettingThroughRefiningProcess": {
+  "es": "Superando el proceso de refinación",
+  "en": "Getting through refining process"
  },
  "GiveUpQuest": {
   "es": "Renunciar a la misión",
@@ -758,6 +1006,10 @@
  "GoGo": {
   "es": "ve vete",
   "en": "Go go"
+ },
+ "GoldenBox": {
+  "es": "Caja Dorada",
+  "en": "Golden Box"
  },
  "GoldenFenrir": {
   "es": "Fenrir dorado",
@@ -774,6 +1026,10 @@
  "Great": {
   "es": "Excelente",
   "en": "Great"
+ },
+ "GuardianAngel": {
+  "es": "Ángel custodio",
+  "en": "Guardian Angel"
  },
  "Guild": {
   "es": "Gremio",
@@ -822,6 +1078,10 @@
  "HasRequestedToListYouAsAFriend": {
   "es": "ha solicitado incluirlo como amigo.",
   "en": "has requested to list you as a friend."
+ },
+ "HaveBeenChangedInTrade": {
+  "es": "han sido modificados en el comercio.",
+  "en": "have been changed in trade."
  },
  "Hehe": {
   "es": "Jeje",
@@ -914,6 +1174,14 @@
  "ImproperItemsForCombination": {
   "es": "Artículos inadecuados para combinar",
   "en": "Improper items for combination"
+ },
+ "Improve": {
+  "es": "Mejorar",
+  "en": "Improve"
+ },
+ "InCaseYouFailOn": {
+  "es": "en caso de que falles",
+  "en": "in case you fail on"
  },
  "IncorrectItem": {
   "es": "Artículo incorrecto",
@@ -1055,6 +1323,10 @@
   "es": "El inventario está lleno.",
   "en": "Inventory is full."
  },
+ "InventorySpaceIsInsufficient": {
+  "es": "El espacio del inventario es insuficiente.",
+  "en": "Inventory space is insufficient."
+ },
  "ItCanBeUsedWithItemRemoved": {
   "es": "Se puede utilizar sin el artículo.",
   "en": "It can be used with item removed."
@@ -1067,9 +1339,25 @@
   "es": "Es un signo impregnado de rastros de dimensiones.",
   "en": "It's a sign infused with traces of dimensions."
  },
+ "ItSAlreadyAppliedOnTheCharacter": {
+  "es": "Ya está aplicado al personaje.",
+  "en": "It's already applied on the character."
+ },
  "Item": {
   "es": "Artículo",
   "en": "Item"
+ },
+ "ItemInappropriateForS": {
+  "es": "Artículo inapropiado para %s",
+  "en": "Item inappropriate for %s"
+ },
+ "ItemLevelsMustBeIdenticalToCombineItemsAreOfTheSameLevel": {
+  "es": "Los niveles de los elementos deben ser idénticos para poder combinarlos. Los elementos son del mismo nivel.",
+  "en": "Item levels must be identical to combine. items are of the same Level"
+ },
+ "ItemOptionCombination": {
+  "es": "Combinación de opciones de artículos",
+  "en": "Item option combination"
  },
  "ItemOptionInfo": {
   "es": "Información de opción de artículo",
@@ -1078,6 +1366,34 @@
  "ItemWillDisappearWhenFailed": {
   "es": "El elemento desaparecerá cuando falle.",
   "en": "Item will disappear when failed."
+ },
+ "ItemsExceptChaosCard": {
+  "es": "Objetos excepto Carta del Caos",
+  "en": "Items except Chaos Card"
+ },
+ "ItemsForCombinationSystemIsLacking": {
+  "es": "Faltan elementos para el sistema combinado.",
+  "en": "Items for combination system is lacking."
+ },
+ "JewelCombination": {
+  "es": "combinación de joyas",
+  "en": "Jewel combination"
+ },
+ "JewelCombinationFailed": {
+  "es": "combinación de joyas ha fallado.",
+  "en": "Jewel combination failed."
+ },
+ "JewelCombinationSucceeded": {
+  "es": "combinación de joyas fue exitoso.",
+  "en": "Jewel combination succeeded."
+ },
+ "JewelDismantlingFailed": {
+  "es": "Desmantelar joya ha fallado.",
+  "en": "Jewel dismantling failed."
+ },
+ "JewelDismantlingSucceeded": {
+  "es": "Desmantelar joya fue exitoso.",
+  "en": "Jewel dismantling succeeded."
  },
  "Kalima": {
   "es": "Kalima",
@@ -1122,6 +1438,14 @@
  "LifeD": {
   "es": "Vida: %d",
   "en": "Life: %d"
+ },
+ "LifeHasBeenRecovered": {
+  "es": "La vida ha sido recuperada.",
+  "en": "Life has been recovered"
+ },
+ "LifeStone": {
+  "es": "Piedra de la vida",
+  "en": "Life Stone"
  },
  "Lightning": {
   "es": "Iluminación",
@@ -1207,6 +1531,10 @@
   "es": "Máx. Aumento de SD +%d",
   "en": "Max. SD increase +%d"
  },
+ "MayTheBlessings": {
+  "es": "Que las bendiciones",
+  "en": "May the blessings"
+ },
  "MeleeDamageD": {
   "es": "Daño cuerpo a cuerpo: %d%%",
   "en": "Melee Damage: %d%%"
@@ -1234,6 +1562,58 @@
  "Minute": {
   "es": "Minuto",
   "en": "Minute"
+ },
+ "MixCount": {
+  "es": "%d Cantidad",
+  "en": "x%d"
+ },
+ "MixCountAtLeast": {
+  "es": "%d Cantidad Mínimo",
+  "en": "x%d or more"
+ },
+ "MixCountAtMost": {
+  "es": "%d Cantidad Máximo",
+  "en": "x%d or fewer"
+ },
+ "MixCountRange": {
+  "es": "%d~%d Cantidad",
+  "en": "x%d~%d"
+ },
+ "MixLevel": {
+  "es": "+%d",
+  "en": "+%d"
+ },
+ "MixLevelAtLeast": {
+  "es": "+%d Mínimo",
+  "en": "+%d or higher"
+ },
+ "MixLevelAtMost": {
+  "es": "+%d Máximo",
+  "en": "+%d or lower"
+ },
+ "MixLevelRange": {
+  "es": "+%d~%d",
+  "en": "+%d~%d"
+ },
+ "MixOption": {
+  "es": "+%d Opción",
+  "en": "option +%d"
+ },
+ "MixOptionAtLeast": {
+  "es": "+%d Opción Mínimo",
+  "en": "option +%d or higher"
+ },
+ "MixOptionAtMost": {
+  "es": "+%d Opción Máximo",
+  "en": "option +%d or lower"
+ },
+ "MixOptionRange": {
+  "es": "+%d~%d Opción",
+  "en": "option +%d~%d"
+ },
+ "MoreThan2X4SpaceInInventoryIsNeeded": {
+  "es": "Se necesita más de 2 X 4 espacio en el inventario.",
+  "en": "More than 2 X 4 space in inventory is needed."
  },
  "MoveM": {
   "es": "Mover (M)",
@@ -1266,6 +1646,10 @@
  "Never": {
   "es": "Nunca",
   "en": "Never"
+ },
+ "NewPowerCanBeGrantedTo": {
+  "es": "Se puede otorgar nuevo poder al objeto usando el poder de la joya de la armonía refinada.",
+  "en": "New power can be granted to the item using the power of refined Jewel of Harmony."
  },
  "NewVersionOfGameIsRequired": {
   "es": "Se requiere una nueva versión del juego.",
@@ -1303,6 +1687,18 @@
   "es": "¡Aviso! Por favor echa un vistazo",
   "en": "Notice! Please check out"
  },
+ "NoticeThatThereIsAPossibility": {
+  "es": "nota que hay una posibilidad",
+  "en": "notice that there is a possibility"
+ },
+ "NoticeThatWhenYouFailToCombineTheItems": {
+  "es": "Tenga en cuenta que cuando no logra combinar los elementos",
+  "en": "Notice that when you fail to combine the items"
+ },
+ "NowYouHaveBecome": {
+  "es": "ahora te has convertido",
+  "en": "now you have become"
+ },
  "OK": {
   "es": "DE ACUERDO",
   "en": "OK"
@@ -1310,6 +1706,18 @@
  "OfDesiredGuildForGuildAlliance": {
   "es": "del gremio deseado para la alianza del gremio",
   "en": "of desired guild for guild alliance"
+ },
+ "OfJewelOfHarmonyOrignal": {
+  "es": "de Joya de la Armonía, original",
+  "en": "of Jewel of Harmony, orignal"
+ },
+ "OfTheGuardian": {
+  "es": "del guardián",
+  "en": "of the guardian"
+ },
+ "OfTheWeapons": {
+  "es": "de las armas.",
+  "en": "of the weapons."
  },
  "OfficialMUHelperSetting": {
   "es": "Configuración oficial de ayuda de MU",
@@ -1339,6 +1747,10 @@
   "es": "Sólo Darklord puede usarlo.",
   "en": "Only Darklord can use it."
  },
+ "OnlyTheSameTypeOfCherryBlossomsBranchesCanBeUploaded": {
+  "es": "Sólo se puede cargar el mismo tipo de ramas de Cherry Blossoms.",
+  "en": "Only the same type of Cherry Blossoms branches can be uploaded."
+ },
  "Open": {
   "es": "abierto",
   "en": "open"
@@ -1351,6 +1763,26 @@
   "es": "Abrir tienda(s) personal(es)",
   "en": "Open personal store(S)"
  },
+ "OperationChaosCardCombination": {
+  "es": "Combinación de cartas del caos",
+  "en": "Chaos card combination"
+ },
+ "OperationCherryBlossomAssembly": {
+  "es": "Montaje de ramas de cerezos en flor",
+  "en": "Cherry blossom branch assembly"
+ },
+ "OperationRefining": {
+  "es": "Refinar",
+  "en": "Refining"
+ },
+ "OperationRestoring": {
+  "es": "Restaurar",
+  "en": "Restoring"
+ },
+ "OperationResurrecting": {
+  "es": "Resurrección",
+  "en": "Item resurrection"
+ },
  "Option": {
   "es": "+Opción",
   "en": "+Option"
@@ -1358,6 +1790,10 @@
  "Option385": {
   "es": "Opción",
   "en": "Option"
+ },
+ "OrDestroyTheSeedSphereAccordingly": {
+  "es": "o destruir la esfera de semillas en consecuencia.",
+  "en": "or destroy the seed sphere accordingly."
  },
  "Party": {
   "es": "Fiesta",
@@ -1387,6 +1823,10 @@
   "es": "Mascota",
   "en": "Pet"
  },
+ "PetIsNotEquipped": {
+  "es": "La mascota no está equipada.",
+  "en": "Pet is not equipped."
+ },
  "PhoenixShotManaD": {
   "es": "Disparo de fénix (Maná:%d)",
   "en": "Phoenix Shot (Mana:%d)"
@@ -1395,6 +1835,10 @@
   "es": "Habilidad Tormenta de plasma (Mana:%d)",
   "en": "Plasma storm skill (Mana:%d)"
  },
+ "PleaseCheckWhetherTheItemIs": {
+  "es": "Por favor verifique si el artículo es",
+  "en": "Please check whether the item is"
+ },
  "PleaseDrawYourGuildEmblem": {
   "es": "Por favor dibuja el emblema de tu gremio.",
   "en": "Please draw your guild emblem"
@@ -1402,6 +1846,14 @@
  "PleaseEnterYourWEBZENCOMPassword": {
   "es": "Por favor ingrese su contraseña de WEBZEN.COM.",
   "en": "Please enter your WEBZEN.COM password."
+ },
+ "PleaseNoteThat": {
+  "es": "Por favor tenga en cuenta que",
+  "en": "Please note that"
+ },
+ "PleaseUploadTheAssemblyItems": {
+  "es": "Cargue los elementos de ensamblaje.",
+  "en": "Please upload the assembly items."
  },
  "PleaseVerify": {
   "es": "Por favor verifique.",
@@ -1427,6 +1879,18 @@
   "es": "Posición",
   "en": "Position"
  },
+ "Potion": {
+  "es": "Poción",
+  "en": "Potion"
+ },
+ "PotionOfBless": {
+  "es": "Poción de bendición",
+  "en": "Potion of bless"
+ },
+ "PotionOfSoul": {
+  "es": "Poción de alma",
+  "en": "Potion of soul"
+ },
  "PowerSlashSkillManaD": {
   "es": "Habilidad de corte de poder (Mana:%d)",
   "en": "Power Slash Skill (Mana:%d)"
@@ -1434,6 +1898,10 @@
  "Previous": {
   "es": "Anterior",
   "en": "Previous"
+ },
+ "Protect": {
+  "es": "+Proteger",
+  "en": "+Protect"
  },
  "PurchasingPriceSS": {
   "es": "Precio de compra: %s(%s)",
@@ -1455,6 +1923,14 @@
   "es": "Ataque automático aleatorio",
   "en": "Random automatic attack"
  },
+ "RateIncrease": {
+  "es": "Aumento de tarifa",
+  "en": "Rate increase"
+ },
+ "ReInitializationHelper": {
+  "es": "Ayudante de reinicialización",
+  "en": "Re-Initialization Helper"
+ },
  "Read": {
   "es": "Leer",
   "en": "Read"
@@ -1467,6 +1943,18 @@
   "es": "Refinar",
   "en": "Refine"
  },
+ "RefineGemstone": {
+  "es": "Refinar piedras preciosas",
+  "en": "Refine Gemstone"
+ },
+ "RefineTheItemToCreate": {
+  "es": "Refinar el elemento a crear",
+  "en": "Refine the item to create"
+ },
+ "RefineryHasStartedRefineryIsA": {
+  "es": "La refinería ha comenzado. La refinería es parte del proceso para cambiar el elemento a Refining Stone para reforzarlo. El artículo refinado desaparecerá, asegúrese de revisar el artículo.",
+  "en": "Refinery has started. Refinery is a part of process to change the item to Refining Stone to be reinforced. Refined item will be disapper, make sure to check the item."
+ },
  "RefuseChat": {
   "es": "Rechazar chat",
   "en": "Refuse Chat"
@@ -1474,6 +1962,10 @@
  "RegistrationToOppositeAlliance": {
   "es": "registro en alianza opuesta,",
   "en": "registration to opposite alliance,"
+ },
+ "RegularCombination": {
+  "es": "Combinación regular",
+  "en": "Regular Combination"
  },
  "ReinforcedItemCanTBeDropped": {
   "es": "El objeto reforzado no se puede dejar caer.",
@@ -1483,9 +1975,21 @@
   "es": "El artículo reforzado no se puede vender.",
   "en": "Reinforced item can't be sold."
  },
+ "ReinforcedItemCanTBeTraded": {
+  "es": "El artículo reforzado no se puede comercializar.",
+  "en": "Reinforced item can't be traded."
+ },
+ "ReinforcementOption": {
+  "es": "opción de refuerzo",
+  "en": "reinforcement option"
+ },
  "ReinforcementOptionError": {
   "es": "Error de opción de refuerzo",
   "en": "Reinforcement option error"
+ },
+ "ReinforcementOptionHasToBe": {
+  "es": "La opción de refuerzo tiene que ser",
+  "en": "reinforcement option has to be"
  },
  "Release": {
   "es": "Liberar",
@@ -1519,6 +2023,14 @@
   "es": "Réquiem (Maná: %d)",
   "en": "Requiem (Mana: %d)"
  },
+ "RequiredZenForPotionSS": {
+  "es": "Zen requerido para la poción: %s(%s)",
+  "en": "Required zen for potion: %s(%s)"
+ },
+ "RequiredZenSS": {
+  "es": "Zen requerido: %s(%s)",
+  "en": "Required zen: %s(%s)"
+ },
  "Requirements": {
   "es": "Requisitos",
   "en": "Requirements"
@@ -1535,13 +2047,25 @@
   "es": "Respeto",
   "en": "Respect"
  },
+ "RestorationIsDeletingThe": {
+  "es": "La restauración consiste en eliminar el",
+  "en": "Restoration is deleting the"
+ },
  "Restore": {
   "es": "Restaurar",
   "en": "Restore"
  },
+ "RestoreLifeDurability": {
+  "es": "Restaurar la vida (durabilidad)",
+  "en": "Restore life (durability)"
+ },
  "ResurrectSpirit": {
   "es": "Espíritu resucitado",
   "en": "Resurrect spirit"
+ },
+ "Resurrection": {
+  "es": "Resurrección",
+  "en": "Resurrection"
  },
  "Reward": {
   "es": "Premio",
@@ -1563,9 +2087,29 @@
   "es": "recuperación automática de SD",
   "en": "SD auto recovery"
  },
+ "SDPotion": {
+  "es": "poción SD",
+  "en": "SD potion"
+ },
  "SDRecoveryRateIncreaseD": {
   "es": "Aumento de la tasa de recuperación de SD +%d%%",
   "en": "SD recovery rate increase +%d%%"
+ },
+ "SForOnlyS": {
+  "es": "%s por sólo %s",
+  "en": "%s for only %s"
+ },
+ "SHasFailed": {
+  "es": "%s ha fallado..",
+  "en": "%s has failed.."
+ },
+ "SHasFailed2112": {
+  "es": "%s ha fallado.",
+  "en": "%s has failed."
+ },
+ "SSuccessRateD": {
+  "es": "%s Tasa de éxito: %d%%",
+  "en": "%s Success rate: %d%%"
  },
  "STA": {
   "es": "VIT",
@@ -1575,13 +2119,85 @@
   "es": "FUE",
   "en": "STR"
  },
+ "SWasSuccessful": {
+  "es": "%s fue exitoso.",
+  "en": "%s was successful."
+ },
+ "SWhatIsYourCommand": {
+  "es": "%s ¿Cuál es tu comando?",
+  "en": "%s what is your command?"
+ },
+ "SZenIsLackingToRecoverLife": {
+  "es": "%s Falta zen para recuperar la vida.",
+  "en": "%s zen is lacking to recover life."
+ },
+ "SZenIsRequiredToRecoverLife": {
+  "es": "Se requiere %s zen para recuperar la vida.",
+  "en": "%s zen is required to recover life."
+ },
  "Sad": {
   "es": "Triste",
   "en": "Sad"
  },
+ "ScrollOfBlood": {
+  "es": "Pergamino de sangre",
+  "en": "Scroll of Blood"
+ },
  "Second": {
   "es": "Segundo",
   "en": "Second"
+ },
+ "Seed": {
+  "es": "Semilla",
+  "en": "Seed"
+ },
+ "SeedExtraction": {
+  "es": "Extracción de semillas",
+  "en": "Seed Extraction"
+ },
+ "SeedMaster": {
+  "es": "Maestro de semillas",
+  "en": "Seed Master"
+ },
+ "SeedResearcher": {
+  "es": "investigador de semillas",
+  "en": "Seed researcher"
+ },
+ "SeedSphere": {
+  "es": "Esfera de semillas",
+  "en": "Seed Sphere"
+ },
+ "SeedSphereApplication": {
+  "es": "Aplicación de esfera de semillas.",
+  "en": "Seed sphere application"
+ },
+ "SeedSphereAssembly": {
+  "es": "Asamblea de esfera de semillas",
+  "en": "Seed Sphere Assembly"
+ },
+ "SeedSphereDestruction": {
+  "es": "Destrucción de la esfera de semillas",
+  "en": "Seed sphere destruction"
+ },
+ "SelectAJewelToCombine": {
+  "es": "Selecciona una joya para combinar.",
+  "en": "Select a jewel to combine."
+ },
+ "SelectAJewelToDissolve": {
+  "es": "Selecciona una joya para disolver.",
+  "en": "Select a jewel to dissolve."
+ },
+ "SelectApplicableSocket": {
+  "es": "Seleccione el enchufe correspondiente",
+  "en": "Select applicable socket"
+ },
+ "SelectDestructibleSocket": {
+  "es": "Seleccionar enchufe destructible",
+  "en": "Select destructible socket"
+ },
+ "SelectMethodOfCombination": {
+  "es": "Seleccione el método de combinación",
+  "en": "Select method of combination"
  },
  "SelectServer": {
   "es": "Seleccionar servidor",
@@ -1590,6 +2206,10 @@
  "SelectTheLetterYouDLikeToDelete": {
   "es": "Seleccione la letra que desea eliminar",
   "en": "Select the letter you'd like to delete"
+ },
+ "SelectThePetToRecoverLife": {
+  "es": "Selecciona la mascota para recuperar vida.",
+  "en": "Select the pet to recover life"
  },
  "SellingPriceS": {
   "es": "Precio de venta: %s",
@@ -1626,6 +2246,10 @@
  "SetOption": {
   "es": "Establecer opción",
   "en": "Set option"
+ },
+ "SilverBox": {
+  "es": "Caja plateada",
+  "en": "Silver Box"
  },
  "Sir": {
   "es": "Señor",
@@ -1675,6 +2299,10 @@
   "es": "Maestro del alma",
   "en": "Soul Master"
  },
+ "Sphere": {
+  "es": "Esfera",
+  "en": "Sphere"
+ },
  "SpiritOfCherryBlossoms": {
   "es": "Espíritu de flores de cerezo",
   "en": "Spirit of Cherry Blossoms"
@@ -1695,6 +2323,10 @@
   "es": "Disminuir",
   "en": "Removed"
  },
+ "StatReInitialization": {
+  "es": "Reinicialización de estadísticas",
+  "en": "Stat re-initialization"
+ },
  "StillOpening": {
   "es": "Todavía abriendo",
   "en": "Still opening"
@@ -1707,9 +2339,17 @@
   "es": "Tarifa de almacenamiento",
   "en": "Storage fee"
  },
+ "Store1640": {
+  "es": "Almacenar",
+  "en": "Store"
+ },
  "StoreIsNotOpenAtTheMoment": {
   "es": "La tienda no está abierta en este momento.",
   "en": "Store is not open at the moment."
+ },
+ "SummonedMonsterHP": {
+  "es": "HP del monstruo invocado",
+  "en": "Summoned Monster HP"
  },
  "Summoner": {
   "es": "Invocador",
@@ -1734,6 +2374,14 @@
  "That": {
   "es": "Eso",
   "en": "That"
+ },
+ "ThatYouMayLoseTheItems": {
+  "es": "que puedas perder los artículos.",
+  "en": "that you may lose the items."
+ },
+ "TheAppliedEquipmentsCannotBeReset": {
+  "es": "Los equipos aplicados no se pueden restablecer.",
+  "en": "The applied equipments cannot be reset."
  },
  "TheFriendSStatusWillBe": {
   "es": "El estado del amigo se mostrará como [Sin conexión] hasta que ambas partes estén registradas como amigos.",
@@ -1767,9 +2415,17 @@
   "es": "La carta no se pudo enviar. Por favor inténtalo de nuevo.",
   "en": "The letter could not be sent. Please try again."
  },
+ "TheLevelOfItemsDecreases": {
+  "es": "el nivel de los artículos disminuye",
+  "en": "the level of items decreases"
+ },
  "TheLevelOfThePlayer": {
   "es": "el nivel del jugador",
   "en": "the level of the player"
+ },
+ "TheLevelsAndOptionsOfSomeItems": {
+  "es": "Los niveles y opciones de algunos elementos.",
+  "en": "The levels and options of some items"
  },
  "TheMousePleaseDraw": {
   "es": "el ratón, por favor dibuja.",
@@ -1782,6 +2438,14 @@
  "ThePlayerYouWouldLike": {
   "es": "el jugador que te gustaria",
   "en": "the player you would like"
+ },
+ "TheRefiningStone": {
+  "es": "la Piedra Refinadora.",
+  "en": "the Refining Stone."
+ },
+ "TheSameItemThatYouWantToTrade": {
+  "es": "el mismo artículo que desea intercambiar.",
+  "en": "the same item that you want to trade."
  },
  "TheServerIsFull": {
   "es": "El servidor esta lleno",
@@ -1806,6 +2470,10 @@
  "ThereAreNoActiveQuests": {
   "es": "No hay misiones activas.",
   "en": "There are no active quests."
+ },
+ "ThereAreNoDestructibleSeedSpheres": {
+  "es": "No hay esferas de semillas destructibles.",
+  "en": "There are no destructible seed spheres."
  },
  "ThereSNoStoreNameOrItemPrice": {
   "es": "No hay nombre de tienda ni precio del artículo.",
@@ -1863,6 +2531,10 @@
   "es": "La solicitud comercial se cancela",
   "en": "Trade request is canceled"
  },
+ "Trainer": {
+  "es": "Entrenador",
+  "en": "Trainer"
+ },
  "TransformIntoAMirrorOfDimensions": {
   "es": "transformarse en un Espejo de Dimensiones.",
   "en": "transform into a Mirror of Dimensions."
@@ -1899,6 +2571,10 @@
   "es": "Valhalla",
   "en": "Valhalla"
  },
+ "VariousJewels": {
+  "es": "varias joyas.",
+  "en": "various jewels."
+ },
  "VerifyNewPassword": {
   "es": "Verificar nueva contraseña",
   "en": "Verify new password"
@@ -1919,6 +2595,10 @@
   "es": "¡Advertencia!",
   "en": "Warning!"
  },
+ "Warning2223": {
+  "es": "!! Advertencia !!",
+  "en": "!! Warning !!"
+ },
  "WarpCommandWindow": {
   "es": "Ventana de comando de deformación",
   "en": "Warp Command Window"
@@ -1931,6 +2611,18 @@
   "es": "Habilidad de atributo de agua aumenta el daño +%d",
   "en": "Water attribute skill increase damage +%d"
  },
+ "WaterWindEarth": {
+  "es": "agua, viento, tierra",
+  "en": "water, wind, earth"
+ },
+ "WeaponItem": {
+  "es": "Objeto de arma",
+  "en": "Weapon item"
+ },
+ "WeaponsOrShields": {
+  "es": "Armas o escudos",
+  "en": "Weapons or shields"
+ },
  "Welcome": {
   "es": "Bienvenido",
   "en": "Welcome"
@@ -1938,6 +2630,10 @@
  "WelcomeTo": {
   "es": "Bienvenido a %s",
   "en": "Welcome to %s"
+ },
+ "WhatWouldYouLikeToKnow": {
+  "es": "¿Qué te gustaría saber?",
+  "en": "What would you like to know?"
  },
  "Win": {
   "es": "Ganar",
@@ -1958,6 +2654,10 @@
  "WindowTitle": {
   "es": "Título de la ventana",
   "en": "Window Title"
+ },
+ "Wings7TypesFruitDevilSInvitation": {
+  "es": "Alas (7 tipos), Fruta, Invitación del Diablo",
+  "en": "Wings(7 types), Fruit, Devil's Invitation"
  },
  "Withdraw": {
   "es": "Retirar",
@@ -2003,13 +2703,33 @@
   "es": "Escribir",
   "en": "Write"
  },
+ "YouAreLackOfSItems": {
+  "es": "Te faltan artículos %s.",
+  "en": "You are lack of %s items."
+ },
  "YouAreShortOfZen": {
   "es": "Te falta Zen.",
   "en": "You are short of Zen."
  },
+ "YouCanAchieveSpecialItemsWithCombinations": {
+  "es": "Puedes conseguir objetos especiales con combinaciones.",
+  "en": "You can achieve special items with combinations."
+ },
+ "YouCanCombineOrDissolve": {
+  "es": "Puedes combinar o disolver.",
+  "en": "You can combine or dissolve"
+ },
+ "YouCanLoseTheItems": {
+  "es": "puedes perder los artículos",
+  "en": "you can lose the items"
+ },
  "YouCanShareMoreExpWith": {
   "es": "Puedes compartir más Exp con",
   "en": "You can share more Exp with"
+ },
+ "YouCannotApplyTheSameTypeOfSphere": {
+  "es": "No se puede aplicar el mismo tipo de Esfera.",
+  "en": "You cannot apply the same type of Sphere."
  },
  "YouCannotFormAPartyWithAMemberOfTheOpposingGens": {
   "es": "No se puede formar un partido con un miembro de la gens contraria.",
@@ -2055,6 +2775,18 @@
   "es": "Has recibido una oferta para unirte a un gremio.",
   "en": "You have received an offer to join a guild."
  },
+ "YouMayAssemblyThemTogether": {
+  "es": "Puede ensamblarlos juntos.",
+  "en": "You may assembly them together."
+ },
+ "YouMustSelectTheDestructibleSocket": {
+  "es": "Debes seleccionar el enchufe destructible.",
+  "en": "You must select the destructible socket."
+ },
+ "YouMustSelectTheSocket": {
+  "es": "Debes seleccionar el enchufe.",
+  "en": "You must select the socket."
+ },
  "YouNeedDMoreToCreateAMirrorOfDimensions": {
   "es": "Necesitas más %d para crear un Espejo de dimensiones.",
   "en": "You need %d more to create a Mirror of Dimensions."
@@ -2091,9 +2823,49 @@
   "es": "zen",
   "en": "Zen"
  },
+ "ZenIsInsufficient": {
+  "es": "El zen es insuficiente.",
+  "en": "Zen is insufficient."
+ },
+ "ZenTrade": {
+  "es": "Comercio Zen",
+  "en": "Zen Trade"
+ },
+ "_12ItemCreation": {
+  "es": "+12 creación de artículos",
+  "en": "+12 Item creation"
+ },
+ "_13ItemCreation": {
+  "es": "+13 creación de artículos",
+  "en": "+13 Item creation"
+ },
+ "_14ItemCreation": {
+  "es": "+14 Creación de artículos",
+  "en": "+14 Item Creation"
+ },
+ "_15ItemCreation": {
+  "es": "+15 Creación de artículos",
+  "en": "+15 Item Creation"
+ },
+ "_255GoldenCherryBlossomBranches": {
+  "es": "255 ramas de cerezo dorado en flor",
+  "en": "255 Golden Cherry Blossom Branches"
+ },
  "_2dServer": {
   "es": "Servidor %2d",
   "en": " %2d Server"
+ },
+ "_2ndWing": {
+  "es": "2da ala",
+  "en": "2nd Wing"
+ },
+ "_380LevelItem": {
+  "es": "Elemento de nivel 380",
+  "en": "380 Level item"
+ },
+ "_3rdWing": {
+  "es": "3ra ala",
+  "en": "3rd wing"
  },
  "_4ShotSkillManaD": {
   "es": "Habilidad de 4 disparos (Mana: %d)",

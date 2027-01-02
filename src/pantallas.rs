@@ -143,6 +143,41 @@ fn unidades(c: &mut Caja, rem: f32, letra: f32, heredada: &str) {
     }
 }
 
+/// Un texto seguido al lado de una caja que flota a la derecha: el motor no sabe de flotar, asi que se pone una fila con las
+/// palabras sueltas, que saltan de linea donde toca, y despues la caja.
+fn flotar(c: &mut Caja) {
+    for h in &mut c.hijos {
+        if let Contenido::Caja(h) = h {
+            flotar(h);
+        }
+    }
+    let es = |h: &Contenido, k: &str, v: &str| matches!(h, Contenido::Caja(c) if c.estilo.get(k).is_some_and(|x| x == v));
+    let seguido = |h: &Contenido| match h {
+        Contenido::Texto(t) => t.trim().is_empty(),
+        Contenido::Caja(c) => c.etiqueta == "span" && c.hijos.iter().all(|h| matches!(h, Contenido::Texto(_))),
+    };
+    let Some((flota, resto)) = c.hijos.split_first().filter(|(f, r)| es(f, "float", "right") && !r.is_empty() && r.iter().all(seguido)) else { return };
+    let mut flota = flota.clone();
+    if let Contenido::Caja(f) = &mut flota {
+        f.estilo.remove("float");
+        f.estilo.insert("flex-shrink".into(), "0".into());
+    }
+    let mut fila = Caja { etiqueta: "div".into(), ..Caja::default() };
+    fila.estilo.extend([("display", "flex"), ("flex-wrap", "wrap"), ("flex", "1 1 0px"), ("column-gap", "2.6px")].map(|(k, v)| (k.to_owned(), v.to_owned())));
+    for h in resto {
+        let Contenido::Caja(h) = h else { continue };
+        let palabras: Vec<&str> = h.hijos.iter().filter_map(|t| if let Contenido::Texto(t) = t { Some(t.split_whitespace()) } else { None }).flatten().collect();
+        for p in palabras {
+            let mut una = Caja { hijos: vec![Contenido::Texto(p.to_owned())], ..h.clone() };
+            una.estilo.remove("margin-right");
+            fila.hijos.push(Contenido::Caja(una));
+        }
+    }
+    c.estilo.insert("display".into(), "flex".into());
+    c.estilo.insert("align-items".into(), "flex-start".into());
+    c.hijos = vec![Contenido::Caja(fila), flota];
+}
+
 /// Multiplica los numeros que llevan una unidad y los deja en pixeles.
 fn sustituir(v: &str, unidad: &str, factor: f32) -> String {
     let mut s = String::new();
@@ -214,6 +249,16 @@ fn falta(v: &str) -> Option<f32> {
     (c.contains("px") && c.contains('%') && medida(v) == Some(Val::Percent(100.0))).then_some(())?;
     let n = evaluar(&c.replace("calc", "").replace("100%", "0").replace("px", ""), &|_| Valor::Nulo)?.numero() as f32;
     (n < 0.0).then_some(-n)
+}
+
+/// Los pixeles que se suman a un porcentaje en una cuenta.
+fn de_mas(v: &str) -> Option<f32> {
+    let c = v.trim().strip_prefix("calc(")?.strip_suffix(')')?;
+    let (antes, _) = c.split_once('%')?;
+    let desde = antes.rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |i| i + 1);
+    let quita = format!("{}%", antes.get(desde..)?);
+    let n = evaluar(&c.replace("calc", "").replacen(&quita, "0", 1).replace("px", "").replace("dp", ""), &|_| Valor::Nulo)?.numero() as f32;
+    (n != 0.0 && c.contains("px")).then_some(n)
 }
 
 /// Pone a cero los pixeles de una cuenta.
@@ -375,6 +420,12 @@ fn nodo(e: &Estilo, solo_texto: bool) -> Node {
         column_gap: e.get("column-gap").or_else(|| e.get("gap")).and_then(|g| medida(g)).unwrap_or(Val::Px(0.0)),
         ..default()
     };
+    // Lo que se suma a un porcentaje del sitio va en el margen.
+    for (k, m) in [("left", &mut n.margin.left), ("top", &mut n.margin.top)] {
+        if let Some(f) = e.get(k).filter(|_| absoluta).and_then(|v| de_mas(v)) {
+            *m = Val::Px(f + if let Val::Px(x) = *m { x } else { 0.0 });
+        }
+    }
     // El motor no resta pixeles de un porcentaje: se deja el hueco al otro lado.
     if let Some(f) = e.get("width").and_then(|w| falta(w)) {
         n.width = Val::Auto;
@@ -513,7 +564,7 @@ impl Pintor<'_> {
         }
         // En RCSS lo absoluto se mide desde el antepasado colocado, y aqui desde su padre: un padre sin colocar ni tamano que solo
         // agrupa cosas absolutas se extiende hasta ocupar el sitio del suyo.
-        let suelta = !e.contains_key("position") && ["width", "height", "decorator", "background-color"].iter().all(|k| !e.contains_key(*k));
+        let suelta = !e.contains_key("position") && ["height", "decorator", "background-color"].iter().all(|k| !e.contains_key(*k)) && e.get("width").is_none_or(|w| w == "100%");
         let absoluto = |h: &Contenido| matches!(h, Contenido::Caja(c) if c.estilo.get("position").is_some_and(|p| p == "absolute") || c.estilo.get("display").is_some_and(|d| d == "none"));
         if suelta && !c.hijos.is_empty() && c.hijos.iter().all(absoluto) {
             n = Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() };
@@ -654,7 +705,7 @@ impl Pintor<'_> {
             for h in &c.hijos {
                 match h {
                     Contenido::Caja(c) => self.caja(p, c),
-                    Contenido::Texto(t) => texto(p, t, e, solo_texto, c.clases.iter().any(|x| x == "text-fit"), c.hijos.len() == 1),
+                    Contenido::Texto(t) => texto(p, t, e, solo_texto, c.clases.iter().any(|x| matches!(x.as_str(), "text-fit" | "native-fit" | "mix-fit")), c.hijos.len() == 1),
                 }
             }
         });
@@ -730,6 +781,7 @@ fn montar(
         let (mut caja, avisos) = p.montar(&a.datos);
         let rem = if caja.clases.iter().any(|c| c.starts_with("scene-")) { PIXEL } else { LETRA };
         unidades(&mut caja, rem, LETRA, "");
+        flotar(&mut caja);
         for x in avisos {
             warn!("{}: {x}", a.nombre);
         }
@@ -911,6 +963,8 @@ mod pruebas {
         assert_eq!(medida("calc(50% * 1)"), Some(Val::Percent(50.0)));
         assert_eq!(medida("calc(100% - 14px)"), Some(Val::Percent(100.0)));
         assert_eq!(medida("auto"), None);
+        assert_eq!(de_mas("calc(100% - 51px * 1 - 292px * 1)"), Some(-343.0));
+        assert_eq!((de_mas("calc(100%)"), de_mas("12px")), (None, None));
         assert_eq!(sustituir("calc(59px - 2em) 3rem", "rem", 2.0), "calc(59px - 2em) 6px");
         assert_eq!(sustituir("calc(59px - 2em)", "em", 10.0), "calc(59px - 20px)");
         assert_eq!(palabras("1px calc(2px + 3px) auto"), ["1px", "calc(2px + 3px)", "auto"]);

@@ -3,17 +3,21 @@
 
 use crate::{
     Datos,
-    actores::{Actor, Catalogos, Heroe},
-    bolsa::{Almacen, Bolsa},
-    charla::Charla,
+    actores::{Actor, Catalogos, Heroe, Jugador},
+    bolsa::{Almacen, Bolsa, PUESTOS},
+    charla::{Charla, Panel},
+    comunidad::Grupo,
     detalle::maxima,
     figuras::Figuras,
-    idioma::{codigo, con, di, txt},
+    idioma::{codigo, con, txt},
     mapas::{Llegada, Terreno},
-    mundo::Fase,
+    mundo::{Fase, Recibido},
     pantallas::Abierta,
+    vestuario::Clase,
 };
-use bevy::{asset::uuid_handle, prelude::*, text::LineHeight};
+use bevy::{asset::uuid_handle, prelude::*, text::LineHeight, window::PrimaryWindow};
+use mu_datos::objetos::Arma;
+use mu_red::paquetes::juego;
 use mu_rml::Valor;
 use serde::Deserialize;
 use std::{collections::HashMap, path::Path};
@@ -94,9 +98,9 @@ impl Plugin for LetrerosPlugin {
         if let Err(e) = app.world_mut().resource_mut::<Assets<Font>>().insert(&LETRA_MAPA, Font::from_bytes(letra)) {
             error!("No se pudo cargar la letra de los mapas: {e}");
         }
-        app.insert_resource(adornos)
+        app.insert_resource(adornos).init_resource::<Invocada>()
             .add_systems(OnEnter(Fase::Mundo), crear)
-            .add_systems(Update, (lugar, desgaste, avisos, anunciar, aclarar).run_if(in_state(Fase::Mundo)).run_if(resource_exists::<Terreno>));
+            .add_systems(Update, (lugar, invocada, desgaste, avisos, anunciar, aclarar).run_if(in_state(Fase::Mundo)).run_if(resource_exists::<Terreno>));
     }
 }
 
@@ -135,8 +139,33 @@ fn lugar(heroe: Query<&Actor, With<Heroe>>, terreno: Res<Terreno>, mut letreros:
     );
 }
 
-/// La vida de la mascota y lo que esta a medio romper.
-fn desgaste(b: Res<Bolsa>, c: Res<Catalogos>, mut letreros: Query<(&Letrero, &mut Abierta)>) {
+/// Una barra de vida con su nombre.
+fn vida(nombre: String, queda: f64) -> Valor {
+    Valor::mapa([("name", Valor::from(nombre)), ("bar_width", (queda * 49.0).into())])
+}
+
+/// Lo que le queda a la criatura que ha invocado la elfa, en centesimas.
+#[derive(Resource, Default)]
+struct Invocada(u8);
+
+fn invocada(mut recibidos: MessageReader<Recibido>, mut llegadas: MessageReader<Llegada>, mut i: ResMut<Invocada>) {
+    for Recibido(m) in recibidos.read() {
+        if let Some(s) = juego::SummonHealthUpdate::leer(m) {
+            i.0 = s.health_percent();
+        }
+    }
+    if llegadas.read().last().is_some() {
+        i.0 = 0;
+    }
+}
+
+/// La vida de las mascotas, las flechas y lo que esta a medio romper, con su nombre bajo el raton.
+fn desgaste(
+    (b, c, grupo, panel, invocada): (Res<Bolsa>, Res<Catalogos>, Res<Grupo>, Res<Panel>, Res<Invocada>),
+    (ventana, escala): (Single<&Window, With<PrimaryWindow>>, Res<UiScale>),
+    yo: Query<&Jugador, With<Heroe>>,
+    mut letreros: Query<(&Letrero, &mut Abierta)>,
+) {
     // Las casillas del cuerpo en el orden del original, con su dibujo.
     const PUESTO: [(u8, &str); 11] = [
         (0, "weapon"),
@@ -154,15 +183,34 @@ fn desgaste(b: Res<Bolsa>, c: Res<Catalogos>, mut letreros: Query<(&Letrero, &mu
     let mascota = b.mochila.get(&8).and_then(|o| {
         let t = c.objetos.objeto(o.grupo, o.numero)?;
         let nombre = match (o.grupo, o.numero) {
-            (13, 0) => di("Ángel de la guarda", "Guardian Angel").to_owned(),
-            (13, 2) => "Uniria".to_owned(),
-            (13, 3) => "Dinorant".to_owned(),
-            (13, 4) => di("caballo oscuro", "Dark horse").to_owned(),
-            (13, 37) => "Fenrir".to_owned(),
+            (13, 0) => txt("GuardianAngel").to_owned(),
+            (13, 2) => txt("Uniria").to_owned(),
+            (13, 3) => txt("Dinorant").to_owned(),
+            (13, 4) => txt("DarkHorse").to_owned(),
+            (13, 37) => txt("Fenrir").to_owned(),
             _ => t.nombre(codigo()).to_owned(),
         };
-        Some(Valor::mapa([("name", Valor::from(nombre)), ("bar_width", (f64::from(o.durabilidad) / 255.0 * 49.0).into())]))
+        Some(vida(nombre, f64::from(o.durabilidad) / 255.0))
     });
+    let clase = yo.single().map_or(Clase::Mago, |j| crate::vestuario::clase(j.aspecto.clase).0);
+    let cuervo = b.mochila.get(&1).filter(|o| clase == Clase::Senor && (o.grupo, o.numero) == (13, 5)).map(|o| vida(txt("DarkRaven").into(), f64::from(o.durabilidad) / 255.0));
+    let elfa = clase == Clase::Elfa;
+    let criatura = (elfa && invocada.0 > 0).then(|| vida(txt("SummonedMonsterHP").into(), f64::from(invocada.0) / 100.0));
+    // Las flechas que van puestas, y los montones que quedan en la mochila.
+    let municion = |arma: Arma, mano: u8, numero: u16, frase: &str| {
+        let lleva = [0, 1].iter().filter_map(|h| b.mochila.get(h)).any(|o| c.objetos.objeto(o.grupo, o.numero).is_some_and(|t| t.arma == arma && !t.es("ammunition")));
+        let es = |o: &&mu_red::Objeto| (o.grupo, o.numero) == (4, numero);
+        let puestas = b.mochila.get(&mano).filter(es).map(|o| o.durabilidad);
+        let montones = b.mochila.range(PUESTOS..).filter(|(_, o)| es(o)).count();
+        (elfa && lleva && (puestas.is_some() || montones > 0)).then(|| con(frase, &[&puestas.unwrap_or(0), &montones]))
+    };
+    let flechas = municion(Arma::Bow, 0, 15, "ArrowsDD").or_else(|| municion(Arma::Crossbow, 1, 7, "BoltsDD")).unwrap_or_default();
+    // Los iconos quedan a la izquierda de las ventanas abiertas.
+    let abiertas = [b.visible, b.abierto.is_some(), matches!(*panel, Panel::Party | Panel::Personaje | Panel::Gremio | Panel::Misiones)].into_iter().filter(|a| *a).count();
+    let borde = ventana.width() / escala.0 - 190.0 * abiertas as f32;
+    let raton = ventana.cursor_position().map(|p| p / escala.0);
+    let arriba = ventana.height() / escala.0 - 343.0;
+    let mut ficha: Option<(String, &str)> = None;
     let mut iconos = vec![];
     let (mut celda, mut hubo_anillo) = (0_u32, false);
     for (h, dibujo) in PUESTO.into_iter().filter(|_| b.abierto != Some(Almacen::Trato)) {
@@ -182,6 +230,12 @@ fn desgaste(b: Res<Bolsa>, c: Res<Catalogos>, mut letreros: Query<(&Letrero, &mu
             ("band", tono.into()),
             ("tint_half", match h { 10 => "left", 11 => "right", _ => "" }.into()),
         ]));
+        // El raton sobre su dibujo, o sobre su mitad, dice cual es y lo que le queda.
+        let esquina = Vec2::new(borde - 25.0 - 25.0 * (celda / 2) as f32, arriba + 25.0 * (celda % 2) as f32);
+        let (desde, ancho) = match h { 10 => (0.0, 11.0), 11 => (11.0, 11.0), _ => (0.0, 23.0) };
+        if raton.is_some_and(|p| Rect::from_corners(esquina + Vec2::new(desde, 0.0), esquina + Vec2::new(desde + ancho, 23.0)).contains(p)) {
+            ficha = Some((format!("{} ({}/{})", t.nombre(codigo()), o.durabilidad, tope), tono));
+        }
         hubo_anillo = h == 10;
         if !hubo_anillo {
             celda += 1;
@@ -193,11 +247,17 @@ fn desgaste(b: Res<Bolsa>, c: Res<Catalogos>, mut letreros: Query<(&Letrero, &mu
         Valor::mapa([
             ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
             ("line_height_px", Valor::Numero(10.0)),
-            ("arrows", "".into()),
-            ("in_party", false.into()),
-            ("pets", mascota.into_iter().collect::<Vec<_>>().into()),
+            ("--world-right", format!("{borde}px").into()),
+            ("arrows", flechas.into()),
+            ("in_party", (!grupo.0.is_empty()).into()),
+            ("pets", mascota.into_iter().chain(cuervo).chain(criatura).collect::<Vec<_>>().into()),
             ("icons", iconos.into()),
-            ("tooltip", "".into()),
+            ("bold_text_px", Valor::Numero(crate::ventanas::NATIVA)),
+            ("bold_line_height_px", Valor::Numero(10.0)),
+            ("tooltip_band", ficha.as_ref().map_or("", |f| f.1).into()),
+            ("tooltip_centre_x", Valor::Numero(ficha.as_ref().zip(raton).map_or(0.0, |(f, p)| f64::from(p.x.min(ventana.width() / escala.0 - f.0.chars().count() as f32 * 2.6))))),
+            ("tooltip_top", Valor::Numero(ficha.as_ref().zip(raton).map_or(0.0, |(_, p)| f64::from(p.y - 10.0)))),
+            ("tooltip", ficha.map_or(String::new(), |f| f.0).into()),
         ]),
     );
 }

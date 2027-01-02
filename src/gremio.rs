@@ -51,6 +51,17 @@ pub struct Gremio {
 }
 
 impl Gremio {
+    /// El nombre de un gremio por su numero.
+    pub fn nombre_de(&self, gremio: u32) -> Option<&str> {
+        self.conocidos.get(&gremio)?.as_ref().map(|d| d.nombre.as_str())
+    }
+
+    /// Los colores de su escudo, fila a fila. Los transparentes no estan.
+    pub fn dibujo(&self, gremio: u32) -> Option<impl Iterator<Item = (usize, Color)>> {
+        let d = self.conocidos.get(&gremio)?.as_ref()?;
+        Some(d.escudo.iter().enumerate().filter(|(_, n)| **n != 0).filter_map(|(i, n)| Some((i, crate::pantallas::color(color(*n))?))))
+    }
+
     pub fn de(&self, jugador: u16) -> Option<&str> {
         self.conocidos.get(&self.de_quien.get(&jugador)?.0)?.as_ref().map(|d| d.nombre.as_str())
     }

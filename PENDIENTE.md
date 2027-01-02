@@ -8,7 +8,7 @@ El orden es el recomendado: primero lo que más nota quien juega.
 
 ## 0. Idéntico al original (meta del 1 de enero de 2027; el sonido, al final)
 
-Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pone las dos pantallas juntas en `capturas/par.png`.
+Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISIBLE=1` los enseña). Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pone las dos pantallas juntas en `capturas/par.png`.
 
 - [x] Detalle de los objetos: 438.240 descripciones en inglés sin ninguna diferencia, con dos clases de personaje
 - [x] Inventario, barra de abajo, cartel del mapa, barra de la montura, avisos, nombre del mapa y teclas rápidas
@@ -22,7 +22,10 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 - [x] La interfaz mezcla los colores como el original: la letra pesa lo mismo y los velos oscurecen igual
 - [x] Nombres y bocadillos sobre cada uno, borde del que se señala, nombre del monstruo arriba y de lo que hay en el suelo
 - [x] Los tejados desaparecen al entrar en una casa
-- [ ] Ventanas que faltan por comparar: baúl, comercio, mezclas, tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
+- [x] Baúl con su clave, su tarifa y su zen; comercio, con el aviso de que algo ha empeorado; y la mezcla del Duende del caos, con la receta calculada aquí. Comparados con el original
+- [x] Manejo de los objetos: se cogen por donde se pulsa, las casillas se colorean, y el botón derecho guarda, vende, ofrece, usa, pone o tira según la ventana, con lo que el original no deja hacer
+- [x] Menús del Entrenador y del Duende, y los iconos de lo que se está rompiendo, comparados. Sin comparar: los de Elpis, las semillas, Lahap y los puntos, las barras del cuervo y de la invocación, y la cuenta de flechas
+- [ ] Ventanas que faltan por comparar: tienda personal, crear gremio, cartas, chat, menú del sistema, opciones, entrada y selección
 - [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
 - [x] Comparados con el original 25 puntos de 18 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra (2), Atlans (3), Torre perdida (2), Arena, Tarkán (2), Ícaro, Aída (2), Kanturu (3), Ruinas de Kanturu, Elveland (2), Pantano, Raklion y Karutan
 - [x] Cómo se dibuja cada objeto (reflejos, mallas que suman luz, las que corren y las que laten) y lo que sueltan 241 monstruos también salen del código traducido; los rayos y estelas (`CreateJoint`), igual
@@ -61,7 +64,7 @@ Se compara con el cliente original compilado en este PC: `linux/comparar.sh` pon
 
 ## 2. Pantallas (fase 4): 36 de 113 conectadas
 
-- [ ] Uso diario: `item_explanation`, `item_endurance`, `pet_info`, `command_window`, `quick_command`, `help_window`, `server_select`, `map_name`
+- [ ] Uso diario: `item_explanation`, `pet_info`, `command_window`, `quick_command`, `help_window`, `server_select`, `map_name`
 - [ ] Eventos: `blood_castle_*`, `devil_square_enter`, `chaos_castle_time`, `cursed_temple_*`, `doppelganger_*`, `empire_guardian_*`, `kanturu_*`, `crywolf`
 - [ ] Asedio y duelos: `siege_warfare`, `castle_window`, `guard_window`, `gate_switch`, `gateman`, `catapult`, `duel_*`
 - [ ] Tienda del juego: `in_game_shop`, `igs_*`. Gens: `gens_ranking`. MU Helper: `mu_helper_*`

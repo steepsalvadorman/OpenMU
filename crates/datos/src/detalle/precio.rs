@@ -290,6 +290,17 @@ impl Detalles {
         Some(redondear(v))
     }
 
+    /// Lo que cobra el entrenador por curar del todo a una mascota.
+    pub fn curar(e: &Ejemplar, t: &Objeto, valor: i64) -> i64 {
+        let gastado = 1.0 - f32::from(e.durabilidad) / maxima(e, t, false) as f32;
+        if gastado <= 0.0 {
+            return 0;
+        }
+        let raiz = (valor.min(400_000_000) as f64).sqrt();
+        let v = (3.5 * raiz * raiz.sqrt() * f64::from(gastado)) as i64 + 1;
+        redondear(if e.durabilidad == 0 { (v as f64 * 1.4) as i64 } else { v })
+    }
+
     /// El cuadro del martillo: el coste, el nombre y lo que le queda.
     pub fn cuadro_de_arreglo(&self, e: &Ejemplar, t: &Objeto, propio: bool, c: Consulta) -> Vec<Linea> {
         let (Some(v), Some((nombre, tono))) = (self.arreglo(e, t, propio, c), self.nombre(e, c)) else { return vec![] };

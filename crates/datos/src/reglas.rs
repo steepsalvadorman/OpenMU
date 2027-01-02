@@ -47,23 +47,3 @@ pub fn de(carpeta: u16, tipo: u8) -> Regla {
 pub fn carpetas() -> usize {
     TABLA.len()
 }
-
-/// Los textos de una mezcla. La receta la comprueba el servidor.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Mezcla {
-    es: String,
-    en: String,
-    /// Si falla se pueden perder los objetos.
-    pub peligrosa: bool,
-}
-
-impl Mezcla {
-    pub fn nombre(&self, idioma: &str) -> &str {
-        if idioma == "en" { &self.en } else { &self.es }
-    }
-}
-
-/// Las mezclas de cada clase de ventana, por su numero.
-pub fn mezclas() -> HashMap<String, HashMap<u16, Mezcla>> {
-    serde_json::from_str(include_str!("../reglas/mezclas.json")).unwrap_or_default()
-}
