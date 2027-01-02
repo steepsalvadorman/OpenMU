@@ -1,5 +1,7 @@
 //! El chat, los avisos del servidor, la ventana del personaje, las habilidades y los viajes.
 
+pub mod caja;
+
 use crate::idioma::txt;
 use crate::{
     actores::{Actor, Catalogos, Heroe, RatonEnVentana, Una, casilla_del_raton},
@@ -8,24 +10,22 @@ use crate::{
     hechizos::{Hechizo, Parte},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
-    ventanas::{Cuadro, Tapa},
+    ventanas::Tapa,
 };
-use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
+use bevy::{prelude::*, window::PrimaryWindow};
 use mu_datos::habilidades::{Habilidades, Uso};
 use crate::pantallas::{Abierta, Suceso};
 use mu_red::paquetes::{envio, juego};
 use mu_rml::Valor;
 use std::collections::VecDeque;
 
-const LINEAS: usize = 9;
 
 #[derive(Resource)]
 pub struct Saberes(pub Habilidades);
 
 #[derive(Resource, Default)]
 pub struct Charla {
-    /// Texto, clase de la linea en la pantalla original y su edad.
-    lineas: VecDeque<(String, &'static str, f32)>,
+    lineas: VecDeque<caja::Linea>,
     pub avisos: VecDeque<(String, &'static str)>,
     /// Cuantos avisos habia ya cuando se entro en el mundo por ultima vez, hasta que se da la primera bienvenida.
     antes: Option<usize>,
@@ -49,10 +49,7 @@ impl Charla {
             }
             return;
         }
-        self.lineas.push_back((t.into(), clase, 0.0));
-        while self.lineas.len() > 60 {
-            self.lineas.pop_front();
-        }
+        self.dice(None, &t.into(), clase);
     }
 }
 
@@ -126,8 +123,6 @@ pub enum Panel {
 }
 
 #[derive(Component)]
-struct Registro;
-#[derive(Component)]
 pub struct Entrada;
 #[derive(Component)]
 struct VentanaPanel;
@@ -148,7 +143,7 @@ impl Plugin for CharlaPlugin {
             .init_resource::<Viajes>()
             .insert_resource(destinos)
             .init_resource::<Panel>()
-            .add_systems(OnEnter(Fase::Mundo), crear)
+            .add_plugins(caja::CajaPlugin)
             .add_systems(OnExit(Fase::Mundo), |mut p: ResMut<Panel>, mut h: ResMut<MisHabilidades>, mut c: ResMut<Charla>| {
                 c.antes = Some(c.avisos.len());
                 *p = Panel::Ninguno;
@@ -158,9 +153,7 @@ impl Plugin for CharlaPlugin {
             .add_systems(
                 Update,
                 (
-                    escribir,
                     teclas,
-                    mostrar,
                     pintar_panel.run_if(resource_changed::<Panel>.or_else(resource_changed::<Ficha>).or_else(resource_changed::<crate::comunidad::Grupo>).or_else(resource_changed::<crate::gremio::Gremio>).or_else(resource_changed::<crate::misiones::Encargos>)),
                     elegir,
                     lanzar,
@@ -174,20 +167,6 @@ impl Plugin for CharlaPlugin {
     }
 }
 
-fn crear(mut commands: Commands, viejos: Query<(), With<Registro>>) {
-    if !viejos.is_empty() {
-        return;
-    }
-    commands.spawn((
-        DespawnOnExit(Fase::Mundo),
-        Registro,
-        Abierta { nombre: "chat_log", datos: Valor::Nulo },
-        // Con el cuadro de escribir cerrado, el registro baja hasta la barra.
-        Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
-        Pickable::IGNORE,
-    ));
-}
-
 fn recibir(
     mut recibidos: MessageReader<Recibido>,
     mut charla: ResMut<Charla>,
@@ -196,9 +175,7 @@ fn recibir(
     mut centro: ResMut<crate::rotulos::Avisos>,
 ) {
     for Recibido(m) in recibidos.read() {
-        if let Some(c) = juego::ChatMessage::leer(m).filter(|_| matches!(m.get(2), Some(0 | 2))) {
-            charla.decir(format!("{}: {}", c.sender(), c.message()), if m.get(2) == Some(&2) { "whisper" } else { "chat" });
-        } else if let Some(s) = juego::ServerMessage::leer(m) {
+        if let Some(s) = juego::ServerMessage::leer(m) {
             // Algunos avisos empiezan con nueve ceros, que el original tampoco muestra.
             let t = s.message();
             let t = t.strip_prefix("000000000").unwrap_or(&t).to_owned();
@@ -220,50 +197,7 @@ fn recibir(
     }
 }
 
-/// Enter abre el cuadro y envia. El hueco de la izquierda es a quien se susurra; tambien vale `@nombre texto`.
-fn escribir(
-    mut commands: Commands,
-    teclas: Res<ButtonInput<KeyCode>>,
-    entradas: Query<Entity, With<Entrada>>,
-    campos: Query<(Entity, &Cuadro, &EditableText)>,
-    nuevos: Query<(Entity, &Cuadro), Added<Cuadro>>,
-    red: Res<Red>,
-    mut foco: ResMut<InputFocus>,
-    mut invitar: MessageWriter<crate::comunidad::Invitar>,
-) {
-    let Ok(abierta) = entradas.single() else {
-        if teclas.just_pressed(KeyCode::Enter) {
-            let datos = Valor::mapa([("whisper_send", true), ("show_chat_log", true), ("show_system", true)]);
-            commands.spawn((
-                DespawnOnExit(Fase::Mundo),
-                Entrada,
-                Abierta { nombre: "chat_input", datos },
-                Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: percent(100), height: percent(100), ..default() },
-                Pickable::IGNORE,
-            ));
-        }
-        return;
-    };
-    if let Some((e, _)) = nuevos.iter().find(|(_, c)| c.orden == 1) {
-        foco.set(e, FocusCause::Navigated);
-    }
-    let envia = teclas.just_pressed(KeyCode::Enter);
-    if envia {
-        let de = |n: u8| campos.iter().find(|(_, c, _)| c.orden == n).map(|(_, _, t)| t.value().into_iter().collect::<String>()).unwrap_or_default();
-        let (quien, que) = (de(0), de(1));
-        if let Some(i) = crate::comunidad::Invitar::de(&que) {
-            invitar.write(i);
-        } else {
-            commands.write_message(crate::saludos::Dicho(que.clone()));
-            hablar(&red, &if quien.trim().is_empty() || que.trim().is_empty() { que } else { format!("@{} {que}", quien.trim()) });
-        }
-    }
-    if envia || teclas.just_pressed(KeyCode::Escape) {
-        commands.entity(abierta).despawn();
-        foco.clear();
-    }
-}
-
+/// Lo dice para todos, o se lo susurra a alguien si empieza por `@nombre `.
 fn hablar(red: &Red, t: &str) {
     let t = t.trim();
     if t.is_empty() {
@@ -292,34 +226,6 @@ fn teclas(teclas: Res<ButtonInput<KeyCode>>, escribe: Query<(), With<crate::vent
         *p = Panel::Ninguno;
     } else if let Some(n) = pedido {
         *p = if *p == n { Panel::Ninguno } else { n };
-    }
-}
-
-fn mostrar(
-    tiempo: Res<Time>,
-    mut charla: ResMut<Charla>,
-    mut registro: Query<&mut Abierta, With<Registro>>,
-) {
-    let dt = tiempo.delta_secs();
-    let c = charla.bypass_change_detection();
-    for l in &mut c.lineas {
-        l.2 += dt;
-    }
-    let vivas: Vec<_> = c.lineas.iter().filter(|l| l.2 < 25.0).collect();
-    let ultimas = vivas.get(vivas.len().saturating_sub(LINEAS)..).unwrap_or_default();
-    let lineas = ultimas.iter().map(|(t, clase, _)| Valor::mapa([("text", Valor::from(t.as_str())), ("kind", (*clase).into()), ("has_id", false.into())]));
-    let alto = 15.0 * ultimas.len() as f64;
-    let datos = Valor::mapa([
-        ("lines", lineas.collect::<Vec<_>>().into()),
-        ("text_px", Valor::Numero(crate::ventanas::NATIVA)),
-        ("panel_height", (alto + 10.0).into()),
-        ("client_height", alto.into()),
-        ("pointed_index", Valor::Numero(-1.0)),
-    ]);
-    for mut r in &mut registro {
-        if r.datos != datos {
-            r.datos = datos.clone();
-        }
     }
 }
 
@@ -681,7 +587,7 @@ fn ordenes(
                 commands.write_message(crate::saludos::Dicho(o.resto.clone()));
                 hablar(&red, &o.resto.replace("{cerca}", &cerca.to_string()));
             }
-            "charla" => decir(&serde_json::json!(charla.avisos.iter().map(|l| &l.0).chain(charla.lineas.iter().map(|l| &l.0)).rev().take(8).collect::<Vec<_>>())),
+            "charla" => decir(&serde_json::json!(charla.avisos.iter().map(|l| &l.0).chain(charla.ultimas()).rev().take(8).collect::<Vec<_>>())),
             "habilidades" => decir(&serde_json::json!(mias.lista.iter().map(|(i, n)| (i, n, saberes.0.de(*n).map(|h| (h.nombre("es"), format!("{:?}", h.uso))))).collect::<Vec<_>>())),
             "elegir" => mias.elegida = o.resto.trim().parse().ok(),
             "viajes" => decir(&serde_json::json!(viajes.0.iter().map(|v| (v.indice, &v.nombre, v.nivel, v.zen)).collect::<Vec<_>>())),

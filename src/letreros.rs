@@ -263,8 +263,8 @@ fn desgaste(
 }
 
 /// Los avisos del sistema van aparte del chat, arriba a la izquierda, y no se borran.
-fn avisos(charla: Res<Charla>, mut letreros: Query<(&Letrero, &mut Abierta)>) {
-    let lineas = charla.avisos.iter().rev().take(AVISOS).rev().map(|(t, clase)| Valor::mapa([("text", Valor::from(t.as_str())), ("kind", (*clase).into())]));
+fn avisos(charla: Res<Charla>, caja: Res<crate::charla::caja::Caja>, mut letreros: Query<(&Letrero, &mut Abierta)>) {
+    let lineas = charla.avisos.iter().rev().take(if caja.avisos() { AVISOS } else { 0 }).rev().map(|(t, clase)| Valor::mapa([("text", Valor::from(t.as_str())), ("kind", (*clase).into())]));
     let datos = Valor::mapa([
         ("lines", lineas.collect::<Vec<_>>().into()),
         ("back_alpha", Valor::Numero(0.6)),

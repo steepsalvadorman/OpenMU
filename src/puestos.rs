@@ -20,7 +20,14 @@ use std::collections::HashMap;
 
 /// Las tiendas abiertas que se ven: su nombre, y si ya se vio a su dueño.
 #[derive(Resource, Default)]
-struct Puestos(HashMap<u16, (String, bool)>);
+pub struct Puestos(HashMap<u16, (String, bool)>);
+
+impl Puestos {
+    /// Si ese jugador tiene su tienda abierta.
+    pub fn tiene(&self, id: u16) -> bool {
+        self.0.contains_key(&id)
+    }
+}
 
 /// Cuanto queda para dar por rechazada la apertura: el servidor solo contesta cuando la acepta.
 #[derive(Resource, Default)]

@@ -37,7 +37,7 @@ pub struct Cuadro {
 struct Asteriscos(Entity);
 
 /// Convierte un nodo en un cuadro para escribir.
-pub fn campo(e: &mut EntityCommands, orden: u8, maximo: usize, secreto: bool, texto: &str, letra_px: f32, color: Color) {
+pub fn campo(e: &mut EntityCommands, orden: u8, maximo: usize, secreto: bool, texto: &str, letra_px: f32, color: Color, alto: Option<f32>) {
     let este = e.id();
     e.insert((
         Cuadro { orden },
@@ -50,9 +50,14 @@ pub fn campo(e: &mut EntityCommands, orden: u8, maximo: usize, secreto: bool, te
         TextFont::from_font_size(FontSize::Px(letra_px)),
         TextColor(if secreto { Color::NONE } else { color }),
     ));
+    // Con el alto de su renglon, lo escrito queda en el medio.
+    let alto = alto.map(bevy::text::LineHeight::Px);
+    if let Some(a) = alto {
+        e.insert(a);
+    }
     if secreto {
         // Las letras no se ven; encima van los asteriscos.
-        e.with_child((Asteriscos(este), letra("", letra_px, color), Node { position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() }, Pickable::IGNORE));
+        e.with_child((Asteriscos(este), letra("", letra_px, color), alto.unwrap_or_default(), Node { position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() }, Pickable::IGNORE));
     }
 }
 

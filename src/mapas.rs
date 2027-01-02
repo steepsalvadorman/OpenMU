@@ -175,8 +175,11 @@ impl Plugin for MapasPlugin {
     }
 }
 
-/// AvPag y RePag recorren los mapas.
-fn elegir_con_teclas(teclas: Res<ButtonInput<KeyCode>>, lugares: Res<Lugares>, mut viajar: MessageWriter<Viajar>) {
+/// Sin servidor, AvPag y RePag recorren los mapas.
+fn elegir_con_teclas(teclas: Res<ButtonInput<KeyCode>>, fase: Res<State<crate::mundo::Fase>>, lugares: Res<Lugares>, mut viajar: MessageWriter<Viajar>) {
+    if *fase.get() != crate::mundo::Fase::SinConexion {
+        return;
+    }
     let n = lugares.todos.len().max(1);
     if teclas.just_pressed(KeyCode::PageDown) {
         viajar.write(Viajar((lugares.elegido + 1) % n));

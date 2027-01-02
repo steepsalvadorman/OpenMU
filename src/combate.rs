@@ -51,6 +51,10 @@ pub struct Hablado(pub u16);
 pub struct Objetivo(pub Option<u16>);
 
 /// Ya no se puede atacar: se cae y desaparece.
+/// La parte de la vida que le queda a alguien, desde que recibe un golpe.
+#[derive(Component)]
+pub struct Salud(pub f32);
+
 #[derive(Component)]
 pub struct Muerto(pub Timer);
 
@@ -357,6 +361,11 @@ fn recibir(
         if let Some(h) = juego::ObjectHitExtended::leer(m) {
             let id = h.object_id() & 0x7FFF;
             let Some((_, t, ..)) = red.actor(id).and_then(|e| actores.get(e).ok()) else { continue };
+            // En partes de 250; 255 es que el servidor no lo dice.
+            if let Some(e) = red.actor(id) {
+                let queda = if h.health_status() == 255 { 1.0 } else { f32::from(h.health_status()) / 250.0 };
+                commands.entity(e).try_insert(Salud(queda));
+            }
             let (dano, escudo, yo) = (h.health_damage(), h.shield_damage(), id == red.yo());
             // El golpe que mata va siempre en rojo.
             let mata = h.object_id() & 0x8000 != 0;

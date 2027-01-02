@@ -183,6 +183,18 @@ fn seguir(
                 "u" => manos.tecla(Key::Character("u".into()), KeyCode::KeyU),
                 "m" => manos.tecla(Key::Character("m".into()), KeyCode::KeyM),
                 "esc" => manos.tecla(Key::Escape, KeyCode::Escape),
+                "arriba" => manos.tecla(Key::ArrowUp, KeyCode::ArrowUp),
+                "abajo" => manos.tecla(Key::ArrowDown, KeyCode::ArrowDown),
+                "repag" => manos.tecla(Key::PageUp, KeyCode::PageUp),
+                "avpag" => manos.tecla(Key::PageDown, KeyCode::PageDown),
+                "espacio" => manos.tecla(Key::Space, KeyCode::Space),
+                "f2" => manos.tecla(Key::F2, KeyCode::F2),
+                "f4" => manos.tecla(Key::F4, KeyCode::F4),
+                "f5" => manos.tecla(Key::F5, KeyCode::F5),
+                "f8" => manos.tecla(Key::F8, KeyCode::F8),
+                "l" => manos.tecla(Key::Character("l".into()), KeyCode::KeyL),
+                "s" => manos.tecla(Key::Character("s".into()), KeyCode::KeyS),
+                "d" => manos.tecla(Key::Character("d".into()), KeyCode::KeyD),
                 _ => warn!("Tecla desconocida: {resto}"),
             }
             g.espera = 0.2;

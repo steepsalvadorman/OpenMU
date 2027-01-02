@@ -62,6 +62,11 @@ impl Gremio {
         Some(d.escudo.iter().enumerate().filter(|(_, n)| **n != 0).filter_map(|(i, n)| Some((i, crate::pantallas::color(color(*n))?))))
     }
 
+    /// El rango de un jugador en su gremio, si tiene uno.
+    pub fn rango(&self, jugador: u16) -> Option<u8> {
+        self.de_quien.get(&jugador).map(|g| g.1)
+    }
+
     pub fn de(&self, jugador: u16) -> Option<&str> {
         self.conocidos.get(&self.de_quien.get(&jugador)?.0)?.as_ref().map(|d| d.nombre.as_str())
     }

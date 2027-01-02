@@ -279,6 +279,10 @@
   "es": "botón en la ventana de comando.",
   "en": "button in command window."
  },
+ "Buy1124": {
+  "es": "Comprar",
+  "en": "Buy"
+ },
  "Bye": {
   "es": "Adiós",
   "en": "Bye"
@@ -411,6 +415,14 @@
   "es": "Charlar",
   "en": "Chat"
  },
+ "ChatDisplayOnOffF2": {
+  "es": "Activar/desactivar visualización de chat (F2)",
+  "en": "Chat display On/Off (F2)"
+ },
+ "ChatWindowBackgroundOnOffF5": {
+  "es": "Fondo de la ventana de chat activado/desactivado (F5)",
+  "en": "Chat window background On/Off (F5)"
+ },
  "CheckTheItemPlease": {
   "es": "revisa el articulo por favor",
   "en": "Check the item please"
@@ -518,6 +530,10 @@
  "Command": {
   "es": "Dominio",
   "en": "Command"
+ },
+ "CommandWindow": {
+  "es": "Ventana de comando",
+  "en": "Command Window"
  },
  "Commoner": {
   "es": "Plebeyo",
@@ -859,6 +875,10 @@
   "es": "Doble Maestro",
   "en": "Dual Master"
  },
+ "Duel": {
+  "es": "Duelo",
+  "en": "Duel"
+ },
  "DurabilityDD": {
   "es": "Durabilidad: [%d/%d]",
   "en": "Durability: [%d/%d]"
@@ -1063,6 +1083,10 @@
   "es": "Maestro del puño",
   "en": "Fist Master"
  },
+ "Follow": {
+  "es": "Seguir",
+  "en": "Follow"
+ },
  "FollowAroundTheCharacter": {
   "es": "Sigue al personaje.",
   "en": "Follow around the character."
@@ -1110,6 +1134,10 @@
  "GemstoneWillGiveMorePower": {
   "es": "La piedra preciosa le dará más poder.",
   "en": "gemstone will give more power."
+ },
+ "GensChatOnOff": {
+  "es": "Activar/desactivar chat de generación",
+  "en": "Gens Chat On/Off"
  },
  "GensInfoB": {
   "es": "Información de generación (B)",
@@ -1214,6 +1242,10 @@
  "GuildScoreD": {
   "es": "Puntuación del gremio: %d",
   "en": "Guild score: %d"
+ },
+ "GuiltChat": {
+  "es": "Charla de culpa",
+  "en": "Guilt chat"
  },
  "HPDD": {
   "es": "CV: %d / %d",
@@ -1559,6 +1591,34 @@
   "es": "Personaje",
   "en": "Character"
  },
+ "KeyActionChatFrame": {
+  "es": "Chat: fondo",
+  "en": "Chat: background"
+ },
+ "KeyActionChatMessagesOnly": {
+  "es": "Chat: solo susurros",
+  "en": "Chat: whispers only"
+ },
+ "KeyActionChatResize": {
+  "es": "Chat: tamaño de la ventana",
+  "en": "Chat: window size"
+ },
+ "KeyActionChatScrollDown": {
+  "es": "Chat: desplazar abajo",
+  "en": "Chat: scroll down"
+ },
+ "KeyActionChatScrollUp": {
+  "es": "Chat: desplazar arriba",
+  "en": "Chat: scroll up"
+ },
+ "KeyActionChatWhisperLock": {
+  "es": "Chat: modo susurro",
+  "en": "Chat: whisper mode"
+ },
+ "KeyActionCommandWindow": {
+  "es": "Comandos",
+  "en": "Commands"
+ },
  "KeyActionFriends": {
   "es": "Amigos",
   "en": "Friends"
@@ -1591,6 +1651,10 @@
   "es": "Minimapa",
   "en": "Mini map"
  },
+ "KeyActionMonsterHealthBars": {
+  "es": "Barras de vida de monstruos",
+  "en": "Monster health bars"
+ },
  "KeyActionMoveMap": {
   "es": "Mover (lista de mapas)",
   "en": "Move (map list)"
@@ -1599,9 +1663,21 @@
   "es": "Grupo",
   "en": "Party"
  },
+ "KeyActionPersonalShop": {
+  "es": "Tienda personal",
+  "en": "Personal shop"
+ },
+ "KeyActionPickUpItems": {
+  "es": "Recoger objetos",
+  "en": "Pick up items"
+ },
  "KeyActionQuest": {
   "es": "Misiones",
   "en": "Quests"
+ },
+ "KeyActionRepairMode": {
+  "es": "Modo reparación (inventario)",
+  "en": "Repair mode (inventory)"
  },
  "KeyActionSkillSlot1": {
   "es": "Habilidad 1",
@@ -1667,6 +1743,10 @@
   "es": "Secundaria",
   "en": "Secondary"
  },
+ "KeyCategoryChat": {
+  "es": "Chat",
+  "en": "Chat"
+ },
  "KeyCategoryItems": {
   "es": "Objetos",
   "en": "Items"
@@ -1674,6 +1754,10 @@
  "KeyCategorySkills": {
   "es": "Habilidades",
   "en": "Skills"
+ },
+ "KeyCategorySystem": {
+  "es": "Sistema",
+  "en": "System"
  },
  "KeyCategoryWindows": {
   "es": "Ventanas",
@@ -2003,6 +2087,10 @@
   "es": "No",
   "en": "Not"
  },
+ "NotAGuildMaster": {
+  "es": "No es un maestro de gremio",
+  "en": "Not a guild master"
+ },
  "NotEnoughZenToCombineItems": {
   "es": "No hay suficiente Zen para combinar elementos.",
   "en": "Not enough Zen to combine items"
@@ -2099,6 +2187,10 @@
   "es": "Abierto",
   "en": "Open"
  },
+ "OpenOnlyForLevelDOrHigher": {
+  "es": "Abierto solo para nivel %d o superior.",
+  "en": "Open only for level %d or higher."
+ },
  "OpenPersonalStoreS": {
   "es": "Abrir tienda(s) personal(es)",
   "en": "Open personal store(S)"
@@ -2138,6 +2230,10 @@
  "Party": {
   "es": "Fiesta",
   "en": "Party"
+ },
+ "PartyChat": {
+  "es": "charla de fiesta",
+  "en": "Party chat"
  },
  "PartyIsFull": {
   "es": "La fiesta está llena.",
@@ -2318,6 +2414,10 @@
  "RegistrationToOppositeAlliance": {
   "es": "registro en alianza opuesta,",
   "en": "registration to opposite alliance,"
+ },
+ "RegularChat": {
+  "es": "charla regular",
+  "en": "Regular chat"
  },
  "RegularCombination": {
   "es": "Combinación regular",
@@ -2627,6 +2727,10 @@
   "es": "Señor",
   "en": "Sir"
  },
+ "SizeAdjustmentF4": {
+  "es": "Ajuste de tamaño (F4)",
+  "en": "Size Adjustment (F4)"
+ },
  "Skill": {
   "es": "+Habilidad",
   "en": "+Skill"
@@ -2678,6 +2782,10 @@
  "SoundVolume": {
   "es": "Volumen del sonido",
   "en": "Sound volume"
+ },
+ "SpecialCommands": {
+  "es": "Special",
+  "en": "Special"
  },
  "Sphere": {
   "es": "Esfera",
@@ -2743,6 +2851,10 @@
   "es": "Invocador",
   "en": "Summoner"
  },
+ "SuspendHostilities": {
+  "es": "Dar tregua",
+  "en": "Suspend hostilities"
+ },
  "SwitchCharacter": {
   "es": "Cambiar personaje",
   "en": "Switch Character"
@@ -2754,6 +2866,10 @@
  "SystemMenu": {
   "es": "Menú del sistema",
   "en": "System Menu"
+ },
+ "SystemMessagePopUp": {
+  "es": "Ventana emergente de mensaje del sistema",
+  "en": "System message pop-up"
  },
  "TaxRateDChangedInRealTime": {
   "es": "Tasa impositiva: %d%% (cambiada en tiempo real)",
@@ -2899,6 +3015,10 @@
   "es": "Esta cuenta está bloqueada.",
   "en": "This account is item blocked."
  },
+ "ThisDoesNotBelongToTheGuild": {
+  "es": "Este no pertenece al gremio.",
+  "en": "This does not belong to the guild."
+ },
  "ThisIsABlockedCharacter": {
   "es": "Este es un personaje bloqueado.",
   "en": "This is a blocked character"
@@ -2950,6 +3070,10 @@
  "TransformIntoAMirrorOfDimensions": {
   "es": "transformarse en un Espejo de Dimensiones.",
   "en": "transform into a Mirror of Dimensions."
+ },
+ "TransparencyAdjustment": {
+  "es": "Ajuste de transparencia",
+  "en": "Transparency Adjustment"
  },
  "TripleShotSkillManaD": {
   "es": "Habilidad Triple Disparo (Mana:%d)",
@@ -3063,6 +3187,14 @@
   "es": "¿Qué te gustaría saber?",
   "en": "What would you like to know?"
  },
+ "Whisper": {
+  "es": "Susurro",
+  "en": "Whisper"
+ },
+ "WhisperBlockOnOff": {
+  "es": "Bloqueo de susurros: activado/desactivado",
+  "en": "Whisper block: On/Off"
+ },
  "Win": {
   "es": "Ganar",
   "en": "Win"
@@ -3139,6 +3271,10 @@
   "es": "Escribir",
   "en": "Write"
  },
+ "YouAreAlreadyInAGuild": {
+  "es": "Ya estas en un gremio",
+  "en": "You are already in a guild"
+ },
  "YouAreAlreadyInAGuild518": {
   "es": "Ya estás en un gremio.",
   "en": "You are already in a guild."
@@ -3175,6 +3311,10 @@
   "es": "No puedes eliminar el personaje que pertenece al gremio.",
   "en": "You can't delete the character that belongs to the guild"
  },
+ "YouCanUseTheTradeCommandAtCharacterLevel6": {
+  "es": "Puedes usar el comando comercial en el nivel de personaje 6.",
+  "en": "You can use the trade command at character level 6"
+ },
  "YouCannotApplyTheSameTypeOfSphere": {
   "es": "No se puede aplicar el mismo tipo de Esfera.",
   "en": "You cannot apply the same type of Sphere."
@@ -3194,6 +3334,10 @@
  "YouCannotSendALetterToYourself": {
   "es": "No puedes enviarte una carta a ti mismo.",
   "en": "You cannot send a letter to yourself."
+ },
+ "YouCannotTradeRightNow": {
+  "es": "No puedes comerciar en este momento.",
+  "en": "You cannot trade right now."
  },
  "YouCannotUseYourItemsWhileUsingTheVaultOrWhileTrading": {
   "es": "No puede usar sus artículos mientras usa la bóveda o mientras realiza transacciones.",

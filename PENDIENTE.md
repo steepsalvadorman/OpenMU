@@ -28,8 +28,9 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 - [x] La entrada: el paseo de la cámara por la fortaleza, el logotipo, los grupos y servidores con su barra, la cuenta, los avisos y el menú de Esc. La selección: la puerta oscura, los globos, la luz y la aurora del elegido, crear con las siete caras animadas y borrar con clave. Comparadas con el original
 - [x] También comparadas: tienda personal, crear gremio, amigos, menú del sistema, Lahap, semillas y Osbourne
 - [ ] De la entrada faltan los créditos y la pantalla de carga con su barra. La sombra de los personajes en la selección es algo más corta que la del original
-- [x] La ventana de opciones con sus seis pestañas: salen las filas de lo que aquí se puede elegir, y las teclas de 23 acciones se pueden cambiar
-- [ ] Ventanas que faltan por comparar: cartas y chat
+- [x] La ventana de opciones con sus seis pestañas: salen las filas de lo que aquí se puede elegir, y las teclas de 34 acciones se pueden cambiar
+- [x] El chat entero: los canales (grupo, gremio y Gens), susurros con el botón derecho, lo último que se dijo con las flechas, el marco, los tamaños y la transparencia. La ventana de órdenes a otros jugadores (D), las barras de vida (F8), recoger con Espacio, reparar con L y la tienda con S
+- [ ] Ventanas que faltan por comparar: cartas
 - [x] Clima, partículas y efectos de los objetos de los 67 mapas que los tienen: se traducen del código del original (`migracion/efectos.py`) y se ejecutan con sus números: nieve, lluvia, hojas, arena, nubes, fuegos, humo, burbujas y destellos
 - [x] Comparados con el original 25 puntos de 18 mapas (`linux/mapas.py`): Lorencia, Noria, Devias, Mazmorra (2), Atlans (3), Torre perdida (2), Arena, Tarkán (2), Ícaro, Aída (2), Kanturu (3), Ruinas de Kanturu, Elveland (2), Pantano, Raklion y Karutan
 - [x] Cómo se dibuja cada objeto (reflejos, mallas que suman luz, las que corren y las que laten) y lo que sueltan 241 monstruos también salen del código traducido; los rayos y estelas (`CreateJoint`), igual
@@ -68,13 +69,13 @@ Los clientes de prueba se abren en una pantalla oculta (`linux/oculto.sh`; `VISI
 
 ## 2. Pantallas (fase 4): 36 de 113 conectadas
 
-- [ ] Uso diario: `item_explanation`, `pet_info`, `command_window`, `quick_command`, `help_window`, `map_name`
+- [ ] Uso diario: `item_explanation`, `pet_info`, `quick_command`, `help_window`, `map_name`
 - [ ] Eventos: `blood_castle_*`, `devil_square_enter`, `chaos_castle_time`, `cursed_temple_*`, `doppelganger_*`, `empire_guardian_*`, `kanturu_*`, `crywolf`
 - [ ] Asedio y duelos: `siege_warfare`, `castle_window`, `guard_window`, `gate_switch`, `gateman`, `catapult`, `duel_*`
 - [ ] Tienda del juego: `in_game_shop`, `igs_*`. Gens: `gens_ranking`. MU Helper: `mu_helper_*`
 - [ ] Sorteos y cambios: `gold_bowman*`, `lucky_*`, `united_market_place`
 - [ ] El resto: `python migracion/inventario.py` las lista
-- [ ] Las acciones de teclado que faltan: de las 80, están las 23 que ya hacen algo (`src/teclas.rs`)
+- [ ] Las acciones de teclado que faltan: de las 80, están las 34 que ya hacen algo (`src/teclas.rs`)
 
 ## 3. Aspecto (fase 5)
 

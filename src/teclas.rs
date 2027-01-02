@@ -20,6 +20,8 @@ const fn una(id: &'static str, frase: &'static str, grupo: &'static str, tecla: 
 const VENTANAS: &str = "KeyCategoryWindows";
 const OBJETOS: &str = "KeyCategoryItems";
 const HABILIDADES: &str = "KeyCategorySkills";
+const CHAT: &str = "KeyCategoryChat";
+const SISTEMA: &str = "KeyCategorySystem";
 
 pub const ACCIONES: &[Accion] = &[
     Accion { id: "Inventory", frase: "KeyActionInventory", grupo: VENTANAS, de_fabrica: [Some(KeyCode::KeyI), Some(KeyCode::KeyV)] },
@@ -28,6 +30,7 @@ pub const ACCIONES: &[Accion] = &[
     una("Party", "KeyActionParty", VENTANAS, KeyCode::KeyP),
     una("Guild", "KeyActionGuild", VENTANAS, KeyCode::KeyG),
     una("WindowMenu", "KeyActionWindowMenu", VENTANAS, KeyCode::KeyU),
+    una("CommandWindow", "KeyActionCommandWindow", VENTANAS, KeyCode::KeyD),
     una("Friends", "KeyActionFriends", VENTANAS, KeyCode::KeyF),
     una("MoveMap", "KeyActionMoveMap", VENTANAS, KeyCode::KeyM),
     una("MiniMap", "KeyActionMiniMap", VENTANAS, KeyCode::Tab),
@@ -35,6 +38,9 @@ pub const ACCIONES: &[Accion] = &[
     una("ItemHotKey2", "KeyActionItemHotkey2", OBJETOS, KeyCode::KeyW),
     una("ItemHotKey3", "KeyActionItemHotkey3", OBJETOS, KeyCode::KeyE),
     una("ItemHotKey4", "KeyActionItemHotkey4", OBJETOS, KeyCode::KeyR),
+    una("PickUpItems", "KeyActionPickUpItems", OBJETOS, KeyCode::Space),
+    una("RepairMode", "KeyActionRepairMode", OBJETOS, KeyCode::KeyL),
+    una("PersonalShop", "KeyActionPersonalShop", OBJETOS, KeyCode::KeyS),
     una("SkillSlot1", "KeyActionSkillSlot1", HABILIDADES, KeyCode::Digit1),
     una("SkillSlot2", "KeyActionSkillSlot2", HABILIDADES, KeyCode::Digit2),
     una("SkillSlot3", "KeyActionSkillSlot3", HABILIDADES, KeyCode::Digit3),
@@ -45,6 +51,13 @@ pub const ACCIONES: &[Accion] = &[
     una("SkillSlot8", "KeyActionSkillSlot8", HABILIDADES, KeyCode::Digit8),
     una("SkillSlot9", "KeyActionSkillSlot9", HABILIDADES, KeyCode::Digit9),
     una("SkillSlot10", "KeyActionSkillSlot10", HABILIDADES, KeyCode::Digit0),
+    una("ChatMessagesOnly", "KeyActionChatMessagesOnly", CHAT, KeyCode::F2),
+    una("ChatWhisperLock", "KeyActionChatWhisperLock", CHAT, KeyCode::F3),
+    una("ChatResize", "KeyActionChatResize", CHAT, KeyCode::F4),
+    una("ChatFrame", "KeyActionChatFrame", CHAT, KeyCode::F5),
+    una("ChatScrollUp", "KeyActionChatScrollUp", CHAT, KeyCode::PageUp),
+    una("ChatScrollDown", "KeyActionChatScrollDown", CHAT, KeyCode::PageDown),
+    una("MonsterHealthBars", "KeyActionMonsterHealthBars", SISTEMA, KeyCode::F8),
 ];
 
 /// Las que se pueden poner, y como se escriben. Esc y Enter no: cierran y escriben.

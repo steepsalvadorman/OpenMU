@@ -142,7 +142,10 @@ fn oir(
             let quien = c.sender();
             // Lo del party y el gremio no se dice en alto.
             if let Some((e, ..)) = todos.iter().find(|t| t.2.is_some_and(|j| j.nombre == quien)) {
-                dichos.0.entry(e).or_default().decir(&c.message());
+                let que = c.message();
+                if let ("chat" | "gm", que) = crate::charla::caja::canal(&que) {
+                    dichos.0.entry(e).or_default().decir(que);
+                }
             }
         } else if let Some(h) = juego::HeroStateChanged::leer(m) {
             if let Some((e, ..)) = todos.iter().find(|t| t.1.id == h.player_id() & 0x7FFF) {

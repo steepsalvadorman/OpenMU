@@ -70,6 +70,10 @@ struct Corredera {
     en: Option<f32>,
 }
 
+/// Baja, o sube, la primera lista de una pantalla.
+#[derive(Message)]
+pub struct Bajar(pub &'static str, pub f32);
+
 /// Donde va el dibujo de un objeto: la pantalla y su numero.
 #[derive(Component)]
 pub struct HuecoIcono(pub &'static str, pub usize);
@@ -123,6 +127,7 @@ impl Plugin for PantallasPlugin {
             .add_systems(PreUpdate, rodar.after(bevy::picking::PickingSystems::Hover))
             .add_systems(PostUpdate, (seguir_listas, encoger).after(bevy::ui::UiSystems::Layout))
             .add_message::<Suceso>()
+            .add_message::<Bajar>()
             .add_observer(pulsar)
             .add_observer(apretar)
             .add_observer(arrastrar)
@@ -131,7 +136,7 @@ impl Plugin for PantallasPlugin {
             .configure_sets(PostUpdate, (Montar, Adornar).chain().before(bevy::ui::UiSystems::Prepare))
             // Cuando las ventanas ya estan abiertas o cerradas del todo: montar una que se cierra en el mismo instante falla.
             .add_systems(PostUpdate, montar.in_set(Montar))
-            .add_systems(Update, (resaltar, ordenes, correr));
+            .add_systems(Update, (resaltar, ordenes, correr, bajar));
     }
 }
 
@@ -365,7 +370,7 @@ fn lados(e: &Estilo, k: &str, sufijo: &str) -> UiRect {
         [a, b, c, d] => (a, b, c, d),
         _ => (cero, cero, cero, cero),
     };
-    let uno = |lado: &str, d: Val| e.get(&format!("{k}-{lado}{sufijo}")).and_then(|v| palabras(v).into_iter().find_map(medida)).unwrap_or(d);
+    let uno = |lado: &str, d: Val| e.get(&format!("{k}-{lado}{sufijo}")).and_then(|v| if v.trim() == "auto" { Some(Val::Auto) } else { palabras(v).into_iter().find_map(medida) }).unwrap_or(d);
     UiRect { top: uno("top", t), right: uno("right", r), bottom: uno("bottom", b), left: uno("left", l) }
 }
 
@@ -672,8 +677,10 @@ impl Pintor<'_> {
             self.listas += 1;
             (self.nombre, self.listas)
         });
+        // El chat se ve sin la suya hasta que se pide su marco.
+        let sin_barra = self.nombre == "chat_log" && !self.datos.campo("show_frame").es_cierto();
         // `scroll` ensena siempre su barra, que ocupa un lado; `auto`, solo si hace falta.
-        let siempre = e.get("overflow-y").or_else(|| e.get("overflow")).is_some_and(|o| o.ends_with("scroll")) && self.nombre != "chat_log";
+        let siempre = e.get("overflow-y").or_else(|| e.get("overflow")).is_some_and(|o| o.ends_with("scroll")) && !sin_barra;
         if lista.is_some() && siempre {
             n.box_sizing = BoxSizing::BorderBox;
             n.padding.right = match n.padding.right {
@@ -716,10 +723,14 @@ impl Pintor<'_> {
         if c.clases.iter().any(|x| x == "item-cell") {
             nuevo.insert((Pieza { pantalla: self.nombre, id: "celda".into(), numero: self.celdas }, Tapa));
             self.celdas += 1;
+        } else if c.clases.iter().any(|x| x == "chat-line") {
+            nuevo.insert(Pieza { pantalla: self.nombre, id: "linea".into(), numero: self.celdas });
+            self.celdas += 1;
         } else if !c.id.is_empty() {
             nuevo.insert(Pieza { pantalla: self.nombre, id: c.id.clone(), numero: 0 });
         }
         if c.etiqueta == "input" && matches!(c.atributo("type"), Some("text" | "password")) {
+            let renglon = e.get("line-height").and_then(|l| medida(l)).and_then(|l| if let Val::Px(n) = l { Some(n) } else { None }).filter(|n| *n > 6.0);
             let secreto = c.atributo("type") == Some("password") || self.escribir.1;
             let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
             // Lo que ya tenia escrito, y cuanto cabe: `username` y `max_username`.
@@ -730,7 +741,7 @@ impl Pintor<'_> {
                 _ => String::new(),
             };
             let caben = if let Valor::Numero(n) = self.datos.campo(&format!("max_{suyo}")) { n as usize } else { self.escribir.0 };
-            crate::ventanas::campo(&mut nuevo, self.campos, caben, secreto, &escrito, LETRA, color);
+            crate::ventanas::campo(&mut nuevo, self.campos, caben, secreto, &escrito, LETRA, color, renglon);
             if self.escribir.2 {
                 nuevo.insert(EditableTextFilter::new(|c| c.is_ascii_digit()));
             }
@@ -739,7 +750,7 @@ impl Pintor<'_> {
         }
         if c.etiqueta == "textarea" {
             let color = e.get("color").and_then(|c| color(c)).unwrap_or(Color::WHITE);
-            crate::ventanas::campo(&mut nuevo, self.campos, 900, false, c.atributo("value").unwrap_or_default(), LETRA, color);
+            crate::ventanas::campo(&mut nuevo, self.campos, 900, false, c.atributo("value").unwrap_or_default(), LETRA, color, None);
             nuevo.entry::<EditableText>().and_modify(|mut t| t.allow_newlines = true);
             nuevo.insert(TextLayout::linebreak(LineBreak::WordBoundary));
             self.campos += 1;
@@ -772,6 +783,7 @@ impl Pintor<'_> {
             nuevo.insert(Pista(t.to_owned()));
         }
         if c.sucesos.iter().any(|(n, _)| n == "drag") {
+            let sucesos = if sucesos.is_empty() { de("drag") } else { sucesos };
             nuevo.insert((Corredera { sucesos, pantalla: self.nombre, en: None }, Tapa));
         } else if !sucesos.is_empty() {
             nuevo.insert((Apretable { sucesos, pantalla: self.nombre, arrastra: c.sucesos.iter().any(|(n, _)| n == "mouseover") }, Tapa));
@@ -793,10 +805,9 @@ impl Pintor<'_> {
             nuevo.insert((Cambia { normal, encima, pulsado }, Hovered::default(), Apretado::default()));
         }
         if let Some(l) = lista {
-            nuevo.insert((Lista(l), ScrollPosition(Vec2::new(0.0, self.bajadas.get(&l).copied().unwrap_or(0.0)))));
+            nuevo.insert((Lista(l), ScrollPosition(Vec2::new(0.0, self.bajadas.get(&l).copied().unwrap_or(if l.0 == "chat_log" { f32::MAX } else { 0.0 })))));
         }
-        // El chat se ve sin su barra, como en el original hasta que se pide su marco.
-        let mut pieza = |n: &str| lista.filter(|l| l.0 != "chat_log").and_then(|_| self.figuras.textura(&archivo(&self.carpeta.join(format!("../../../newui_scroll{n}.tga")))?, self.imagenes));
+        let mut pieza = |n: &str| lista.filter(|_| !sin_barra).and_then(|_| self.figuras.textura(&archivo(&self.carpeta.join(format!("../../../newui_scroll{n}.tga")))?, self.imagenes));
         let carril = [(pieza("bar_up"), 3.0), (pieza("bar_m"), 15.0), (pieza("bar_down"), 3.0)];
         let pulgar = pieza("_on");
         nuevo.with_children(|p| {
@@ -948,6 +959,15 @@ fn rodar(mut rueda: MessageReader<MouseWheel>, raton: Res<HoverMap>, padres: Que
     }
 }
 
+fn bajar(mut pedidos: MessageReader<Bajar>, mut listas: Query<(&Lista, &ComputedNode, &mut ScrollPosition)>) {
+    for Bajar(cual, cuanto) in pedidos.read() {
+        for (_, n, mut p) in listas.iter_mut().filter(|(l, ..)| l.0 == (*cual, 1)) {
+            let hay = recorrido(n);
+            p.y = (p.y.min(hay) + cuanto).clamp(0.0, hay);
+        }
+    }
+}
+
 fn tirar(tiron: On<PointerDrag>, pulgares: Query<&ChildOf, With<Pulgar>>, mut listas: Query<(&ComputedNode, &mut ScrollPosition), With<Lista>>) {
     if let Some((n, mut p)) = pulgares.get(tiron.entity).ok().and_then(|c| listas.get_mut(c.parent()).ok()) {
         let via = (n.size.y * n.inverse_scale_factor - PULGAR).max(1.0);
@@ -961,17 +981,19 @@ fn seguir_listas(listas: Query<(Entity, &Lista, Ref<ComputedNode>, Ref<ScrollPos
         if !(n.is_changed() || p.is_changed()) {
             continue;
         }
-        pantallas.bypass_change_detection().bajadas.insert(l.0, p.y);
+        // El chat que esta abajo del todo sigue abajo cuando llega algo nuevo.
+        let fondo = l.0.0 == "chat_log" && p.y >= recorrido(&n) - 15.0;
+        pantallas.bypass_change_detection().bajadas.insert(l.0, if fondo { f32::MAX } else { p.y });
         let (hay, via) = (recorrido(&n), n.size.y * n.inverse_scale_factor - PULGAR - 2.0 * TAPA);
         // Cuando sale la barra, el contenido se queda con lo que ella deja.
-        if hay > 1.0 && l.0.0 != "chat_log" && let Ok(mut c) = cajas.get_mut(e) && c.box_sizing != BoxSizing::BorderBox {
+        if hay > 1.0 && !piezas.is_empty() && let Ok(mut c) = cajas.get_mut(e) && c.box_sizing != BoxSizing::BorderBox {
             c.box_sizing = BoxSizing::BorderBox;
             c.padding.right = if let Val::Px(r) = c.padding.right { px(r + BARRA) } else { px(BARRA) };
         }
         for h in hijos {
             if let Ok((mut nodo, mut v, carril, es_pulgar)) = piezas.get_mut(*h) {
                 v.set_if_neq(if hay > 1.0 || carril.0 { Visibility::Inherited } else { Visibility::Hidden });
-                let arriba = px(TAPA + if hay > 1.0 { via * p.y / hay } else { 0.0 });
+                let arriba = px(TAPA + if hay > 1.0 { via * p.y.min(hay) / hay } else { 0.0 });
                 if es_pulgar && nodo.top != arriba {
                     nodo.top = arriba;
                 }
@@ -1045,7 +1067,8 @@ fn correr(botones: Res<ButtonInput<MouseButton>>, ventana: Single<&Window, With<
         }
         let Some(x) = ventana.physical_cursor_position().and_then(|p| lugar.try_inverse().map(|l| l.transform_point2(p).x)) else { continue };
         let v = (x / n.size.x.max(1.0) + 0.5).clamp(0.0, 1.0);
-        if c.en.replace(v) != Some(v) {
+        // El del chat se mueve a lo alto: se le avisa siempre, y el mira donde esta el raton.
+        if c.en.replace(v) != Some(v) || c.pantalla == "chat_log" {
             sucesos.write_batch(c.sucesos.iter().map(|(nombre, a)| Suceso { pantalla: c.pantalla, nombre: nombre.clone(), argumentos: a.iter().cloned().chain([f64::from(v).into()]).collect() }));
         }
     }
