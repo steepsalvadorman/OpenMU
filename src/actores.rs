@@ -310,7 +310,7 @@ fn vestir(
 
 /// El animal que lleva a un jugador; cuelga de el.
 #[derive(Component)]
-struct Bestia;
+pub struct Bestia;
 
 type Jinete<'a> = (Entity, &'a Actor, &'a Jugador, &'a Gesto, Option<&'a Children>);
 

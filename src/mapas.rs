@@ -217,6 +217,11 @@ pub fn mate() -> StandardMaterial {
     StandardMaterial { unlit: true, fog_enabled: false, cull_mode: None, double_sided: true, ..default() }
 }
 
+/// `DisableAlphaBlend` quita las caras de atras; lo que se recorta o se mezcla se ve por los dos lados.
+pub fn caras(mezcla: AlphaMode) -> Option<bevy::render::render_resource::Face> {
+    matches!(mezcla, AlphaMode::Opaque).then_some(bevy::render::render_resource::Face::Back)
+}
+
 pub fn sumar_luz(m: &mut StandardMaterial) {
     m.alpha_mode = AlphaMode::Add;
     m.unlit = true;
@@ -347,6 +352,7 @@ fn llegar(
                     // Despues de la capa del suelo que se mezcla, este donde este.
                     base.depth_bias = 500.0;
                 }
+                base.cull_mode = caras(base.alpha_mode);
                 let poses = z.poses.map_or_else(|| sin_poses.clone(), |i| imagenes.add(i));
                 let h = objetos.add(MaterialObjeto { base, extension: Objeto { datos: z.datos, poses, luz: luz.clone() } });
                 if z.tejado {

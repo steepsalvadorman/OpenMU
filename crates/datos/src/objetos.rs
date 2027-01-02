@@ -265,6 +265,11 @@ impl Objetos {
         self.brillos.de(&self.modelo(l.grupo, l.numero)?.glow, l)
     }
 
+    /// El color con que brilla un objeto de nivel alto.
+    pub fn color(&self, grupo: u8, numero: u16) -> [f32; 3] {
+        self.modelo(grupo, numero).map_or([1.0; 3], |m| self.brillos.principal(&m.glow))
+    }
+
     pub fn arma(&self, grupo: u8, numero: u16) -> Arma {
         self.objeto(grupo, numero).map_or(Arma::Otra, |o| o.arma)
     }

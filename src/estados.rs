@@ -6,6 +6,8 @@ use crate::{
     ayuda::Ayuda,
     guion::{Orden, decir},
     dialogos::{Accion, Dialogos},
+    efectos::Sueltos,
+    mapas::Llegada,
     idioma::{codigo, di, frase},
     mundo::{Fase, Recibido, Red},
     pantallas::{Abierta, Suceso},
@@ -14,7 +16,7 @@ use bevy::{mesh::MeshTag, prelude::*};
 use mu_datos::estados::{Estados as Tabla, recorte};
 use mu_red::paquetes::{envio, juego};
 use mu_rml::Valor;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Con menos de estos segundos se ve la cuenta atras.
 const CUENTA: f32 = 60.0;
@@ -57,7 +59,7 @@ impl Plugin for EstadosPlugin {
             .add_systems(OnExit(Fase::Mundo), |mut a: ResMut<Activos>| a.0.clear())
             // Llegan antes que el mapa.
             .add_systems(Update, recibir.run_if(resource_exists::<Red>))
-            .add_systems(Update, (ordenes, pintar, tenir, atender.run_if(resource_exists::<Red>)).chain().after(recibir).run_if(in_state(Fase::Mundo)));
+            .add_systems(Update, (ordenes, avisar, pintar, tenir, atender.run_if(resource_exists::<Red>)).chain().after(recibir).run_if(in_state(Fase::Mundo)));
     }
 }
 
@@ -130,7 +132,7 @@ fn tenir(
     tenidos.retain(|e| actores.contains(*e));
 }
 
-fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, mut todos: Query<&mut Estados>, red: Res<Red>, tiempo: Res<Time>) {
+fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, mut todos: Query<&mut Estados>, red: Res<Red>, tiempo: Res<Time>, mut sueltos: ResMut<Sueltos>) {
     for Recibido(m) in recibidos.read() {
         let ahora = tiempo.elapsed_secs();
         // El largo solo se usa para uno mismo, y trae el tiempo.
@@ -141,9 +143,12 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, mut t
         } else {
             continue;
         };
-        if let Some(mut e) = red.actor(quien & 0x7FFF).and_then(|e| todos.get_mut(e).ok()) {
+        if let Some((quien_es, mut e)) = red.actor(quien & 0x7FFF).and_then(|e| Some((e, todos.get_mut(e).ok()?))) {
             if activo {
-                e.0.insert(cual);
+                // Ponerse otra vez una que ya se lleva vuelve a empezarla.
+                if !e.0.insert(cual) {
+                    sueltos.mejoras.push((quien_es, cual, true));
+                }
             } else {
                 e.0.remove(&cual);
             }
@@ -158,6 +163,22 @@ fn recibir(mut recibidos: MessageReader<Recibido>, mut a: ResMut<Activos>, mut t
         } else {
             a.0.remove(&cual);
         }
+    }
+}
+
+/// Avisa de lo que cada uno se pone y se quita. Al llegar a un mapa, todo es nuevo.
+fn avisar(mut llegadas: MessageReader<Llegada>, cambian: Query<(Entity, Ref<Estados>)>, mut antes: Local<HashMap<Entity, BTreeSet<u8>>>, mut sueltos: ResMut<Sueltos>) {
+    if llegadas.read().last().is_some() {
+        antes.clear();
+    }
+    antes.retain(|e, _| cambian.contains(*e));
+    for (e, ahora) in &cambian {
+        if !ahora.is_changed() && antes.contains_key(&e) {
+            continue;
+        }
+        let antes = antes.entry(e).or_default();
+        sueltos.mejoras.extend(antes.difference(&ahora.0).map(|n| (e, *n, false)).chain(ahora.0.difference(antes).map(|n| (e, *n, true))));
+        antes.clone_from(&ahora.0);
     }
 }
 

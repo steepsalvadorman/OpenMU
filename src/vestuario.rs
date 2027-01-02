@@ -166,7 +166,7 @@ pub fn vuela(a: &Aspecto, e: Estado) -> bool {
 }
 
 /// El brillo de lo que lleva un personaje: el servidor solo dice cada dos niveles.
-fn lustre(p: &Puesto) -> Lustre {
+pub fn lustre(p: &Puesto) -> Lustre {
     let nivel = if p.brillo > 0 { p.brillo * 2 + 1 } else { 0 };
     Lustre { grupo: p.grupo, numero: p.numero, nivel, excelente: p.excelente, antiguo: p.antiguo }
 }
@@ -200,21 +200,8 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
     let de_quince = |p: &Puesto| lustre(p).nivel >= 15;
     for (i, adornos) in ADORNOS {
         if a.ropa.get(i).and_then(Option::as_ref).is_some_and(de_quince) {
-            colgados.extend(adornos.iter().map(|&(archivo, hueso, giro, sitio)| Colgado { archivo: archivo.to_owned(), hueso, papel: None, dentro: Quat::IDENTITY, lugar: lugar(giro, sitio), accion: 0, velocidad: 0.0, lustre: None }));
+            colgados.extend(adornos.iter().map(|&(archivo, hueso, giro, sitio)| Colgado { archivo: archivo.to_owned(), hueso, papel: None, dentro: Quat::IDENTITY, lugar: lugar(giro, sitio), accion: 0, velocidad: 0.0, lustre: None, mano: None }));
         }
-    }
-    let mut brasas = vec![];
-    // Con las cinco prendas iguales y de nivel 15, dos agujas de luz en los hombros. Al gladiador le basta con cuatro.
-    let prendas: Vec<&Puesto> = a.ropa.iter().skip(usize::from(c == Clase::Gladiador)).flatten().collect();
-    let completo = prendas.len() == 5 - usize::from(c == Clase::Gladiador) && prendas.iter().all(|p| de_quince(p) && Some(p.numero) == prendas.first().map(|p| p.numero));
-    if completo {
-        brasas.extend([("conjunto15:izquierda", 20, [13.0, 10.0, 3.0]), ("conjunto15:derecha", 20, [13.0, 10.0, -3.0])]);
-    }
-    for (i, arma) in a.armas.iter().enumerate() {
-        let Some(arma) = arma.as_ref().filter(|p| de_quince(p)) else { continue };
-        let (mango, filo) = if i == 0 || arma.grupo == 4 { (27, 28) } else { (36, 37) };
-        brasas.extend([0.0, 10.0, 20.0].map(|x| ("arma15:mango", mango, [x, 0.0, 0.0])));
-        brasas.push(("arma15:filo", filo, [10.0, 0.0, 0.0]));
     }
     for (i, arma) in a.armas.iter().enumerate() {
         let Some((arma, archivo)) = arma.as_ref().and_then(|p| Some((p, modelo(p)?))) else { continue };
@@ -227,7 +214,7 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         } else {
             (MANOS.get(i).copied().unwrap_or_default(), (Transform::IDENTITY, Quat::IDENTITY))
         };
-        colgados.push(Colgado { archivo, hueso, papel: None, dentro, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)) });
+        colgados.push(Colgado { archivo, hueso, papel: None, dentro, lugar, accion: 0, velocidad: 0.25 * CUADROS, lustre: Some(lustre(arma)), mano: (hueso != HUESO_ALAS).then_some(i) });
     }
     if let Some((alas, archivo)) = a.alas.as_ref().and_then(|p| Some((p, modelo(p)?))) {
         let volando = e.anda && vuela(a, e);
@@ -244,9 +231,9 @@ pub fn jugador(a: &Aspecto, e: Estado, objetos: &Objetos) -> Figurante {
         };
         // Las alas de la oscuridad se pliegan en la ciudad.
         let accion = usize::from(alas.grupo == 12 && alas.numero == 6 && e.segura);
-        colgados.push(Colgado { archivo, hueso, papel: None, dentro: Quat::IDENTITY, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)) });
+        colgados.push(Colgado { archivo, hueso, papel: None, dentro: Quat::IDENTITY, lugar, accion, velocidad: velocidad * CUADROS, lustre: Some(lustre(alas)), mano: None });
     }
-    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, brasas, ..default() }
+    Figurante { esqueleto: JUGADOR.into(), piezas, colgados, lustres, ..default() }
 }
 
 /// La postura y su velocidad, segun lo que lleva y lo que hace.
@@ -452,8 +439,8 @@ pub fn monstruo(numero: u16, m: &Monstruo, objetos: &Objetos) -> Option<Figurant
         Some(Equipado::Objeto { group, number, level, excellent }) => Some(Lustre { grupo: *group, numero: *number, nivel: *level, excelente: *excellent != 0, ..default() }),
         _ => None,
     };
-    let armas = m.equipo.weapons.iter().zip(MANOS).zip(m.manos.iter().cloned()).filter_map(|((a, hueso), papel)| Some(((objeto(a)?, hueso, brillo(a)), papel)));
-    let colgar = |((archivo, hueso, lustre), papel)| Colgado { archivo, hueso, papel, dentro: Quat::IDENTITY, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
+    let armas = m.equipo.weapons.iter().zip(MANOS).zip(m.manos.iter().cloned()).enumerate().filter_map(|(i, ((a, hueso), papel))| Some(((objeto(a)?, hueso, brillo(a)), papel, i)));
+    let colgar = |((archivo, hueso, lustre), papel, mano)| Colgado { mano: Some(mano), archivo, hueso, papel, dentro: Quat::IDENTITY, lugar: Transform::IDENTITY, accion: 0, velocidad: 0.25 * CUADROS, lustre };
     let sombra = if m.sin_sombra { crate::figuras::Sombra::Ninguna } else { default() };
     Some(match &m.cuerpo {
         _ if m.invisible => return None,

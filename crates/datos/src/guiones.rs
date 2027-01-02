@@ -47,6 +47,12 @@ pub trait Juego {
     fn busca(&self, _tipo: i32, _de: De, _sub: i32) -> bool {
         false
     }
+    /// Lo mismo con las estelas, y todas las particulas de una clase.
+    fn borra_estela(&mut self, _tipo: i32, _de: De, _sub: i32) {}
+    fn busca_estela(&self, _tipo: i32, _de: De, _sub: i32) -> bool {
+        false
+    }
+    fn borra_particulas(&mut self, _tipo: i32) {}
     /// Si hay alguien vivo a esa distancia de quien ejecuta.
     fn cerca(&self, _lugar: [f32; 3], _radio: f32) -> bool {
         false
@@ -63,6 +69,8 @@ pub trait Juego {
     fn estado(&self, _n: i32, _de: De) -> bool {
         false
     }
+    /// Un gesto (`SetAction`).
+    fn accion(&mut self, _n: i32, _de: De) {}
     fn calca(&mut self, _c: Calca) {}
     fn aro(&mut self, _a: Aro) {}
     fn objeto(&mut self, _tipo: i32, _pos: [f32; 3], _angulo: [f32; 3]) {}
@@ -286,8 +294,14 @@ enum E {
     Efecto(Box<([E; 7], [Sitio; 3], De)>),
     Borra(Box<E>, De, Box<E>),
     Busca(Box<E>, De, Box<E>),
+    BorraEstela(Box<E>, De, Box<E>),
+    BuscaEstela(Box<E>, De, Box<E>),
+    BorraParticulas(Box<E>),
     Cerca(Box<E>),
+    /// Hacia donde queda un punto desde otro, en grados.
+    Hacia(Box<[E; 4]>),
     Estado(i32, De),
+    Accion(Box<E>, De),
     Alumbra(Box<E>, Box<E>, Sitio),
     Claves,
     /// Un paso de la animacion, a una velocidad.
@@ -530,7 +544,12 @@ fn expresion(v: &Value) -> Option<E> {
         ))),
         "borra" => E::Borra(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
         "busca" => E::Busca(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "borrae" => E::BorraEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "buscae" => E::BuscaEstela(caja(arg(1)?)?, De::leer(arg(2)?)?, caja(arg(3)?)?),
+        "borrap" => E::BorraParticulas(caja(arg(1)?)?),
+        "accion" => E::Accion(caja(arg(1)?)?, De::leer(arg(2)?)?),
         "estado" => E::Estado(i32::try_from(arg(1)?.as_i64()?).ok()?, De::leer(arg(2)?)?),
+        "hacia" => E::Hacia(Box::new([expresion(arg(1)?)?, expresion(arg(2)?)?, expresion(arg(3)?)?, expresion(arg(4)?)?])),
         "cerca" => E::Cerca(caja(arg(1)?)?),
         "alumbra" => E::Alumbra(caja(arg(1)?)?, caja(arg(2)?)?, sitio(arg(3)?)?),
         "claves" => E::Claves,
@@ -940,7 +959,32 @@ impl<J: Juego> Maquina<'_, J> {
                 let (t, s) = (self.val(t).i(), self.val(s).i());
                 N::I(i32::from(self.juego.busca(t, *de, s)))
             }
+            E::BorraEstela(t, de, s) => {
+                let (t, s) = (self.val(t).i(), self.val(s).i());
+                self.juego.borra_estela(t, *de, s);
+                CERO
+            }
+            E::BuscaEstela(t, de, s) => {
+                let (t, s) = (self.val(t).i(), self.val(s).i());
+                N::I(i32::from(self.juego.busca_estela(t, *de, s)))
+            }
+            E::BorraParticulas(t) => {
+                let t = self.val(t).i();
+                self.juego.borra_particulas(t);
+                CERO
+            }
+            E::Accion(n, de) => {
+                let n = self.val(n).i();
+                self.juego.accion(n, *de);
+                CERO
+            }
             E::Estado(n, de) => N::I(i32::from(self.juego.estado(*n, *de))),
+            E::Hacia(p) => {
+                let [x, y, a, b] = &**p;
+                let (x, y) = (self.val(x).f(), self.val(y).f());
+                let (dx, dy) = (self.val(a).f() - x, self.val(b).f() - y);
+                N::F(if dx.abs() < f32::EPSILON && dy.abs() < f32::EPSILON { 0.0 } else { dx.atan2(-dy).to_degrees().rem_euclid(360.0) })
+            }
             E::Cerca(r) => {
                 let (r, o) = (self.val(r).f(), GUIONES.de_objeto.pos);
                 let lugar = [0, 1, 2].map(|k| self.lee(1, o + k));
@@ -1263,6 +1307,8 @@ pub struct Tipos {
     /// Lo que se ve al invocar una criatura.
     pub circulo: i32,
     pub invocacion: i32,
+    /// El emblema que llevan sobre la cabeza los maestros del juego.
+    pub insignia: i32,
 }
 
 #[derive(Deserialize)]
@@ -1287,6 +1333,18 @@ struct Crudos {
     especies: HashMap<u16, i32>,
     aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
+    velocidades: Option<usize>,
+    /// Lo que hace un jugador en cada fotograma.
+    jugador: Option<usize>,
+    /// Lo que se ve al ponerse una mejora y al quitarse.
+    mejoras: HashMap<u8, [Option<usize>; 2]>,
+    /// Lo que suelta cada prenda puesta y lo que brilla en la mano.
+    prendas: HashMap<i32, [Option<usize>; 2]>,
+    /// El modelo de cada montura y lo que hace en cada fotograma, por su archivo.
+    monturas: HashMap<String, (i32, usize)>,
+    /// El modelo de cada adorno de la ropa de nivel 15.
+    adornos: HashMap<String, i32>,
+    clases: HashMap<u8, u8>,
     trozos: Vec<Value>,
     programas: Vec<Value>,
 }
@@ -1375,6 +1433,24 @@ pub struct CamposPersona {
     pub hueso_arma: usize,
     pub nivel_arma: usize,
     pub montura: usize,
+    /// Los danos que ha recibido el blanco.
+    pub herido: usize,
+    /// Los golpes que lleva dados: los gestos se alternan.
+    pub golpes: usize,
+    pub alas: usize,
+    pub dos_manos: usize,
+    pub arco: usize,
+    pub ballesta: usize,
+    /// Lo que lleva puesto, de la cabeza a los pies: el casco es el segundo.
+    pub ropa: usize,
+    pub nivel_ropa: usize,
+    /// Si lleva un conjunto entero de +9 o mas, de que nivel y de que color brilla.
+    pub completo: usize,
+    pub nivel_conjunto: usize,
+    pub color_conjunto: usize,
+    /// La mano de la que se pregunta, y su fama.
+    pub mano: usize,
+    pub fama: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -1401,6 +1477,10 @@ pub struct Globales {
     /// Un efecto pide dar otro paso.
     pub otra: usize,
     pub terremoto: usize,
+    /// Lo rapido que ataca y que hace magia el heroe, y lo que avanza cada gesto de un jugador en un fotograma.
+    pub ataque: usize,
+    pub magia: usize,
+    pub gestos: usize,
     /// Cuantos fotogramas pasan hasta el golpe.
     pub limite: usize,
 }
@@ -1439,6 +1519,19 @@ pub struct Guiones {
     /// Lo que cuelga de un monstruo desde que aparece.
     aparecen: HashMap<u16, [Option<usize>; 2]>,
     habilidades: HashMap<u16, [Option<usize>; 4]>,
+    velocidades: Option<usize>,
+    /// Lo que hace un jugador en cada fotograma.
+    jugador: Option<usize>,
+    /// Lo que se ve al ponerse una mejora y al quitarse.
+    mejoras: HashMap<u8, [Option<usize>; 2]>,
+    /// Lo que suelta cada prenda puesta y lo que brilla en la mano.
+    prendas: HashMap<i32, [Option<usize>; 2]>,
+    /// El modelo de cada montura y lo que hace en cada fotograma, por su archivo.
+    monturas: HashMap<String, (i32, usize)>,
+    /// El modelo de cada adorno de la ropa de nivel 15.
+    adornos: HashMap<String, i32>,
+    /// La clase del cliente de cada una del servidor.
+    clases: HashMap<u8, u8>,
     trozos: Vec<Trozo>,
     programas: Vec<Guion>,
     /// Programas que no se entendieron: una prueba comprueba que es cero.
@@ -1525,6 +1618,19 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             hueso_arma: q("WeaponLinkBone"),
             nivel_arma: q("WeaponLevel"),
             montura: q("HelperType"),
+            herido: q("Herido"),
+            golpes: q("SwordCount"),
+            alas: q("WingType"),
+            dos_manos: q("DosManos"),
+            arco: q("Arco"),
+            ballesta: q("Ballesta"),
+            ropa: q("PrendaType"),
+            nivel_ropa: q("PrendaLevel"),
+            completo: q("Completo"),
+            nivel_conjunto: q("EquipmentLevelSet"),
+            color_conjunto: q("ColorConjunto"),
+            mano: q("Mano"),
+            fama: q("PK"),
         },
         globales: Globales {
             reloj: g("WorldTime"),
@@ -1546,6 +1652,9 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
             otra: g("Otra"),
             terremoto: g("EarthQuake"),
             limite: g("g_iLimitAttackTime"),
+            ataque: g("HeroAttackSpeed"),
+            magia: g("HeroMagicSpeed"),
+            gestos: g("PlaySpeed"),
         },
         tamano_particula: c.tamano.get("particula").copied().unwrap_or(0),
         tamano_objeto: c.tamano.get("objeto").copied().unwrap_or(0),
@@ -1570,6 +1679,13 @@ static GUIONES: LazyLock<Guiones> = LazyLock::new(|| {
         especies: c.especies,
         aparecen: c.aparecen,
         habilidades: c.habilidades,
+        velocidades: c.velocidades,
+        jugador: c.jugador,
+        mejoras: c.mejoras,
+        prendas: c.prendas,
+        adornos: c.adornos,
+        monturas: c.monturas,
+        clases: c.clases,
     }
 });
 
@@ -1602,9 +1718,38 @@ impl Guiones {
         self.efectos.get(&tipo).map(|p| p.map(|i| self.programa(i)))
     }
 
+    /// La clase de un jugador, como la cuenta el cliente.
+    pub fn clase(&self, del_servidor: u8) -> u8 {
+        self.clases.get(&del_servidor).copied().unwrap_or(0)
+    }
+
     /// Una habilidad: al llegar con un blanco, al llegar sin el, mientras dura y cuando da el golpe.
     pub fn habilidad(&self, numero: u16) -> Option<[Option<&Guion>; 4]> {
         self.habilidades.get(&numero).map(|p| p.map(|i| self.programa(i)))
+    }
+
+    pub fn jugador(&self) -> Option<&Guion> {
+        self.programa(self.jugador)
+    }
+
+    /// Lo que suelta una prenda puesta, y lo que brilla si se lleva en la mano. El que la lleva lo ejecuta y ella es su dueno.
+    pub fn prenda(&self, tipo: i32) -> [Option<&Guion>; 2] {
+        self.prendas.get(&tipo).map_or([None; 2], |p| p.map(|i| self.programa(i)))
+    }
+
+    /// Una montura, por su archivo: su modelo y lo que hace. Su dueno es el jinete.
+    pub fn montura(&self, archivo: &str) -> Option<(i32, &Guion)> {
+        let (t, p) = *self.monturas.get(archivo)?;
+        Some((t, self.programa(Some(p))?))
+    }
+
+    pub fn adorno(&self, archivo: &str) -> Option<i32> {
+        self.adornos.get(archivo).copied()
+    }
+
+    /// Lo que se ve al ponerse una mejora o un mal, y al quitarse.
+    pub fn mejora(&self, numero: u8) -> [Option<&Guion>; 2] {
+        self.mejoras.get(&numero).map_or([None; 2], |p| p.map(|i| self.programa(i)))
     }
 
     pub fn modelo(&self, tipo: i32) -> Option<&str> {
@@ -1681,7 +1826,18 @@ impl Guiones {
     }
 
     pub fn memoria(&self) -> Memoria {
-        Memoria { globales: self.iniciales.clone(), heroe: vec![0.0; self.tamano_objeto], ..Memoria::default() }
+        struct Nadie;
+        impl Juego for Nadie {
+            fn paso(&self) -> f32 {
+                1.0
+            }
+        }
+        let mut m = Memoria { globales: self.iniciales.clone(), heroe: vec![0.0; self.tamano_objeto], ..Memoria::default() };
+        // Lo que dura cada gesto.
+        if let Some(p) = self.programa(self.velocidades) {
+            p.correr(&mut Nadie, &mut m, &mut [], None, &[]);
+        }
+        m
     }
 }
 

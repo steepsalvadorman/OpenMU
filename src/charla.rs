@@ -2,15 +2,12 @@
 
 use crate::idioma::txt;
 use crate::{
-    acciones::*,
-    actores::{Actor, Catalogos, Heroe, Jugador, RatonEnVentana, Una, casilla_del_raton},
+    actores::{Actor, Catalogos, Heroe, RatonEnVentana, Una, casilla_del_raton},
     combate::{Ficha, Objetivo, bajo_el_raton},
-    figuras::{Gesto, Huesos},
     guion::{Orden, decir},
     mapas::Terreno,
     mundo::{Fase, Recibido, Red},
     ventanas::{Cuadro, Tapa},
-    vestuario::CUADROS,
 };
 use bevy::{input_focus::{FocusCause, InputFocus}, prelude::*, text::EditableText, window::PrimaryWindow};
 use mu_datos::habilidades::{Habilidades, Uso};
@@ -191,9 +188,6 @@ fn recibir(
     mut charla: ResMut<Charla>,
     mut mias: ResMut<MisHabilidades>,
     mut viajes: ResMut<Viajes>,
-    mut commands: Commands,
-    red: Res<Red>,
-    mut actores: Query<(&Jugador, &mut Gesto, Option<&mut Huesos>)>,
     mut centro: ResMut<crate::rotulos::Avisos>,
 ) {
     for Recibido(m) in recibidos.read() {
@@ -217,54 +211,8 @@ fn recibir(
             mias.lista = s.skills().map(|k| (k.skill_index(), k.skill_number())).collect();
         } else if let Some(l) = juego::WarpListExtended::leer(m) {
             viajes.0 = l.warps().map(|w| Viaje { indice: w.index(), nombre: w.name(), nivel: w.level_requirement(), zen: w.costs() }).collect();
-        } else if let Some((quien, habilidad)) = juego::SkillAnimation::leer(m)
-            .map(|s| (s.player_id(), s.skill_id()))
-            .or_else(|| juego::AreaSkillAnimation::leer(m).map(|s| (s.player_id(), s.skill_id())))
-        {
-            let id = quien & 0x7FFF;
-            if id != red.yo()
-                && let Some(e) = red.actor(id)
-                && let Ok((j, mut g, h)) = actores.get_mut(e)
-            {
-                gesticular(&mut commands, e, j, &mut g, h, habilidad, 40);
-            }
         }
     }
-}
-
-/// El movimiento de cada habilidad.
-fn gesto_de(habilidad: u16, j: &Jugador) -> (usize, f32) {
-    let baston = j.aspecto.armas.iter().flatten().any(|a| a.grupo == 5);
-    match habilidad {
-        19 => (ATTACK_SKILL_SWORD1, 0.3),
-        20 => (ATTACK_SKILL_SWORD2, 0.3),
-        21 => (ATTACK_SKILL_SWORD3, 0.27),
-        22 | 56 => (ATTACK_SKILL_SWORD4, 0.3),
-        23 => (ATTACK_SKILL_SWORD5, 0.24),
-        41 | 49 => (ATTACK_SKILL_WHEEL, 0.24),
-        42 => (ATTACK_SKILL_FURY_STRIKE, 0.38),
-        43 => (ATTACK_DEATHSTAB, 0.25),
-        47 => (ATTACK_SKILL_SPEAR, 0.3),
-        48 => (SKILL_VITALITY, 0.4),
-        24 | 51 | 52 | 235 => (if j.aspecto.armas.first().is_some_and(Option::is_some) && !matches!(j.aspecto.armas, [Some(a), _] if a.numero == 15) { ATTACK_CROSSBOW } else { ATTACK_BOW }, 0.3),
-        26..=28 | 30..=36 => (SKILL_ELF1, 0.25),
-        10 => (SKILL_HELL_BEGIN, 0.5),
-        61 | 64..=66 | 78 => (ATTACK_STRIKE, 0.25),
-        _ if baston => (SKILL_WEAPON1, 0.29),
-        _ => (SKILL_HAND1, 0.29),
-    }
-}
-
-fn gesticular(commands: &mut Commands, e: Entity, j: &Jugador, g: &mut Gesto, h: Option<Mut<Huesos>>, habilidad: u16, velocidad: u16) -> f32 {
-    let (accion, base) = gesto_de(habilidad, j);
-    let v = (base + f32::from(velocidad) * 0.004) * CUADROS;
-    let claves = h.as_ref().map_or(6.0, |h| h.claves(accion));
-    if let Some(mut h) = h.filter(|_| g.accion == accion) {
-        h.reiniciar();
-    }
-    *g = Gesto { accion, velocidad: v, repite: false };
-    commands.entity(e).try_insert(Una);
-    claves / v
 }
 
 /// Enter abre el cuadro y envia. El hueco de la izquierda es a quien se susurra; tambien vale `@nombre texto`.
@@ -516,22 +464,25 @@ fn lanzar(
     mut mias: ResMut<MisHabilidades>,
     red: Res<Red>,
     otros: Query<(&Actor, &GlobalTransform), (Without<Heroe>, Without<crate::combate::Muerto>)>,
-    mut heroe: Query<(Entity, &mut Actor, &Jugador, &mut Gesto, Option<&mut Huesos>), With<Heroe>>,
+    mut heroe: Query<(Entity, &mut Actor, Has<Una>), With<Heroe>>,
 ) {
     mias.bypass_change_detection().espera -= tiempo.delta_secs();
     if !botones.pressed(MouseButton::Right) || encima.0 || mias.espera > 0.0 {
         return;
     }
     let Some(n) = mias.elegida.or_else(|| mias.lista.iter().map(|l| l.1).find(|n| saberes.0.de(*n).is_some_and(|h| h.uso != Some(Uso::Pasiva)))) else { return };
-    let Ok((e, mut yo, j, mut g, h)) = heroe.single_mut() else { return };
+    let Ok((e, mut yo, ocupado)) = heroe.single_mut() else { return };
+    if ocupado {
+        return;
+    }
     let objetivo = bajo_el_raton(&ventana, *camara, otros.iter());
     let lugar = casilla_del_raton(&ventana, *camara, &terreno);
-    if let Some(t) = usar(&mut commands, n, objetivo, lugar, &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &otros.iter().map(|o| o.0).collect::<Vec<_>>()) {
+    if let Some(t) = usar(&mut commands, n, objetivo, lugar, &saberes, &ficha, &red, (e, &mut yo), &otros.iter().map(|o| o.0).collect::<Vec<_>>()) {
         mias.bypass_change_detection().espera = t;
     }
 }
 
-type Yo<'a> = (Entity, &'a mut Actor, &'a Jugador, &'a mut Gesto, Option<Mut<'a, Huesos>>);
+type Yo<'a> = (Entity, &'a mut Actor);
 
 /// Lanza una habilidad y dice cuanto hay que esperar para la siguiente.
 fn usar(
@@ -542,7 +493,7 @@ fn usar(
     saberes: &Saberes,
     ficha: &Ficha,
     red: &Red,
-    (e, yo, j, g, h): Yo,
+    (e, yo): Yo,
     otros: &[&Actor],
 ) -> Option<f32> {
     let s = saberes.0.de(n)?;
@@ -578,7 +529,8 @@ fn usar(
     };
     commands.write_message(crate::hechizos::Hechizo { habilidad: n, quien: e, blanco, de: yo.pos, a, exito: true });
     yo.camino.clear();
-    Some(gesticular(commands, e, j, g, h, n, ficha.velocidad).clamp(0.15, 1.5))
+    // El gesto lo pone su programa; hasta que acabe no hay otra.
+    Some(0.1)
 }
 
 /// Las ordenes de prueba de este modulo. `cazar` pelea sola: busca monstruos y reparte los puntos.
@@ -593,7 +545,7 @@ fn ordenes(
     mut mias: ResMut<MisHabilidades>,
     mut objetivo: ResMut<Objetivo>,
     otros: Query<(&Actor, &crate::actores::Criatura), (Without<Heroe>, Without<crate::combate::Muerto>)>,
-    mut heroe: Query<(Entity, &mut Actor, &Jugador, &mut Gesto, Option<&mut Huesos>), With<Heroe>>,
+    mut heroe: Query<(Entity, &mut Actor, Has<Una>), With<Heroe>>,
     mut caza: Local<Caza>,
     terreno: Res<Terreno>,
     bolsa: Res<crate::bolsa::Bolsa>,
@@ -621,10 +573,10 @@ fn ordenes(
             "lanzar" => {
                 // `lanzar n cerca` apunta al monstruo mas proximo.
                 let (n, donde) = o.resto.trim().split_once(' ').unwrap_or((o.resto.trim(), ""));
-                if let (Ok(n), Ok((e, mut yo, j, mut g, h))) = (n.parse(), heroe.single_mut()) {
+                if let (Ok(n), Ok((e, mut yo, _))) = (n.parse(), heroe.single_mut()) {
                     let todos: Vec<&Actor> = otros.iter().map(|o| o.0).collect();
                     let cerca = todos.iter().min_by(|a, b| a.pos.distance(yo.pos).total_cmp(&b.pos.distance(yo.pos))).filter(|_| donde == "cerca").map(|a| a.id);
-                    usar(&mut commands, n, cerca, None, &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &todos);
+                    usar(&mut commands, n, cerca, None, &saberes, &ficha, &red, (e, &mut yo), &todos);
                 }
             }
             "cazar" | "subir" => {
@@ -653,7 +605,7 @@ fn ordenes(
             return;
         }
     }
-    let Ok((e, mut yo, j, mut g, h)) = heroe.single_mut() else { return };
+    let Ok((e, mut yo, ocupado)) = heroe.single_mut() else { return };
     let cerca = otros
         .iter()
         .filter(|(_, c)| catalogos.monstruos.de(c.numero).is_some_and(|m| m.clase == mu_datos::monstruos::Clase::Monster))
@@ -699,11 +651,11 @@ fn ordenes(
     }
     let habilidad = mias.elegida.filter(|n| saberes.0.de(*n).is_some_and(|s| ficha.mana.0 >= s.mana && ficha.energia.0 >= s.ability_gauge));
     if let Some(n) = habilidad {
-        if caza.espera > 0.0 {
+        if ocupado || caza.espera > 0.0 {
             return;
         }
         let (id, lugar) = (otro.id, otro.casilla());
-        if let Some(t) = usar(&mut commands, n, Some(id), Some(lugar), &saberes, &ficha, &red, (e, &mut yo, j, &mut g, h), &[otro]) {
+        if let Some(t) = usar(&mut commands, n, Some(id), Some(lugar), &saberes, &ficha, &red, (e, &mut yo), &[otro]) {
             caza.espera = t;
             return;
         }

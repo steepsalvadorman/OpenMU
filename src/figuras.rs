@@ -14,7 +14,7 @@ use bevy::{
     shader::{ShaderRef, load_shader_library},
     tasks::{AsyncComputeTaskPool, Task, block_on, poll_once},
 };
-use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Luz, Malla, Mallas, Numero, Rayos, Tipo}, figura::Postura, textura::Marcas};
+use mu_datos::{Error, Figura, Textura, brillo::{Encima, Lustre}, estilos::{Capa, Destello, Donde, Estilo, Luz, Malla, Mallas, Numero, Rayos, Tipo}, figura::Postura, guiones::guiones, textura::Marcas};
 use std::f32::consts::TAU;
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
 
@@ -36,6 +36,8 @@ pub struct Colgado {
     /// Fotogramas por segundo.
     pub velocidad: f32,
     pub lustre: Option<Lustre>,
+    /// Si es un arma que va en una mano, cual.
+    pub mano: Option<usize>,
 }
 
 /// La imagen que se mueve sobre la malla segun hacia donde mira: reflejos y brillos por nivel.
@@ -181,8 +183,6 @@ pub struct Figurante {
     pub lustre: Option<Lustre>,
     pub lustres: Vec<Option<Lustre>>,
     pub sombra: Sombra,
-    /// Luces de mas: su nombre, el hueso y lo que se apartan de el.
-    pub brasas: Vec<(&'static str, usize, [f32; 3])>,
     /// Capa propia, para dibujarlo aparte del mapa.
     pub capa: Option<usize>,
 }
@@ -241,11 +241,6 @@ impl Huesos {
         self.fuente.figura.acciones.get(self.accion).is_none_or(|a| self.cuadro >= (a.claves - 1) as f32)
     }
 
-    /// Los fotogramas de una accion.
-    pub fn claves(&self, accion: usize) -> f32 {
-        self.fuente.figura.acciones.get(accion).map_or(1.0, |a| a.claves as f32)
-    }
-
     /// Repite desde el principio la accion actual, por ejemplo otro golpe igual.
     pub fn reiniciar(&mut self) {
         self.cuadro = 0.0;
@@ -285,9 +280,16 @@ fn mirar(tiempo: Res<Time>, camara: Query<&GlobalTransform, (With<crate::camara:
 #[derive(Component)]
 struct Montaje;
 
-/// Cuelga de un cuerpo: las armas y las alas.
+/// Cuelga de un cuerpo: las armas, las alas y los adornos.
 #[derive(Component)]
-pub struct Colgante;
+pub struct Colgante {
+    /// De quien.
+    pub dueno: Entity,
+    /// Su modelo, como lo numera el original.
+    pub tipo: i32,
+    /// Si va en una mano, cual, en que hueso y de que nivel es.
+    pub mano: Option<(usize, usize, u8)>,
+}
 
 #[derive(Clone)]
 enum Materia {
@@ -353,42 +355,6 @@ fn tronar(mut commands: Commands, tiempo: Res<Time>, mut reloj: Local<f32>, mut 
     }
 }
 
-/// Las luces de un arma o de un conjunto entero de nivel 15, por su nombre en `brasas`.
-fn de_las_armas() -> [(&'static str, Vec<Destello>); 4] {
-    let fijo = |c: [f32; 3]| c.map(Numero::Fijo);
-    let uno = |imagen: &str, escala: Numero, color: [Numero; 3], giro: Numero| Destello { imagen: format!("Effect/{imagen}.jpg"), donde: vec![], escala, color, giro, oscurece: false };
-    let quieto = Numero::Fijo(0.0);
-    let late = |de, a| Numero::Rebote { de, a, segundos: std::f32::consts::FRAC_PI_2 };
-    let vaiven = |centro: f32, fuerza: f32| Numero::Onda { de: centro - fuerza, a: centro + fuerza, segundos: std::f32::consts::PI };
-    // Las dos agujas de luz de los hombros, una a cada lado.
-    let hombro = |giro| {
-        vec![
-            uno("shiny05", vaiven(0.0, 0.5), fijo([0.2, 0.4, 0.8]), quieto),
-            uno("pin_lights", vaiven(0.5, 1.3), fijo([0.1, 0.15, 1.0]), Numero::Fijo(giro)),
-        ]
-    };
-    let chispa = |n: u32| {
-        // Cada imagen salta por su cuenta.
-        let n = n as f32;
-        uno(&format!("lighting_mega0{}", n + 1.0), Numero::Azar { de: 0.1 + n * 0.05, a: 0.9 - n * 0.1, paso: 0.01 }, fijo([1.0, 0.2, 0.0]), Numero::Azar { de: n * 40.0, a: 360.0 + n * 40.0, paso: 1.0 })
-    };
-    [
-        ("conjunto15:izquierda", hombro(100.0)),
-        ("conjunto15:derecha", hombro(80.0)),
-        ("arma15:mango", vec![uno("flare01", Numero::Fijo(0.6), fijo([1.0, 0.6, 0.0]), quieto)]),
-        (
-            "arma15:filo",
-            vec![
-                uno("Magic_Ground1", Numero::Fijo(0.35), [late(0.3, 1.0), late(0.1, 0.2), quieto], quieto),
-                uno("flareRed", Numero::Azar { de: 0.4, a: 1.0, paso: 0.006 }, fijo([1.0; 3]), quieto),
-                chispa(0),
-                chispa(1),
-                chispa(2),
-            ],
-        ),
-    ]
-}
-
 #[derive(Clone)]
 struct Parte {
     malla: Handle<Mesh>,
@@ -419,8 +385,9 @@ struct Taller<'a> {
     vivos: &'a mut Vivos,
 }
 
-/// Lo que se mezcla se dibuja despues del suelo y de los objetos del mapa.
+/// Lo que se mezcla se dibuja despues del suelo y de los objetos del mapa; lo macizo, solo por delante.
 fn al_final(m: &mut StandardMaterial) {
+    m.cull_mode = crate::mapas::caras(m.alpha_mode);
     if !matches!(m.alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) {
         m.depth_bias = 1000.0;
     }
@@ -778,6 +745,8 @@ fn terminar(
                     let mut parte = |textura: Option<&PathBuf>, suma_luz: bool, capa: Option<&Capa>| {
                         let mut m = StandardMaterial {
                             base_color_texture: textura.and_then(|t| texturas.get(t)).cloned(),
+                            // Si dos mallas coinciden, se ve la ultima.
+                            depth_bias: f32::from(numero),
                             // Las texturas con transparencia recortan; las demas son opacas de por si.
                             alpha_mode: match textura.and_then(|t| t.extension()) {
                                 Some(e) if e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("tga") => AlphaMode::Mask(0.25),
@@ -917,14 +886,6 @@ fn montar(
                 material.poner(&mut e);
             }
         }
-        for (nombre, hueso, aparta) in f.brasas.iter().filter(|_| f.capa.is_none()) {
-            let Some(hueso) = juntas.get(*hueso).copied() else { continue };
-            let luces = figuras.encender(nombre, &mut imagenes, &mut mallas, &mut Taller { reflejos: &mut reflejos, cuerpos: &mut cuerpos, luz: luz.as_deref(), plana: false, vivos: &mut vivos });
-            for (_, chispa, malla, material) in luces {
-                let mut e = commands.spawn((chispa, Mesh3d(malla), Transform::from_translation((*aparta).into()), NotShadowCaster, ChildOf(hueso)));
-                material.poner(&mut e);
-            }
-        }
         if let Some(r) = figuras.rayos.get(archivo_de(&f.esqueleto)).filter(|_| f.capa.is_none()) {
             let hueso = |d: &Donde| match d {
                 Donde::Origen => Some(raiz),
@@ -1002,7 +963,11 @@ fn montar(
             let lugar = if c.dentro == Quat::IDENTITY { c.lugar } else { Transform::from_rotation(c.dentro) };
             let lugar = lugar.with_rotation(lugar.rotation * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
             commands.spawn((
-                Colgante,
+                Colgante {
+                    dueno: e,
+                    tipo: guiones().adorno(&c.archivo).or_else(|| c.lustre.map(|l| guiones().tipos.objeto + i32::from(l.grupo) * 512 + i32::from(l.numero))).unwrap_or(-1),
+                    mano: c.mano.map(|m| (m, cual, c.lustre.map_or(0, |l| l.nivel))),
+                },
                 Figurante { esqueleto: c.archivo.clone(), lustre: c.lustre, sombra: if c.lustre.is_some_and(|l| l.grupo == 12) { Sombra::Entera } else { Sombra::Ninguna }, ..default() },
                 Gesto { accion: c.accion, velocidad: c.velocidad, repite: true },
                 lugar,
@@ -1083,11 +1048,11 @@ fn bordear(
 
 fn animar(
     tiempo: Res<Time>,
-    mut figuras: Query<(&Gesto, &mut Huesos, &InheritedVisibility)>,
+    mut figuras: Query<(&Gesto, &mut Huesos, &InheritedVisibility, Option<&crate::cabezas::Cabeza>)>,
     mut lugares: Query<&mut Transform, (Without<Gesto>, Without<Figurante>)>,
 ) {
     let dt = tiempo.delta_secs();
-    for (g, mut h, visible) in &mut figuras {
+    for (g, mut h, visible, cabeza) in &mut figuras {
         if g.accion != h.accion {
             h.antes = Some((h.accion, h.cuadro));
             h.resto = MEZCLA;
@@ -1097,7 +1062,9 @@ fn animar(
         let fuente = h.fuente.clone();
         let Some(a) = fuente.figura.acciones.get(h.accion).or_else(|| fuente.figura.acciones.first()) else { continue };
         let claves = a.claves as f32;
-        let quieta = a.claves <= 1 && h.antes.is_none();
+        // La cabeza, vuelta hacia donde mira (`TurnHead`).
+        let cabeza = cabeza.zip(fuente.figura.cabeza());
+        let quieta = a.claves <= 1 && h.antes.is_none() && cabeza.is_none();
         h.cuadro += g.velocidad * dt;
         if g.repite {
             h.cuadro = h.cuadro.rem_euclid(claves);
@@ -1118,6 +1085,10 @@ fn animar(
                 p = v;
             }
             *t = a_transform(p);
+            if let Some((c, _)) = cabeza.filter(|(_, hueso)| *hueso == i) {
+                let [lado, arriba] = c.ahora.map(f32::to_radians);
+                t.rotation = Quat::from_rotation_z(-arriba) * t.rotation * Quat::from_rotation_x(-lado);
+            }
         }
     }
 }
@@ -1186,8 +1157,7 @@ impl Plugin for FigurasPlugin {
         let monturas = monturas.map(|(a, e)| (a.to_owned(), e));
         // Un estilo manda sobre un efecto: va despues.
         let de_efectos = catalogos.objetos.con_efecto().filter_map(|(a, e, m)| Some((a.to_owned(), estilos.de_efecto(e, &m.effect_values)?)));
-        let armas = de_las_armas().map(|(n, d)| (n.to_owned(), Arc::new(d)));
-        let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).chain(armas).collect();
+        let destellos = catalogos.objetos.con_efecto().map(|(a, e, _)| (a.to_owned(), Arc::new(estilos.destellos(e)))).filter(|(_, d)| !d.is_empty()).collect();
         let rayos: HashMap<String, Rayos> = catalogos.objetos.con_efecto().filter_map(|(a, e, _)| Some((a.to_owned(), estilos.rayos(e)?))).collect();
         // Los adornos de la ropa de nivel 15, y los relampagos.
         let adorno = estilos.de("grade15Decoration", &serde_json::Map::new());

@@ -5,7 +5,7 @@ este, cada una en varios instantes.
   linux/habilidades.py CUENTA PERSONAJE HABILIDAD...      la cuenta debe ser de un maestro del juego: testgm o testgm2
 
 El personaje aprende antes lo que le falte, con objetos que crea el mismo, y pone un monstruo al lado al que apuntar
-(MONSTRUO=59). LUGAR=6:60,110 elige el sitio; TIEMPOS=0.3,0.6,1.0, los instantes.
+(MONSTRUO=61). LUGAR=6:60,110 elige el sitio; TIEMPOS=0.3,0.6,1.0, los instantes.
 """
 import importlib.util
 import os
@@ -26,7 +26,7 @@ TIEMPOS = [float(t) for t in os.environ.get("TIEMPOS", "0.3,0.6,1.0").split(",")
 MAPA, LUGAR = os.environ.get("LUGAR", "6:60,110").split(":")
 X, Y = (int(n) for n in LUGAR.split(","))
 ENTRE = float(os.environ.get("ENTRE", "2.5"))
-MONSTRUO = os.environ.get("MONSTRUO", "72")
+MONSTRUO = os.environ.get("MONSTRUO", "61")
 # El pergamino o el orbe que ensena cada una.
 ENSENA = {1: (15, 0), 2: (15, 1), 3: (15, 2), 4: (15, 3), 5: (15, 4), 6: (15, 5), 7: (15, 6), 8: (15, 7), 9: (15, 8), 10: (15, 9), 11: (15, 10), 12: (15, 11), 13: (15, 12), 14: (15, 13), 15: (15, 14), 16: (15, 15), 38: (15, 16), 39: (15, 17), 40: (15, 18),
           215: (15, 19), 214: (15, 20), 230: (15, 21), 217: (15, 22), 218: (15, 23), 219: (15, 24), 221: (15, 26), 222: (15, 27), 233: (15, 28), 237: (15, 29), 262: (15, 30), 263: (15, 31), 264: (15, 32), 265: (15, 33), 266: (15, 34), 267: (15, 35), 268: (15, 36),
@@ -64,15 +64,23 @@ sabe = estado().get("skills", [])
 print("no sabe", [n for n in lista if n not in sabe], flush=True)
 o(cmd="teleport", map=int(MAPA), x=X, y=Y)
 time.sleep(6)
-cerca = [n for n in estado()["nearby"] if n["kind"] == "monster" and n["alive"]]
-if not cerca:
-    o(cmd="say", text=f"/createmonster {MONSTRUO}")
-    time.sleep(2)
-    cerca = [n for n in estado()["nearby"] if n["kind"] == "monster" and n["alive"]]
-cerca.sort(key=lambda n: (n["position"][0] - X) ** 2 + (n["position"][1] - Y) ** 2)
-print("apunta a", cerca[:1], flush=True)
+# Las que se lanzan sobre uno mismo.
+PROPIAS = {16, 26, 27, 28, 48, 64, 217, 218, 233, 234, 266, 267, 268, *range(30, 37)}
+
+
+def blanco():
+    """El monstruo vivo mas cercano; si no queda ninguno, otro nuevo."""
+    for _ in range(2):
+        l = [n for n in estado()["nearby"] if n["kind"] == "monster" and n["alive"]]
+        if l:
+            return min(l, key=lambda n: (n["position"][0] - X) ** 2 + (n["position"][1] - Y) ** 2)["id"]
+        o(cmd="say", text=f"/createmonster {MONSTRUO}")
+        time.sleep(2)
+
+
 for i, n in enumerate(lista):
-    r = o(cmd="skill", skill=n, target=cerca[0]["id"]) if cerca else o(cmd="skill", skill=n)
+    a = estado()["id"] if n in PROPIAS else blanco()
+    r = o(cmd="skill", skill=n, target=a) if a else o(cmd="skill", skill=n)
     desde = time.time()
     if not r.get("ok"):
         print(n, r, flush=True)
@@ -85,9 +93,9 @@ try:
 except (OSError, ValueError):
     pass
 time.sleep(3)
-guion = f"mundo; esperar 6; decir /move {personaje} {MAPA} {X} {Y}; esperar 8"
+guion = f"mundo; esperar 6; decir /move {personaje} {MAPA} {X} {Y}; esperar 8; decir /createmonster {MONSTRUO}; esperar 2"
 for i, n in enumerate(lista):
-    guion += f"; lanzar {n} cerca"
+    guion += f"; lanzar {n} {'yo' if n in PROPIAS else 'cerca'}"
     antes = 0
     for k, t in enumerate(TIEMPOS):
         guion += f"; esperar {t - antes:.2f}; foto {foto('r', i, k)}"

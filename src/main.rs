@@ -11,6 +11,7 @@ mod amigos;
 mod atajos;
 mod ayuda;
 mod bolsa;
+mod cabezas;
 mod camara;
 mod charla;
 mod comunidad;
@@ -198,6 +199,7 @@ fn main() -> AppExit {
             fauna::FaunaPlugin,
             mapas::MapasPlugin,
             actores::ActoresPlugin,
+            cabezas::CabezasPlugin,
             figuras::FigurasPlugin,
             camara::CamaraPlugin,
             hud::HudPlugin,

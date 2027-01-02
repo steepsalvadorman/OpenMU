@@ -126,6 +126,11 @@ impl Figura {
         globales
     }
 
+    /// El hueso de la cabeza, si el modelo dice cual es; el de los jugadores es el 20.
+    pub fn cabeza(&self) -> Option<usize> {
+        self.uniones.get("head").copied().or_else(|| self.huesos.get(20).filter(|h| h.nombre.eq_ignore_ascii_case("Bip01 Head")).map(|_| 20))
+    }
+
     /// El hueso que hace un papel, o que se llama asi.
     pub fn union(&self, papel: &str) -> Option<usize> {
         self.uniones.get(papel).copied().or_else(|| self.huesos.iter().position(|h| h.nombre.eq_ignore_ascii_case(papel)))

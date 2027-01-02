@@ -118,7 +118,8 @@ fn ordenes(mut recibidas: MessageReader<Orden>, red: Option<Res<Red>>, heroe: Qu
 }
 
 fn sonar(mut pedidos: MessageReader<Hechizo>, saberes: Res<crate::charla::Saberes>, mut suena: MessageWriter<Suena>) {
-    for h in pedidos.read() {
+    // El golpe normal suena por su cuenta.
+    for h in pedidos.read().filter(|h| h.habilidad != 0) {
         suena.write(Suena::En(sonido(saberes.0.base(h.habilidad)), h.de));
     }
 }

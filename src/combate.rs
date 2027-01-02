@@ -1,6 +1,7 @@
 //! Pelear: elegir un objetivo, acercarse, golpear, y ver los danos y las muertes.
 
 use crate::{
+    hechizos::Hechizo,
     acciones::*,
     actores::{Actor, Andar, Catalogos, Criatura, Heroe, Jugador, RatonEnVentana, Una, centro},
     ejes::*,
@@ -58,7 +59,7 @@ impl Plugin for CombatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Ficha>().init_resource::<Objetivo>().init_resource::<Hablado>().add_systems(
             Update,
-            (recibir, atacar, retirar, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
+            (recibir, atacar, gesticular, retirar, ordenes).chain().run_if(resource_exists::<Red>).run_if(resource_exists::<Terreno>),
         );
         app.add_systems(Update, apuntar.before(crate::actores::elegir_destino).run_if(resource_exists::<Red>));
         app.add_systems(Update, estadisticas.before(recibir).run_if(resource_exists::<Red>));
@@ -126,63 +127,13 @@ fn alcance(a: &Aspecto, objetos: &Objetos) -> f32 {
     }
 }
 
-/// El golpe que toca y su velocidad, segun las armas.
-fn golpe(a: &Aspecto, segura: bool, cuenta: usize, velocidad: u16, objetos: &Objetos) -> (usize, f32) {
-    let extra = f32::from(velocidad) * 0.004;
-    let [derecha, izquierda] = a.armas;
-    let tipo = |p: Option<mu_red::Puesto>| p.map_or(Arma::Otra, |p| objetos.arma(p.grupo, p.numero));
-    let (d, i) = (tipo(derecha), tipo(izquierda));
-    let cuerpo_a_cuerpo = |t| matches!(t, Arma::Sword | Arma::Axe | Arma::Mace | Arma::Glove);
-    let dos_manos = derecha.is_some_and(|p| objetos.objeto(p.grupo, p.numero).is_some_and(|o| o.dos_manos));
-    let (arco, ballesta) = (i == Arma::Bow, d == Arma::Crossbow);
-    let monta = |n| !segura && a.mascota.is_some_and(|m| (m.grupo, m.numero) == (13, n));
-    let senor = crate::vestuario::clase(a.clase).0 == crate::vestuario::Clase::Senor;
-    let (accion, base) = if monta(37) {
-        let accion = match (derecha.is_some(), izquierda.is_some()) {
-            _ if senor => FENRIR_ATTACK_DARKLORD_SWORD,
-            _ if d == Arma::Spear => FENRIR_ATTACK_SPEAR,
-            _ if arco => FENRIR_ATTACK_BOW,
-            _ if ballesta => FENRIR_ATTACK_CROSSBOW,
-            (true, true) => FENRIR_ATTACK_TWO_SWORD,
-            (false, false) => FENRIR_ATTACK,
-            _ => FENRIR_ATTACK_ONE_SWORD,
-        };
-        (accion, 0.25)
-    } else if monta(4) {
-        (ATTACK_RIDE_HORSE_SWORD, 0.25)
-    } else if monta(2) || monta(3) {
-        match () {
-            _ if arco => (ATTACK_RIDE_BOW, 0.3),
-            _ if ballesta => (ATTACK_RIDE_CROSSBOW, 0.3),
-            _ if d == Arma::Spear => (ATTACK_RIDE_SPEAR, 0.25),
-            _ if dos_manos => (ATTACK_RIDE_TWO_HAND_SWORD, 0.25),
-            _ => (ATTACK_RIDE_SWORD, 0.25),
+/// Los gestos que piden los programas de cada ataque.
+fn gesticular(mut commands: Commands, mut sueltos: ResMut<crate::efectos::Sueltos>, mut actores: Query<(&mut Gesto, Option<&mut Huesos>), Without<Muerto>>) {
+    for (e, accion, velocidad) in sueltos.gestos.drain(..) {
+        if let Ok((mut g, h)) = actores.get_mut(e) {
+            golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad);
         }
-    } else if cuerpo_a_cuerpo(d) && !dos_manos {
-        let lista = if cuerpo_a_cuerpo(i) {
-            [ATTACK_SWORD_RIGHT1, ATTACK_SWORD_LEFT1, ATTACK_SWORD_RIGHT2, ATTACK_SWORD_LEFT2]
-        } else {
-            [ATTACK_SWORD_RIGHT1, ATTACK_SWORD_RIGHT2, ATTACK_SWORD_RIGHT1, ATTACK_SWORD_RIGHT2]
-        };
-        (lista.get(cuenta % 4).copied().unwrap_or(ATTACK_SWORD_RIGHT1), 0.25)
-    } else if cuerpo_a_cuerpo(d) {
-        let alta = derecha.is_some_and(|p| p.grupo == 0 && matches!(p.numero, 21 | 23 | 25 | 31));
-        (if alta { ATTACK_TWO_HAND_SWORD_TWO } else { ATTACK_TWO_HAND_SWORD1 + cuenta % 3 }, 0.25)
-    } else if cuerpo_a_cuerpo(i) {
-        (ATTACK_SWORD_LEFT1 + cuenta % 2, 0.25)
-    } else if d == Arma::Staff {
-        (if dos_manos { SKILL_WEAPON1 } else { ATTACK_SWORD_RIGHT1 } + cuenta % 2, 0.25)
-    } else if d == Arma::Spear {
-        let lanza = derecha.is_some_and(|p| matches!(p.numero, 1 | 2));
-        (if lanza { ATTACK_SPEAR1 } else { ATTACK_SCYTHE1 + cuenta % 3 }, 0.25)
-    } else if arco {
-        (if a.alas.is_some() { ATTACK_FLY_BOW } else { ATTACK_BOW }, 0.3)
-    } else if ballesta {
-        (if a.alas.is_some() { ATTACK_FLY_CROSSBOW } else { ATTACK_CROSSBOW }, 0.3)
-    } else {
-        (ATTACK_FIST, 0.6)
-    };
-    (accion, (base + extra) * CUADROS)
+    }
 }
 
 /// Un golpe se ve entero antes de volver a la postura normal.
@@ -200,12 +151,10 @@ fn atacar(
     red: Res<Red>,
     terreno: Res<Terreno>,
     catalogos: Res<Catalogos>,
-    ficha: Res<Ficha>,
     mut objetivo: ResMut<Objetivo>,
-    mut heroe: Query<(Entity, &mut Actor, &Jugador, &mut Gesto, Option<&mut Huesos>), With<Heroe>>,
+    mut heroe: Query<(Entity, &mut Actor, &Jugador, Has<Una>), With<Heroe>>,
     otros: Query<&Actor, (Without<Heroe>, Without<Muerto>)>,
     mut espera: Local<f32>,
-    mut cuenta: Local<usize>,
     mut andar: MessageWriter<Andar>,
 ) {
     *espera -= tiempo.delta_secs();
@@ -214,7 +163,7 @@ fn atacar(
         objetivo.0 = None;
         return;
     };
-    let Ok((e, mut yo, jugador, mut gesto, huesos)) = heroe.single_mut() else { return };
+    let Ok((e, mut yo, jugador, golpeando)) = heroe.single_mut() else { return };
     if yo.estado.segura {
         objetivo.0 = None;
         return;
@@ -237,19 +186,17 @@ fn atacar(
         }
         return;
     }
-    if *espera > 0.0 {
+    if *espera > 0.0 || golpeando {
         return;
     }
     let hacia = otro.pos - yo.pos;
     yo.camino.clear();
     yo.giro = hacia.x.atan2(-hacia.y).to_degrees();
-    let (accion, velocidad) = golpe(&jugador.aspecto, yo.estado.segura, *cuenta, ficha.velocidad, &catalogos.objetos);
-    let claves = huesos.as_ref().map_or(6.0, |h| h.claves(accion));
-    golpear(&mut commands, e, &mut gesto, huesos.map(Mut::into_inner), accion, velocidad);
-    *cuenta += 1;
-    *espera = (claves / velocidad).clamp(0.12, 2.0);
+    // Lo que dura el gesto lo decide su programa: hasta que acabe no hay otro.
+    *espera = 0.1;
     let direccion = ((yo.giro + 22.5).rem_euclid(360.0) / 45.0 + 1.0) as u8 % 8;
     red.enviar(envio::hit_request(id, GOLPE, direccion));
+    commands.write_message(Hechizo { habilidad: 0, quien: e, blanco: red.actor(id), de: yo.pos, a: otro.pos, exito: true });
 }
 
 fn estadisticas(mut recibidos: MessageReader<Recibido>, red: Res<Red>, mut f: ResMut<Ficha>) {
@@ -311,7 +258,6 @@ fn recibir(
     catalogos: Res<Catalogos>,
     mut objetivo: ResMut<Objetivo>,
     mut actores: Query<(&mut Actor, &GlobalTransform, &mut Gesto, Option<&mut Huesos>, Option<&Jugador>, Option<&Criatura>)>,
-    mut cuenta: Local<usize>,
     mut puntos: ResMut<crate::efectos::Puntos>,
 ) {
     for Recibido(m) in recibidos.read() {
@@ -369,22 +315,15 @@ fn recibir(
                 continue;
             }
             let Some(e) = red.actor(id) else { continue };
-            let Ok((mut a, _, mut g, h, jugador, criatura)) = actores.get_mut(e) else { continue };
+            let Ok((mut a, ..)) = actores.get_mut(e) else { continue };
             a.giro = crate::actores::giro_de(s.direction());
             if s.animation() != GOLPE {
                 continue;
             }
-            *cuenta += 1;
-            let (accion, velocidad) = match (jugador, criatura.and_then(|c| catalogos.monstruos.de(c.numero))) {
-                (Some(j), _) => golpe(&j.aspecto, a.estado.segura, *cuenta, 60, &catalogos.objetos),
-                (_, Some(m)) if m.cuerpo == Cuerpo::Jugador => (ATTACK_SWORD_RIGHT1 + *cuenta % 2, 0.35 * CUADROS),
-                (_, Some(m)) => {
-                    let n = if *cuenta % 3 == 0 { 3 } else { 4 };
-                    (n, m.velocidad(n) * CUADROS)
-                }
-                _ => continue,
-            };
-            golpear(&mut commands, e, &mut g, h.map(Mut::into_inner), accion, velocidad);
+            // El gesto, las flechas, la sangre y lo que suelta cada monstruo al pegar.
+            let (de, blanco) = (a.pos, red.actor(s.target_id() & 0x7FFF));
+            let a = blanco.and_then(|b| actores.get(b).ok()).map_or(de, |b| b.0.pos);
+            commands.write_message(Hechizo { habilidad: 0, quien: e, blanco, de, a, exito: true });
         }
     }
 }

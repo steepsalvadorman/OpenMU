@@ -132,6 +132,10 @@ impl Brillos {
         self.colores.get(nombre).copied().unwrap_or([1.0; 3])
     }
 
+    pub fn principal(&self, b: &Brillo) -> [f32; 3] {
+        self.color(&b.color)
+    }
+
     /// `None` si se dibuja tal cual.
     pub fn de(&self, b: &Brillo, l: Lustre) -> Option<Encima> {
         let nivel = match &b.level {

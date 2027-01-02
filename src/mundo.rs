@@ -441,6 +441,7 @@ fn atender(
             } else {
                 if let Some((_, mut h, _)) = red.actores.get(&red.yo).and_then(|e| actores.get_mut(*e).ok()) {
                     h.llevar_a(a.x, a.y);
+                    h.giro = crate::actores::giro_de(a.direccion);
                 }
                 red.enviado = None;
                 red.enviar(envio::client_ready_after_map_change());
@@ -454,8 +455,11 @@ fn atender(
             let jugador = Jugador { nombre: j.name(), aspecto };
             let estados = Estados(Aspecto::estados(j.appearance_and_effects()).iter().copied().collect());
             if id == red.yo {
-                if let Some((_, _, Some(mut mio))) = red.actores.get(&id).and_then(|e| actores.get_mut(*e).ok()) {
+                // Tambien dice hacia donde mira y que mejoras lleva.
+                if let Some((e, mut h, Some(mut mio))) = red.actores.get(&id).and_then(|e| actores.get_mut(*e).ok()) {
                     mio.set_if_neq(jugador);
+                    h.giro = crate::actores::giro_de(j.rotation());
+                    commands.entity(e).insert(estados);
                 }
                 continue;
             }
